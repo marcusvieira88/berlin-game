@@ -376,6 +376,8 @@ namespace Stralau.Gameplay
             yusuf.Options.Add(new DialogueOption("Have you seen anyone else around?", () =>
                 "Kim and her daughter were out with the dog in front of number fifteen, ten minutes ago. " +
                 "And Günter and Ilse, the old couple, they feed the swans down at the water every day. Storm or no storm.", null, null, true));
+            yusuf.Options.Add(new DialogueOption("What's that bell?", () =>
+                "The Dorfkirche, at the east end, past the cemetery. Pfarrerin Lenz is ringing the storm bell. She married half the old people here, they'd follow her anywhere.", null, null, true));
             FollowOptions(yusuf);
 
             var hanna = Person("Hanna", "Hanna, student, from no. 15", new Look
@@ -414,6 +416,36 @@ namespace Stralau.Gameplay
                 () => GM.Learn("year")));
             mila.Options.Add(new DialogueOption("Is Luna scared?", () => "No. Luna isn't scared of anything except the vacuum cleaner.", null, null, true));
 
+            // ---- Pfarrerin Lenz at the gate of the Dorfkirche, ringing the storm bell for anyone still on the peninsula
+            Npc lenz = null;
+            if (Facades.HasChurch)
+            {
+                Vector2 tw = Facades.TowerWest;
+                Vector2 gate = Facades.TowerCentre + tw * (Facades.TowerSize / 2 + 2.2f);
+                Vector2 lg = Site.ToLocal2(new Vector3(gate.x, 0, gate.y));
+                float worldYaw = Mathf.Atan2(tw.x, tw.y) * Mathf.Rad2Deg;
+                lenz = Person("Pfarrerin Lenz", "Dorothea Lenz, pastor of the Dorfkirche", new Look
+                {
+                    Height = 1.68f, Build = 0.95f, Skin = new Color(0.9f, 0.78f, 0.68f), Hair = Hair.Short, HairColor = new Color(0.7f, 0.68f, 0.66f),
+                    Top = new Color(0.08f, 0.08f, 0.1f), Pants = new Color(0.1f, 0.1f, 0.12f), Glasses = true
+                }, null, lg.x, 0, lg.y, worldYaw - Site.Yaw);
+                lenz.Voice = "lenz";
+                var pastor = lenz;
+                pastor.Greeting = () => pastor.State == NpcState.Follow ? "I'm with you. God will forgive me for leaving the bell." :
+                    "Ah, you heard the bell! Good. That's what it is for. Since 1464 this church rings when the water comes.";
+                pastor.Options.Add(new DialogueOption("Why are you still here?", () =>
+                    "Somebody had to ring. The old people don't have phones that get the warnings, but they all know what the bell means. " +
+                    "This church has stood here since 1459. Fishermen, factories, the Wall... it will stand after the water too. I just shouldn't be inside it.", null, null, true));
+                pastor.Options.Add(new DialogueOption("About the graves...", () =>
+                    "The dead of Stralau won't mind the water, they were fishermen and boatmen. It's the living I worry about.", null, null, true));
+                pastor.Options.Add(new DialogueOption("Günter and Ilse at the shore won't leave.", () =>
+                    "Günter and Ilse Behrendt? I married them, in 1969, right in there. Stubborn then, stubborn now. Take me to them. Ilse listens to me, and Günter listens to Ilse.",
+                    () => GM.Flag("pastor"), () => !GM.Is("pastor") && GM.Is("swans")));
+                pastor.Options.Add(new DialogueOption("We have a boat. Come with us.", () =>
+                    "A boat. Thank God. Let me ring one more time... there. Lead the way.", () => pastor.Follow(), () => pastor.State == NpcState.Idle));
+                FollowOptions(pastor);
+            }
+
             // ---- Opa Günter and Oma Ilse, feeding the swans at the shore
             var gLook = Old(false, new Color(0.3f, 0.35f, 0.3f), grey, 1.72f);
             gLook.Cane = true;
@@ -430,6 +462,10 @@ namespace Stralau.Gameplay
                 "...Ilse? Hast du gehört? The swans can fly, we cannot. Na gut. Na gut. Okay, junge Leute. We come with you.",
                 () => guenter.Follow(), () => guenter.State == NpcState.Idle && GM.Is("swans")));
             FollowOptions(guenter, "Gut, we wait. We are good at waiting. Fifty-five years of practice.", "Ja, ja.");
+            guenter.Options.Add(new DialogueOption("Pfarrerin Lenz is here. She came for you.", () =>
+                "Dorothea? Die Pfarrerin, here in this weather? ...She married us, you know. Fifty-seven years ago. If she says go, Ilse will go, and where Ilse goes... Na gut. We come.",
+                () => guenter.Follow(), () => guenter.State == NpcState.Idle && lenz != null && lenz.State == NpcState.Follow &&
+                    Vector3.Distance(lenz.transform.position, guenter.transform.position) < 12f));
             ilse.Greeting = () => "Günter, wer ist das? Ah! The nice young people from Nummer 13! Do you want some bread for the swans?";
             ilse.Options.Add(new DialogueOption("Frau Ilse, please, come with us to the boat.", () =>
                 GM.Is("swans") ? "If Günter says ja, I say ja. Günter? GÜNTER!" : "Ach, ask Günter. He decides. He thinks so, anyway.",

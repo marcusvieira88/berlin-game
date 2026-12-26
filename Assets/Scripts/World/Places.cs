@@ -52,12 +52,16 @@ namespace Stralau.World
                         Pitch(pos, poly, p.sport);
                         if (!string.IsNullOrEmpty(p.name)) Board(Edge(pos, poly), p.name, "Fußball · Sportplatz");
                         break;
-                    case "cemetery": Cemetery(pos, p.name); break;
+                    case "cemetery": Cemetery(pos, poly, p.name); break;
                     case "sign": Board(pos, p.name, "Uferweg · Spree"); break;
-                    case "memorial": Memorial(pos, p.name); break;
+                    case "memorial":
+                        if (p.name != null && p.name.StartsWith("Karl-Marx")) KarlMarx(pos);
+                        else Memorial(pos, p.name);
+                        break;
                     case "boats": if (!string.IsNullOrEmpty(p.name)) Board(pos, p.name, "Segeln · Boote"); break;
                 }
             }
+            ChurchDoorAndBell();
             solid.Build("Places (solid)", parent, true);
             deco.Build("Places (deco)", parent, false);
         }
@@ -353,22 +357,141 @@ namespace Stralau.World
             return best + (best - pos).normalized * 1.5f;
         }
 
-        void Cemetery(Vector2 pos, string name)
+        bool InBuilding(Vector2 p, float margin)
+        {
+            foreach (var (poly, box) in buildings)
+            {
+                if (p.x < box.xMin - margin || p.x > box.xMax + margin || p.y < box.yMin - margin || p.y > box.yMax + margin) continue;
+                if (Triangulator.PointInPolygon(p, poly)) return true;
+                foreach (var d in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
+                    if (Triangulator.PointInPolygon(p + d * margin, poly)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Churchyard of the Dorfkirche: wrought-iron fence with a gate, rows of graves, the name board.</summary>
+        void Cemetery(Vector2 pos, List<Vector2> poly, string name)
+        {
+            var iron = Mats.Colored(new Color(0.07f, 0.07f, 0.08f), 0.4f);
+            if (poly == null)
+            {
+                poly = new List<Vector2>();
+                for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4; poly.Add(pos + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 18f); }
+            }
+            // fence with a double gate in the middle of the longest side
+            int gateEdge = 0; float longest = 0;
+            for (int i = 0; i < poly.Count; i++) { float l = (poly[(i + 1) % poly.Count] - poly[i]).magnitude; if (l > longest) { longest = l; gateEdge = i; } }
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 a = poly[i], b = poly[(i + 1) % poly.Count];
+                float len = (b - a).magnitude;
+                if (len < 0.2f) continue;
+                Vector2 d = (b - a) / len;
+                var spans = new List<(float, float)>();
+                if (i == gateEdge) { spans.Add((0f, len / 2 - 1.6f)); spans.Add((len / 2 + 1.6f, len)); }
+                else spans.Add((0f, len));
+                foreach (var (s0, s1) in spans)
+                {
+                    if (s1 - s0 < 0.2f) continue;
+                    Vector2 p = a + d * s0, q = a + d * s1;
+                    float gp = Ground(p.x, p.y), gq = Ground(q.x, q.y), gy = Mathf.Min(gp, gq);
+                    solid.Wall(iron, p, q, gy + 1.5f, gy + 1.56f, 0.05f);
+                    deco.Wall(iron, p, q, gy + 0.15f, gy + 0.2f, 0.04f);
+                    solid.Wall(iron, p, q, gy, gy + 1.5f, 0.02f);   // keeps people out; bars are drawn below
+                    int bars = Mathf.Max(1, Mathf.RoundToInt((s1 - s0) / 0.25f));
+                    for (int k = 0; k <= bars; k++)
+                    {
+                        Vector2 bp = Vector2.Lerp(p, q, k / (float)bars);
+                        deco.Box(iron, V(bp, gy) - new Vector3(0.015f, 0, 0.015f), V(bp, gy + 1.68f) + new Vector3(0.015f, 0, 0.015f));
+                    }
+                }
+                if (i == gateEdge)
+                {
+                    Vector2 m = a + d * (len / 2);
+                    float gy = Ground(m.x, m.y);
+                    Post(m - d * 1.65f, gy, 2.1f, iron, 0.09f);
+                    Post(m + d * 1.65f, gy, 2.1f, iron, 0.09f);
+                    // the two gate leaves stand open, swung inward
+                    Vector2 inward = new Vector2(-d.y, d.x);
+                    if (!Triangulator.PointInPolygon(m + inward * 2f, poly)) inward = -inward;
+                    deco.Wall(iron, m - d * 1.55f, m - d * 1.55f + inward * 1.5f, gy + 0.1f, gy + 1.6f, 0.03f);
+                    deco.Wall(iron, m + d * 1.55f, m + d * 1.55f + inward * 1.5f, gy + 0.1f, gy + 1.6f, 0.03f);
+                    Board(m - inward * 1.6f + d * 3.2f, name, "Evangelischer Kirchhof");
+                }
+            }
+            // graves in rows, around the church and the chapel
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var p in poly) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); z0 = Mathf.Min(z0, p.y); z1 = Mathf.Max(z1, p.y); }
+            Color[] stones = { new Color(0.55f, 0.55f, 0.53f), new Color(0.2f, 0.2f, 0.21f), new Color(0.45f, 0.3f, 0.27f), new Color(0.68f, 0.66f, 0.6f) };
+            var ivy = Mats.Colored(new Color(0.16f, 0.3f, 0.14f), 0.05f);
+            var candle = Mats.Colored(new Color(0.75f, 0.1f, 0.08f), 0.3f);
+            int count = 0;
+            for (float x = x0 + 2f; x < x1 - 1.5f; x += 2.3f)
+                for (float z = z0 + 2f; z < z1 - 1.5f; z += 3.1f)
+                {
+                    var c = new Vector2(x + (float)(rng.NextDouble() - 0.5) * 0.4f, z);
+                    if (!Triangulator.PointInPolygon(c, poly) || !Triangulator.PointInPolygon(c + new Vector2(0, -1.5f), poly)) continue;
+                    if (InBuilding(c, 3f) || rng.NextDouble() < 0.18 || count > 320) continue;
+                    // keep a path from the gate
+                    float gy = Ground(c.x, c.y);
+                    var sm = Mats.Colored(stones[rng.Next(stones.Length)], 0.35f);
+                    float h = 0.6f + (float)rng.NextDouble() * 0.55f, w = 0.35f + (float)rng.NextDouble() * 0.2f;
+                    if (rng.NextDouble() < 0.2)
+                    {
+                        // cross
+                        solid.Box(sm, V(c, gy) - new Vector3(0.06f, 0, 0.06f), V(c, gy + h + 0.35f) + new Vector3(0.06f, 0, 0.06f));
+                        solid.Box(sm, V(c, gy + h) - new Vector3(0.3f, 0, 0.06f), V(c, gy + h + 0.12f) + new Vector3(0.3f, 0, 0.06f));
+                    }
+                    else solid.Box(sm, V(c, gy) - new Vector3(w, 0, 0.08f), V(c, gy + h) + new Vector3(w, 0, 0.08f));
+                    deco.Box(ivy, V(c + new Vector2(0, -1.0f), gy) - new Vector3(0.45f, 0, 0.8f), V(c + new Vector2(0, -1.0f), gy + 0.12f) + new Vector3(0.45f, 0, 0.8f));
+                    if (rng.NextDouble() < 0.3) deco.Box(candle, V(c + new Vector2(0.2f, -0.3f), gy + 0.12f) - new Vector3(0.05f, 0, 0.05f), V(c + new Vector2(0.2f, -0.3f), gy + 0.28f) + new Vector3(0.05f, 0, 0.05f));
+                    count++;
+                }
+        }
+
+        /// <summary>Karl-Marx-Erinnerungsstätte (1964): two rust-brown steel slabs on a low stone wall, with a plaque to read.</summary>
+        void KarlMarx(Vector2 pos)
         {
             float g = Ground(pos.x, pos.y);
-            var rng = new System.Random(4711);
-            var stone = Mats.Colored(new Color(0.55f, 0.55f, 0.53f), 0.2f);
-            for (int i = -3; i <= 3; i++)
-                for (int j = -2; j <= 2; j++)
-                {
-                    var c = pos + new Vector2(i * 2.4f, j * 3f + 4f);
-                    if (world.GroundAt(c.x, c.y) < Site.GroundY - 1.5f) continue;
-                    float gy = Ground(c.x, c.y), h = 0.6f + (float)rng.NextDouble() * 0.5f;
-                    solid.Box(stone, V(c, gy) - new Vector3(0.35f, 0, 0.08f), V(c, gy + h) + new Vector3(0.35f, 0, 0.08f));
-                    deco.Box(Mats.Colored(new Color(0.25f, 0.38f, 0.18f), 0.05f), V(c + new Vector2(0, -0.9f), gy) - new Vector3(0.4f, 0, 0.7f), V(c + new Vector2(0, -0.9f), gy + 0.12f) + new Vector3(0.4f, 0, 0.7f));
-                }
-            Board(pos + new Vector2(0, -2f), name, "Kirchhof der Dorfkirche Stralau");
-            _ = g;
+            var stone = Mats.Colored(new Color(0.55f, 0.54f, 0.5f), 0.1f);
+            var rust = Mats.Colored(new Color(0.42f, 0.23f, 0.15f), 0.25f);
+            solid.Box(stone, V(pos, g) - new Vector3(1.8f, 0, 0.35f), V(pos, g + 0.5f) + new Vector3(1.8f, 0, 0.35f));
+            solid.Box(rust, V(pos + new Vector2(-0.65f, 0), g + 0.5f) - new Vector3(0.5f, 0, 0.06f), V(pos + new Vector2(-0.65f, 0), g + 2.6f) + new Vector3(0.5f, 0, 0.06f));
+            solid.Box(rust, V(pos + new Vector2(0.6f, 0.1f), g + 0.5f) - new Vector3(0.45f, 0, 0.06f), V(pos + new Vector2(0.6f, 0.1f), g + 2.2f) + new Vector3(0.45f, 0, 0.06f));
+            Label("KARL MARX", V(pos + new Vector2(-0.65f, -0.08f), g + 2.0f), Vector2.down, 0.012f, new Color(0.85f, 0.75f, 0.55f));
+            Label("1818 – 1883", V(pos + new Vector2(-0.65f, -0.08f), g + 1.75f), Vector2.down, 0.008f, new Color(0.85f, 0.75f, 0.55f));
+            var host = new GameObject("Karl-Marx-Erinnerungsstätte");
+            host.transform.SetParent(parent, false);
+            host.transform.position = V(pos, g + 1.2f);
+            var col = host.AddComponent<BoxCollider>();
+            col.size = new Vector3(3.8f, 2.6f, 1.0f);
+            col.isTrigger = false;
+            Interactable.Add(host, "Read the memorial", () => GameManager.I.ShowNote(Story.KarlMarx));
+        }
+
+        /// <summary>The open west door of the Dorfkirche (read about the church) and the storm bell ringing in the tower.</summary>
+        void ChurchDoorAndBell()
+        {
+            if (!Facades.HasChurch) return;
+            Vector2 door = Facades.TowerCentre + Facades.TowerWest * (Facades.TowerSize / 2 + 0.05f);
+            float g = Facades.TowerGround;
+            var wood = Mats.Colored(new Color(0.3f, 0.18f, 0.1f), 0.2f);
+            Vector2 along = new Vector2(-Facades.TowerWest.y, Facades.TowerWest.x);
+            deco.Quad(Mats.Colored(new Color(0.05f, 0.04f, 0.03f), 0.1f), V(door + along * 0.8f, g), V(door + along * 0.8f, g + 2.8f), V(door - along * 0.8f, g + 2.8f), V(door - along * 0.8f, g), 1f);
+            deco.Wall(wood, door - along * 0.8f, door - along * 0.8f + Facades.TowerWest * 0.8f, g, g + 2.7f, 0.08f);
+            var host = new GameObject("Dorfkirche door");
+            host.transform.SetParent(parent, false);
+            host.transform.position = V(door, g + 1.3f);
+            host.AddComponent<BoxCollider>().size = new Vector3(1.8f, 2.6f, 1.8f);
+            host.GetComponent<BoxCollider>().isTrigger = true;
+            Interactable.Add(host, "Look into the Dorfkirche", () => GameManager.I.ShowNote(Story.Dorfkirche));
+            var bell = new GameObject("Storm bell");
+            bell.transform.SetParent(parent, false);
+            bell.transform.position = V(Facades.TowerCentre, g + 19f);
+            var src = Audio.Sfx.Loop(bell, Audio.Sfx.Bell, 0.9f, true);
+            src.rolloffMode = AudioRolloffMode.Linear;
+            src.minDistance = 30f;
+            src.maxDistance = 900f;
         }
 
         void Board(Vector2 pos, string name, string sub)

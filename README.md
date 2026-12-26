@@ -15,9 +15,9 @@ arrives.
 
 ![Choose Marcus or Avgu](Docs/screenshots/00_intro_character_select.jpg)
 
-| Flat 407: living room and the glass front | Flat 407: the glass balcony over the Spree |
+| Flat 407: living room and the glass front | Flat 407 from the Spree side: the same balcony as every flat |
 |---|---|
-| ![](Docs/screenshots/10a_flat_407_living_glass.jpg) | ![](Docs/screenshots/10c_flat_407_balcony.jpg) |
+| ![](Docs/screenshots/10a_flat_407_living_glass.jpg) | ![](Docs/screenshots/10d_flat_407_from_outside.jpg) |
 | **Third person in flat 407** | **Alt-Stralau 13, 14 and 15 from the street** |
 | ![](Docs/screenshots/01_third_person_flat_407.jpg) | ![](Docs/screenshots/03_houses_street_side.jpg) |
 | **Spree side** | **From above: three houses, shared garage, two ramps** |
@@ -26,8 +26,8 @@ arrives.
 | ![](Docs/screenshots/06_frau_schulz_401.jpg) | ![](Docs/screenshots/09_okafor_family_206.jpg) |
 | **The earth path along the Spree (Caroline-Tübbecke-Ufer)** | **Krüger's flat 128 (DG)** |
 | ![](Docs/screenshots/10f_shore_path.jpg) | ![](Docs/screenshots/11_flat_128.jpg) |
-| **Flat 407 from the Spree side** | **Schleuse into the Tiefgarage (now 2.4 m wide)** |
-| ![](Docs/screenshots/10d_flat_407_from_outside.jpg) | ![](Docs/screenshots/13b_schleuse_from_garage.jpg) |
+| **Alt-Stralau 10–12: Altbau with salmon ground floor and mansard** | **Schleuse into the Tiefgarage (now 2.4 m wide)** |
+| ![](Docs/screenshots/22_street_altbau_10_12.jpg) | ![](Docs/screenshots/13b_schleuse_from_garage.jpg) |
 | **Stair tower** | **Keller (-1): cages 087–129** |
 | ![](Docs/screenshots/07_stairwell.jpg) | ![](Docs/screenshots/12_keller_cages.jpg) |
 | **Tiefgarage (-2) with Doppelparker lifts** | **Ramp in (next to no. 13)** |
@@ -36,6 +36,12 @@ arrives.
 | ![](Docs/screenshots/15_shore_swans.jpg) | ![](Docs/screenshots/16_kim_mila_luna.jpg) |
 | **The SPREEPERLE at the jetty** | **The wave** |
 | ![](Docs/screenshots/17_jetty_boat.jpg) | ![](Docs/screenshots/20_wave_over_the_roofs.jpg) |
+
+| **Dorfkirche Stralau (1459–1464) and its churchyard** | **Karl-Marx-Erinnerungsstätte (1964)** |
+|---|---|
+| ![](Docs/screenshots/28_dorfkirche_stralau.jpg) | ![](Docs/screenshots/29_karl_marx_stele.jpg) |
+| **The tower at Alt-Stralau 52/53** | **Brick blocks at Alt-Stralau 25–27** |
+| ![](Docs/screenshots/23_street_tower_52_53.jpg) | ![](Docs/screenshots/25_street_brick_25_27.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -90,11 +96,18 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
    25 m boards with you. Then race the wave down the Spree to the THW rescue ship east of Insel der Jugend.
    The ending tells you how many neighbours (and dogs) you saved.
 
-**Neighbours you can save (13):** Frau Schulz (and Bruno), stubborn Herr Becker in 102 (he only comes
+**Neighbours you can save (14):** Frau Schulz (and Bruno), stubborn Herr Becker in 102 (he only comes
 if Frau Schulz is with you), the Okafor family in 206 (Chidi, Lena, Emma, Noah), Gordon, Yusuf out
 for his run and Hanna the student on a bench by the Spree, Kim and Mila (and Luna the golden retriever) outside no. 15,
-and Opa Günter and Oma Ilse at the shore, who need some convincing. The old people speak English mixed
+Opa Günter and Oma Ilse at the shore, who need some convincing, and Pfarrerin Lenz, who rings the storm
+bell at the Dorfkirche (follow the bell to the east end). She married Günter and Ilse in 1969: bring her
+along and they listen. The old people speak English mixed
 with German.
+
+**History to find:** the Dorfkirche Stralau (1459–1464), one of the oldest village churches in Berlin,
+with its churchyard behind a wrought-iron fence; and the Karl-Marx-Erinnerungsstätte by the Spree,
+where the student Marx recovered from an illness in 1837. Press **E** at the church door or the
+stele to read about them.
 
 **Animals:** dogs, foxes in the green areas (they run away), beavers near the bank (they dive),
 ducks and swans on the water, gulls overhead.
@@ -135,8 +148,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
     x05–x08 back again
   * **flat 407** (4.OG, west side, second from the Spree) after its own floor plan, about 68 m²:
     hall, a very small storage room, bathroom next to the bedroom, a large living room with an open
-    kitchen, a floor-to-ceiling glass front towards the Spree and a 7 m² balcony with glass
-    balustrades and a concrete floor
+    kitchen, a floor-to-ceiling glass front towards the Spree and the same glass balcony (concrete floor)
+    as every other flat on that side
   * DG with flats 127, 129 and the big Spree-end flat 128; a roof exit
   * the three houses contain only flats (no café)
 * **Places on the peninsula** (`World/Places.cs`, `Tools/osm/pois.json`): the real cafés, kitas,
@@ -149,7 +162,16 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Shore path:** between the three houses and the water runs the Caroline-Tübbecke-Ufer, an earth
   path people use for running and walking their dogs. Gravel, dirt and unpaved paths from OSM are
   drawn as earth, everywhere on the map.
-* **Houses on Alt-Stralau:** every OSM building now gets its own roof (gabled, hipped, pyramidal,
+* **Street facades** (`World/Facades.cs`, `Assets/Resources/World/facades.json`): 46 buildings
+  along both sides of Alt-Stralau were surveyed in Google Street View and described by hand: style
+  (Altbau, modern block, townhouse row, tower, brick, church...), storeys, wall, plinth and frame
+  colours, window type, balconies or loggias, roof (mansard with dormers, gabled, flat with
+  penthouse). For example the cream and yellow Altbau 10–12 with their salmon ground floors, the
+  colourful townhouse row 58–59A, the brick blocks 25–27 and the tower 52/53.
+* **Dorfkirche and churchyard:** brick and fieldstone nave with pointed windows, a pantile roof, the
+  cream west tower with its spire; the cemetery from its OSM outline, with an iron fence, gate and
+  rows of graves. The storm bell rings across the peninsula.
+* **Other houses on Alt-Stralau:** every OSM building now gets its own roof (gabled, hipped, pyramidal,
   skillion or flat, from `roof:shape`, or gabled/hipped for small houses), its OSM roof and facade
   colour when mapped, and a tinted facade, so the villas and small houses along the street look
   different from the blocks.
@@ -172,10 +194,11 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * Everything else is generated in code: meshes, textures, materials and sound effects. The repo contains
   no third-party art.
 
-> **About Street View:** Google Street View imagery can't be accessed from here or used as game
-> data (licensing and API terms). The street was mapped from OpenStreetMap (buildings, roofs,
-> colours, paths, places) and checked against satellite screenshots. The footprints come from OpenStreetMap, the layout from the floor plans,
-> and the facade style is an approximation. The floor plans and photos used as reference are not part
+> **About Street View:** Google Street View was used only as a visual reference, looked at in a browser.
+> No Street View imagery is stored in this repository or used as game data. The facades in
+> `facades.json` are written descriptions (colours, storeys, window and roof types) taken by eye.
+> The footprints come from OpenStreetMap, the layout of 13–15 from the floor plans, and the facades
+> are still an approximation. The floor plans and photos used as reference are not part
 > of this repository.
 
 ## Code map
@@ -191,7 +214,8 @@ Assets/Scripts/
   Characters/Humanoid.cs     procedural people (Marcus, Avgu, neighbours) + walk animation
   Characters/Npc.cs          neighbours: dialogue options, follow/wait, boarding, breadcrumb trail
   Characters/Animal.cs       dogs, foxes, beavers, ducks, swans, gulls
-  World/Places.cs            real cafés, kitas, playgrounds, memorials from OSM
+  World/Places.cs            real cafés, kitas, playgrounds, memorials, churchyard, Marx stele
+  World/Facades.cs           street facades from facades.json, Dorfkirche with tower and spire
   World/Roofs.cs             roof shapes for OSM buildings
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
   World/MeshBuilder.cs       combined procedural meshes

@@ -243,6 +243,15 @@ namespace Stralau.Core
             yield return Shot("10g_place_karl_marx", L(140f, G + 2.0f, -6f), L(145.1f, G + 0.8f, 3.7f));
             yield return Shot("10h_place_insel_cafe", L(-138.8f, G + 6f, 75f), L(-138.8f, G + 1f, 93f));
             yield return Shot("10i_place_linden_spielplatz", L(-44f, G + 7f, -1f), L(-58.6f, G, -8.9f));
+            // Alt-Stralau as seen from the street (world coordinates: x east, z north)
+            yield return Shot("22_street_altbau_10_12", new Vector3(2f, G + 1.7f, 72f), new Vector3(-22f, G + 8f, 52f));
+            yield return Shot("23_street_tower_52_53", new Vector3(30f, G + 1.7f, 26f), new Vector3(68f, G + 16f, 56f));
+            yield return Shot("24_street_townhouses_58_59", new Vector3(-24f, G + 1.7f, 84f), new Vector3(-44f, G + 7f, 110f));
+            yield return Shot("25_street_brick_25_27", new Vector3(318f, G + 1.7f, -126f), new Vector3(330f, G + 7f, -160f));
+            yield return Shot("26_street_west_end", new Vector3(-150f, G + 1.7f, 205f), new Vector3(-250f, G + 8f, 300f));
+            yield return Shot("27_street_aerial", new Vector3(120f, G + 70f, 140f), new Vector3(120f, G, -60f));
+            yield return Shot("28_dorfkirche_stralau", new Vector3(625f, G + 1.7f, -306f), new Vector3(656f, G + 12f, -336f));
+            yield return Shot("29_karl_marx_stele", new Vector3(122f, G + 1.8f, -62f), new Vector3(127.5f, G + 0.8f, -69.3f));
             yield return Shot("11_flat_128", h13.World(0.3f, Y5 + 1.65f, -2.2f), h13.World(-5.5f, Y5 + 0.9f, -6.4f));
             yield return Shot("12_keller_cages", h13.World(0, YK + 1.65f, 9.8f), h13.World(0, YK + 1.0f, -2f), 300f);
             yield return Shot("13_tiefgarage_doppelparker", L(62, YG + 1.8f, 28.5f), L(71.5f, YG + 2.0f, 22f), 420f);

@@ -78,6 +78,17 @@ namespace Stralau.Gameplay
         public const string ElevatorSign = "\"NOTSTROMBETRIEB · emergency power\": the lift runs on the building's battery while the power is out. " +
             "Below it, in marker: \"NOT in case of flooding!!\" It won't go down into a flooded Keller.";
 
+        public const string KarlMarx =
+            "KARL-MARX-ERINNERUNGSSTÄTTE\n\n" +
+            "In the summer of 1837 a nineteen-year-old law student came to the fishing village of Stralau to get over an illness. " +
+            "Here, in a fisherman's house, Karl Marx read Hegel from beginning to end, and wrote to his father in Trier that he had \"come over\" to the philosophy he had laughed at.\n\n" +
+            "The two steel slabs were put up in 1964 by the architect Hans Kies. The water is already lapping at the stones.";
+
+        public const string Dorfkirche =
+            "DORFKIRCHE STRALAU\n\n" +
+            "Built 1459–1464 of fieldstone and brick, it is one of the oldest village churches in Berlin. It has seen the fishing village become a factory town, then a wall-side wasteland, then glass flats.\n\n" +
+            "Inside, candles burn in front of the altar. Somebody is ringing the storm bell by hand, the way they did when the ice broke on the Spree.";
+
         public const string ObjectiveStart = "Listen to the radio, then talk to {0} about what to do.";
         public const string ObjectiveSchulz = "Ask Frau Schulz in flat 401 (same floor, by the stairs) about Jonas Krüger and his boat.";
         public const string ObjectiveGordon = "Find Gordon the caretaker in the Keller of Alt-Stralau 13 (-1), at the far end of the corridor by the pumps. He has Jonas' spare key.";

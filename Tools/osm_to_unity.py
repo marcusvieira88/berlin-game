@@ -392,6 +392,15 @@ for kind, name, ex, ez, snap in EXTRA_PLACES:
     else:
         pois.append({"id": 0, "kind": kind, "name": name, "x": ex, "z": ez, "sport": "", "p": []})
 
+# the churchyard of the Dorfkirche: the real OSM outline (landuse=cemetery)
+for q in pois:
+    if q["name"] == "Friedhof Alt-Stralau" and 141809383 in geo:
+        pts = [to_local(pt) for pt in geo[141809383]["geometry"] if pt]
+        if len(pts) > 3 and pts[0] == pts[-1]:
+            q["p"] = [round(v, 2) for xy in pts[:-1] for v in xy]
+            q["x"] = round(sum(x for x, _ in pts[:-1]) / (len(pts) - 1), 2)
+            q["z"] = round(sum(z for _, z in pts[:-1]) / (len(pts) - 1), 2)
+
 # --------------------------------------------------------------------------- world.json
 mainpts = [to_local(p) for p in main["geometry"][:-1]]
 if poly_area(mainpts + [mainpts[0]]) < 0:

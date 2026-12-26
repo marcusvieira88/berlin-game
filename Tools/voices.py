@@ -32,6 +32,7 @@ PROFILES = {
     "noah":     ("Eddy (English (US))", 165, 1.38, None),
     "gordon":   ("Rocko (English (UK))", 162, 0.84, None),
     "yusuf":    ("Eddy (English (UK))", 180, 0.97, None),
+    "lenz": ("Anna", 165, 1.0, None),
     "hanna":    ("Tessa", 192, 1.03, None),
     "kim":      ("Karen", 182, 1.0, None),
     "mila":     ("Sandy (English (US))", 186, 1.18, None),

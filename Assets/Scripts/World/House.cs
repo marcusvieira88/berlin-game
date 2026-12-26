@@ -178,7 +178,7 @@ namespace Stralau.World
                 deco.Wall(Mats.ConcreteDark, a + outward * 0.16f, b + outward * 0.16f, y0 - 0.12f, y0 + 0.05f, 0.04f);
 
                 // balconies with glass balustrades on the Spree side, upper floors
-                if (!eg && outward.y < -0.6f && len > 3.2f && glazing.Count == 0)
+                if (!eg && outward.y < -0.6f && len > 3.2f)
                 {
                     Vector2 a2 = a + dir * 0.3f, b2 = b - dir * 0.3f;
                     Vector2 o1 = outward * 1.6f;
@@ -385,7 +385,7 @@ namespace Stralau.World
         static readonly (Vector2 p0, Vector2 p1, float gap0, float gap1, float balcony)[] HomeGlazing =
         {
             (new Vector2(-10.56f, 6.15f), new Vector2(-13.47f, 3.52f), 0f, 0f, 0f),         // living room: floor-to-ceiling glass
-            (new Vector2(-13.48f, 3.10f), new Vector2(-11.74f, 1.21f), 0.6f, 0.94f, 2.7f),  // balcony door, 2.6 m x 2.7 m glass balcony
+            (new Vector2(-13.48f, 3.10f), new Vector2(-11.74f, 1.21f), 0.6f, 0.94f, 0f),    // glass with the open balcony door; the balcony is the same as on every other flat
         };
 
         static bool OnSegment(Vector2 p, Vector2 a, Vector2 b)

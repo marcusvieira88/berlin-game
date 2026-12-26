@@ -111,6 +111,8 @@ namespace Stralau.World
                 foreach (var p in poly) baseY = Mathf.Min(baseY, GroundAt(p.x, p.y));
                 baseY = Mathf.Max(baseY, Data.terrain.landY - 1.2f) - 0.4f;
                 float top = baseY + 0.4f + bd.h;
+                // Alt-Stralau: buildings described from the street (storeys, colours, windows, roofs, balconies)
+                if (Facades.TryGet(bd.id, out var facade)) { Facades.Build(mb, poly, baseY, facade); continue; }
 
                 int variant = (int)(Mathf.Abs(bd.id) % 8);
                 Material wall;

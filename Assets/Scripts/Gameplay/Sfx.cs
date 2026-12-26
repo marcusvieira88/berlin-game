@@ -6,7 +6,7 @@ namespace Stralau.Audio
     public static class Sfx
     {
         const int Rate = 44100;
-        static AudioClip alert, door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
+        static AudioClip bell, alert, door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
         static System.Random rng = new System.Random(4);
 
         public static AudioClip Door => door ??= Make("door", 0.45f, (t, i) => Noise() * Mathf.Exp(-t * 9) * 0.35f + Mathf.Sin(t * 2 * Mathf.PI * (180 - 90 * t)) * Mathf.Exp(-t * 5) * 0.25f);
@@ -24,6 +24,21 @@ namespace Stralau.Audio
         public static AudioClip Engine => engine ??= Make("engine", 2f, (t, i) => (Saw(t * 55) * 0.5f + Saw(t * 110.5f) * 0.25f + Noise() * 0.1f) * 0.3f);
         /// <summary>Two-tone broadcast alert (853 + 960 Hz), like the emergency alert on the radio.</summary>
         public static AudioClip Alert => alert ??= Make("alert", 3f, (t, i) => (t % 1f < 0.85f ? (Mathf.Sin(t * 2 * Mathf.PI * 853) + Mathf.Sin(t * 2 * Mathf.PI * 960)) * 0.18f : 0f));
+        /// <summary>Storm bell: six strokes of a bronze bell (hum, prime, tierce, quint, nominal), then a pause.</summary>
+        public static AudioClip Bell => bell ??= Make("bell", 14f, (t, i) =>
+        {
+            float s = 0f;
+            for (int k = 0; k < 6; k++)
+            {
+                float dt = t - k * 1.5f;
+                if (dt < 0) continue;
+                float f = 294f;
+                s += (Mathf.Sin(dt * 2 * Mathf.PI * f * 0.5f) * 0.5f * Mathf.Exp(-dt * 0.6f) + Mathf.Sin(dt * 2 * Mathf.PI * f) * 0.6f * Mathf.Exp(-dt * 0.9f)
+                    + Mathf.Sin(dt * 2 * Mathf.PI * f * 1.19f) * 0.35f * Mathf.Exp(-dt * 1.3f) + Mathf.Sin(dt * 2 * Mathf.PI * f * 1.5f) * 0.2f * Mathf.Exp(-dt * 1.8f)
+                    + Mathf.Sin(dt * 2 * Mathf.PI * f * 2.0f) * 0.25f * Mathf.Exp(-dt * 2.4f)) * Mathf.Min(1f, dt * 400f);
+            }
+            return s * 0.22f;
+        });
         public static AudioClip WaveRoar => wave ??= Make("wave", 6f, (t, i) => (Brown(0.05f) * 1.2f + Noise() * 0.25f) * 0.8f);
 
         static float sirenPhase, brown;
