@@ -77,7 +77,7 @@ namespace Stralau.Gameplay
 
         void Start()
         {
-            // the radio in flat 303 is already on: alert tone and the emergency broadcast over the intro screen
+            // the radio in flat 407 is already on: alert tone and the emergency broadcast over the intro screen
             Audio.Voice.RadioClip(Audio.Sfx.Alert);
             foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Radio(text, voice);
         }

@@ -136,7 +136,12 @@ namespace Stralau.Player
                 if (Input.GetKeyDown(KeyCode.F)) Flashlight.enabled = !Flashlight.enabled;
                 if (Input.GetKeyDown(KeyCode.V)) FirstPerson = !FirstPerson;
             }
-            bool sprint = Input.GetKey(KeyCode.LeftShift) && Stamina > 5f && !Swimming;
+            // run: hold either Shift, or toggle with Tab
+            if (canAct && Input.GetKeyDown(KeyCode.Tab)) RunToggle = !RunToggle;
+            bool wantRun = RunToggle || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || TestRun;
+            if (Stamina <= 1f) runTired = true; else if (Stamina > 25f) runTired = false;
+            bool sprint = canAct && wantRun && !runTired && !Swimming && input.sqrMagnitude > 0.01f;
+            Running = sprint;
             float speed = sprint ? 6.2f : 3.6f;
             if (!Swimming && WaterDepth > 0.05f) speed *= 1f - Mathf.Clamp01(WaterDepth / 1.3f) * 0.55f;
 
@@ -151,7 +156,8 @@ namespace Stralau.Player
                 float buoy = Stamina > 0 ? Mathf.Clamp((level - 1.45f - transform.position.y) * 2.5f, -2f, 2f) : -0.9f;
                 vy = Mathf.Lerp(vy, buoy + up + dive, 4f * Time.deltaTime);
                 move.y += vy;
-                Stamina = Mathf.Max(0, Stamina - Time.deltaTime * 1.5f);
+                // treading water costs little, real swimming more
+                Stamina = Mathf.Max(0, Stamina - Time.deltaTime * (input.sqrMagnitude > 0.01f ? 1.2f : 0.4f));
             }
             else
             {
@@ -188,11 +194,48 @@ namespace Stralau.Player
             }
 
             cc.Move(move * Time.deltaTime);
+            // climbing out of the water: swimming (or wading) into a bank, a quay or a pier pulls you up onto it
+            if (WaterDepth > 0.9f && input.z > 0.1f) TryClimbOut(level);
             if (gm.Phase == Phase.Playing) Trail.Record(transform.position);
             UpdateBreath(gm, true);
             UpdateFocus(gm, canAct);
             if (transform.position.y < -40f) gm.Die("You fell into the dark.");
         }
+
+        public bool Running { get; private set; }
+        public bool RunToggle;
+        public bool TestRun;
+        bool runTired;
+        float lastClimb = -10f;
+
+        /// <summary>Finds a ledge in front (up to ~1.9 m above the water) with room to stand and lifts the player onto it.</summary>
+        bool TryClimbOut(float level)
+        {
+            if (Time.time - lastClimb < 0.6f) return false;
+            Vector3 fwd = transform.forward; fwd.y = 0; fwd.Normalize();
+            Vector3 p = transform.position;
+            float top = Mathf.Max(level, p.y) + 2.0f;
+            for (float d = 0.5f; d <= 2.3f; d += 0.2f)
+            {
+                Vector3 from = new Vector3(p.x + fwd.x * d, top, p.z + fwd.z * d);
+                if (!Physics.Raycast(from, Vector3.down, out var hit, 4.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (hit.normal.y < 0.6f) continue;
+                if (hit.point.y < p.y + 0.45f || hit.point.y > level + 1.9f) continue;   // lower than that you can simply walk
+                if (gm_LevelAt(hit.point) - hit.point.y > 1.0f) continue;   // still deep water there
+                float r = cc.radius;
+                Vector3 bottom = hit.point + Vector3.up * (r + 0.08f), topC = hit.point + Vector3.up * (cc.height - r + 0.05f);
+                if (Physics.CheckCapsule(bottom, topC, r * 0.95f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                cc.enabled = false;
+                transform.position = hit.point + Vector3.up * 0.05f;
+                cc.enabled = true;
+                vy = -1f; lastClimb = Time.time; Climbs++;
+                Audio.Sfx.Play(Audio.Sfx.Splash, p, 0.4f);
+                return true;
+            }
+            return false;
+        }
+        public int Climbs { get; private set; }
+        float gm_LevelAt(Vector3 at) => GameManager.I.Flood.LevelAt(at);
 
         void Look()
         {

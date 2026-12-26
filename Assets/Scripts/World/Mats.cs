@@ -25,6 +25,35 @@ namespace Stralau.World
             return m;
         });
 
+        /// <summary>Facade in a given plaster colour (OSM building:colour or a Berlin palette), with windows.</summary>
+        public static Material FacadeTint(Color c, bool tall) => Get("facadeT" + c + tall, () =>
+        {
+            var m = Opaque(c, 0.15f);
+            m.mainTexture = WindowTex(tall);
+            return m;
+        });
+
+        /// <summary>Clay or concrete roof tiles in rows.</summary>
+        public static Material RoofTiles(Color c) => Get("tiles" + c, () =>
+        {
+            var m = Opaque(Color.white, 0.12f);
+            var t = NewTex(32, 32);
+            var rng = new System.Random(c.GetHashCode());
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                {
+                    float row = (y % 8) / 8f;
+                    float k = 0.82f + 0.18f * row - ((x + (y / 8) * 4) % 8 == 0 ? 0.12f : 0f) + (float)rng.NextDouble() * 0.05f;
+                    t.SetPixel(x, y, new Color(c.r * k, c.g * k, c.b * k, 1));
+                }
+            t.Apply();
+            m.mainTexture = t;
+            return m;
+        });
+
+        /// <summary>Packed earth / fine gravel of the paths along the Spree.</summary>
+        public static Material Earth => Get("earth", () => { var m = Opaque(new Color(0.55f, 0.45f, 0.33f), 0.03f); m.mainTexture = NoiseTex(128, 0.3f); return m; });
+
         public static Material Roof => Get("roof", () => { var m = Opaque(new Color(0.32f, 0.31f, 0.30f), 0.05f); m.mainTexture = NoiseTex(64, 0.25f); return m; });
         public static Material Plaster => Get("plaster", () => { var m = Opaque(new Color(0.94f, 0.94f, 0.92f), 0.1f); m.mainTexture = NoiseTex(128, 0.06f); return m; });
         public static Material PlasterInner => Get("plasterInner", () => { var m = Opaque(new Color(0.88f, 0.87f, 0.84f), 0.05f); m.mainTexture = NoiseTex(128, 0.05f); return m; });
@@ -43,7 +72,7 @@ namespace Stralau.World
         public static Material Metal => Get("metal", () => Opaque(new Color(0.55f, 0.57f, 0.6f), 0.6f, 0.8f));
         public static Material Mesh => Get("mesh", () => { var m = Cutout(new Color(0.6f, 0.6f, 0.62f)); m.mainTexture = MeshTex(); m.mainTextureScale = new Vector2(6, 6); return m; });
         public static Material Fabric(Color c) => Get("fabric" + c, () => Opaque(c, 0.05f));
-        public static Material Asphalt => Get("asphalt", () => { var m = Opaque(new Color(0.27f, 0.27f, 0.28f), 0.15f); m.mainTexture = NoiseTex(128, 0.18f); return m; });
+        public static Material Asphalt => Get("asphalt", () => { var m = Opaque(new Color(0.27f, 0.27f, 0.28f), 0.02f); m.mainTexture = NoiseTex(128, 0.18f); return m; });
         public static Material Sidewalk => Get("sidewalk", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = TileTex(new Color(0.62f, 0.60f, 0.57f), new Color(0.48f, 0.47f, 0.45f), 4); return m; });
         public static Material Gravel => Get("gravel", () => { var m = Opaque(new Color(0.66f, 0.60f, 0.50f), 0.05f); m.mainTexture = NoiseTex(128, 0.3f); return m; });
         public static Material PierWood => Get("pierWood", () => { var m = Opaque(new Color(0.45f, 0.33f, 0.22f), 0.2f); m.mainTexture = WoodTex(); return m; });

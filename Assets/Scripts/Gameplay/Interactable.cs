@@ -30,6 +30,7 @@ namespace Stralau.Gameplay
         public float OpenAngle = 95f;
         public string Label = "door";
         bool open;
+        public bool IsOpen => open;
         float angle;
         Interactable inter;
 

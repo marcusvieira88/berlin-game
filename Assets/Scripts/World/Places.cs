@@ -1,0 +1,384 @@
+using System.Collections.Generic;
+using Stralau.Gameplay;
+using UnityEngine;
+
+namespace Stralau.World
+{
+    /// <summary>
+    /// The real places on the Stralau peninsula from OpenStreetMap: cafés and the bakery (signs, awnings and
+    /// tables at their facade), kitas (sign and fenced play yard), playgrounds (sandpit, swings, slide,
+    /// climbing frame, seesaw), sports pitches, memorials and the sailing school.
+    /// </summary>
+    public class Places
+    {
+        readonly WorldBuilder world;
+        readonly MeshBuilder solid = new MeshBuilder(), deco = new MeshBuilder();
+        readonly Transform parent;
+        readonly List<(List<Vector2> poly, Rect box)> buildings = new List<(List<Vector2>, Rect)>();
+        System.Random rng = new System.Random(2026);
+
+        public Places(WorldBuilder world, Transform root)
+        {
+            this.world = world;
+            parent = new GameObject("Places").transform;
+            parent.SetParent(root, false);
+            foreach (var b in world.Data.buildings)
+            {
+                var poly = WorldBuilder.Poly(b.p);
+                if (poly.Count < 3) continue;
+                float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+                foreach (var p in poly) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); z0 = Mathf.Min(z0, p.y); z1 = Mathf.Max(z1, p.y); }
+                buildings.Add((poly, Rect.MinMaxRect(x0, z0, x1, z1)));
+            }
+        }
+
+        float Ground(float x, float z) => Site.InSlab(new Vector3(x, 0, z)) ? Site.GroundY : world.GroundAt(x, z);
+
+        public void Build()
+        {
+            if (world.Data.pois == null) return;
+            foreach (var p in world.Data.pois)
+            {
+                var pos = new Vector2(p.x, p.z);
+                if (Site.InSlab(new Vector3(p.x, 0, p.z)) || world.GroundAt(p.x, p.z) < -0.5f) continue;   // in the river or on the houses
+                var poly = p.p != null && p.p.Length >= 6 ? WorldBuilder.Poly(p.p) : null;
+                switch (p.kind)
+                {
+                    case "cafe": Shopfront(pos, p.name, new Color(0.15f, 0.32f, 0.3f), true); break;
+                    case "restaurant": Shopfront(pos, p.name, new Color(0.45f, 0.12f, 0.1f), true); break;
+                    case "kita": Kita(pos, poly, p.name); break;
+                    case "playground": Playground(pos, poly, p.name); break;
+                    case "pitch":
+                        Pitch(pos, poly, p.sport);
+                        if (!string.IsNullOrEmpty(p.name)) Board(Edge(pos, poly), p.name, "Fußball · Sportplatz");
+                        break;
+                    case "cemetery": Cemetery(pos, p.name); break;
+                    case "sign": Board(pos, p.name, "Uferweg · Spree"); break;
+                    case "memorial": Memorial(pos, p.name); break;
+                    case "boats": if (!string.IsNullOrEmpty(p.name)) Board(pos, p.name, "Segeln · Boote"); break;
+                }
+            }
+            solid.Build("Places (solid)", parent, true);
+            deco.Build("Places (deco)", parent, false);
+        }
+
+        // ------------------------------------------------------------------ helpers
+        void Label(string text, Vector3 pos, Vector2 facing, float size, Color c)
+        {
+            // AddLabel text is read by someone looking along the label's +z: the reader looks against 'facing'
+            float yaw = Mathf.Atan2(-facing.x, -facing.y) * Mathf.Rad2Deg;
+            Boat.AddLabel(parent, text, pos, Quaternion.Euler(0, yaw, 0), size, c);
+        }
+
+        static Vector3 V(Vector2 p, float y) => new Vector3(p.x, y, p.y);
+
+        void Post(Vector2 p, float y, float h, Material m, float r = 0.05f) => solid.Box(m, V(p, y) - new Vector3(r, 0, r), V(p, y + h) + new Vector3(r, 0, r));
+
+        /// <summary>The building a point lies in, and the facade edge nearest to it (outward normal).</summary>
+        bool Facade(Vector2 pos, out Vector2 a, out Vector2 b, out Vector2 outward)
+        {
+            a = b = outward = Vector2.zero;
+            float best = 6f;
+            bool found = false;
+            foreach (var (poly, box) in buildings)
+            {
+                if (pos.x < box.xMin - 6 || pos.x > box.xMax + 6 || pos.y < box.yMin - 6 || pos.y > box.yMax + 6) continue;
+                bool inside = Triangulator.PointInPolygon(pos, poly);
+                bool ccw = Triangulator.SignedArea(poly) > 0;
+                for (int i = 0; i < poly.Count; i++)
+                {
+                    Vector2 p0 = poly[i], p1 = poly[(i + 1) % poly.Count];
+                    float len = (p1 - p0).magnitude;
+                    if (len < 2.5f) continue;
+                    Vector2 d = (p1 - p0) / len;
+                    float t = Mathf.Clamp(Vector2.Dot(pos - p0, d), 0, len);
+                    float dist = (p0 + d * t - pos).magnitude + (inside ? 0 : 2f);
+                    if (dist < best)
+                    {
+                        best = dist; found = true;
+                        Vector2 n = new Vector2(d.y, -d.x) * (ccw ? 1 : -1);
+                        float c = Mathf.Clamp(t, 1.2f, len - 1.2f);
+                        a = p0 + d * (c - 1.1f); b = p0 + d * (c + 1.1f); outward = n;
+                    }
+                }
+            }
+            return found;
+        }
+
+        // ------------------------------------------------------------------ cafés and restaurants
+        void Shopfront(Vector2 pos, string name, Color colour, bool tables)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            Vector2 a, b, n;
+            if (!Facade(pos, out a, out b, out n))
+            {
+                // a kiosk of its own
+                float g0 = Ground(pos.x, pos.y);
+                solid.Box(Mats.Colored(colour * 1.3f, 0.2f), V(pos, g0) - new Vector3(1.4f, 0, 1.1f), V(pos, g0 + 2.6f) + new Vector3(1.4f, 0, 1.1f));
+                a = pos + new Vector2(-1.1f, -1.15f); b = pos + new Vector2(1.1f, -1.15f); n = Vector2.down;
+            }
+            Vector2 mid = (a + b) * 0.5f, along = (b - a).normalized;
+            float g = Ground(mid.x + n.x, mid.y + n.y);
+            var cm = Mats.Colored(colour, 0.3f);
+            // sign board, awning, lit shop window
+            deco.Wall(cm, a + n * 0.08f, b + n * 0.08f, g + 2.9f, g + 3.45f, 0.08f);
+            Label(name, V(mid + n * 0.14f, g + 3.17f), n, Mathf.Min(0.035f, 2.0f / Mathf.Max(6, name.Length) * 0.12f), new Color(0.98f, 0.94f, 0.82f));
+            var awning = Mats.Colored(Color.Lerp(colour, Color.white, 0.35f), 0.1f);
+            solid.Quad(awning, V(a + n * 0.05f, g + 2.8f), V(b + n * 0.05f, g + 2.8f), V(b + n * 1.4f, g + 2.35f), V(a + n * 1.4f, g + 2.35f));
+            solid.Quad(awning, V(a + n * 1.4f, g + 2.35f), V(b + n * 1.4f, g + 2.35f), V(b + n * 0.05f, g + 2.8f), V(a + n * 0.05f, g + 2.8f));
+            deco.Wall(Mats.LampOn, a + n * 0.04f, b + n * 0.04f, g + 0.6f, g + 2.2f, 0.02f);
+            if (!tables) return;
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Vector2 t = mid + along * (k * 1.3f) + n * 2.6f;
+                float gy = Ground(t.x, t.y);
+                Post(t, gy, 0.74f, Mats.Metal, 0.03f);
+                solid.Box(Mats.Wood, V(t, gy + 0.72f) - new Vector3(0.35f, 0, 0.35f), V(t, gy + 0.76f) + new Vector3(0.35f, 0, 0.35f));
+                foreach (var o in new[] { along * 0.65f, -along * 0.65f })
+                    solid.Box(Mats.Metal, V(t + o, gy) - new Vector3(0.18f, 0, 0.18f), V(t + o, gy + 0.45f) + new Vector3(0.18f, 0, 0.18f));
+            }
+            // chalkboard
+            Vector2 cb = mid + along * 2.6f + n * 0.9f;
+            float cy = Ground(cb.x, cb.y);
+            solid.Box(Mats.Black, V(cb, cy) - new Vector3(0.3f, 0, 0.05f), V(cb, cy + 0.9f) + new Vector3(0.3f, 0, 0.05f));
+        }
+
+        // ------------------------------------------------------------------ kitas
+        void Kita(Vector2 pos, List<Vector2> poly, string name)
+        {
+            Shopfront(pos, "KITA · " + name, new Color(0.85f, 0.45f, 0.1f), false);
+            if (poly == null) return;
+            // a low fence around the grounds with a gate, and some toys in the yard
+            var fence = Mats.Colored(new Color(0.2f, 0.45f, 0.25f), 0.2f);
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 p0 = poly[i], p1 = poly[(i + 1) % poly.Count];
+                if (i == 0) p1 = Vector2.Lerp(p0, p1, Mathf.Max(0, 1 - 1.4f / Mathf.Max(0.1f, (p1 - p0).magnitude)));
+                float g0 = Ground(p0.x, p0.y);
+                solid.Wall(fence, p0, p1, g0, g0 + 1.0f, 0.05f);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var p = RandomInside(poly, 2.5f);
+                if (p.HasValue) { if (i == 0) Sandpit(p.Value); else Slide(p.Value); }
+            }
+        }
+
+        // ------------------------------------------------------------------ playgrounds
+        void Playground(Vector2 pos, List<Vector2> poly, string name)
+        {
+            if (poly == null)
+            {
+                poly = new List<Vector2>();
+                for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4; poly.Add(pos + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 9f); }
+            }
+            var used = new List<Vector2>();
+            System.Action<Vector2>[] kit = { Sandpit, Swings, Slide, ClimbingFrame, Seesaw, Spring, Bench };
+            int n = Mathf.Clamp((int)(Mathf.Abs(Triangulator.SignedArea(poly)) / 45f), 3, 7);
+            for (int i = 0; i < n; i++)
+            {
+                for (int tries = 0; tries < 20; tries++)
+                {
+                    var p = RandomInside(poly, 2.2f);
+                    if (!p.HasValue) break;
+                    bool clear = true;
+                    foreach (var u in used) if ((u - p.Value).sqrMagnitude < 16f) clear = false;
+                    if (!clear) continue;
+                    used.Add(p.Value);
+                    kit[i % kit.Length](p.Value);
+                    break;
+                }
+            }
+            if (!string.IsNullOrEmpty(name) || true)
+            {
+                // sign at the edge of the playground nearest to its centre... the first vertex will do
+                Vector2 s = Vector2.Lerp(poly[0], pos, 0.12f);
+                float g = Ground(s.x, s.y);
+                Post(s, g, 1.9f, Mats.Metal, 0.04f);
+                Vector2 face = (s - pos).sqrMagnitude > 0.01f ? (s - pos).normalized : Vector2.down;
+                deco.Box(Mats.Colored(new Color(0.15f, 0.45f, 0.75f), 0.3f), V(s, g + 1.45f) - new Vector3(0.45f, 0, 0.45f) + V(face * 0.05f, 0), V(s, g + 1.95f) + new Vector3(0.45f, 0, 0.45f) + V(face * 0.05f, 0));
+                Label(string.IsNullOrEmpty(name) ? "Spielplatz" : name.StartsWith("Spielplatz") || name.Contains("spielplatz") ? name : "Spielplatz " + name,
+                      V(s + face * 0.52f, g + 1.7f), face, 0.012f, Color.white);
+            }
+        }
+
+        Vector2? RandomInside(List<Vector2> poly, float margin)
+        {
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var p in poly) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); z0 = Mathf.Min(z0, p.y); z1 = Mathf.Max(z1, p.y); }
+            for (int i = 0; i < 40; i++)
+            {
+                var p = new Vector2(Mathf.Lerp(x0, x1, (float)rng.NextDouble()), Mathf.Lerp(z0, z1, (float)rng.NextDouble()));
+                if (!Triangulator.PointInPolygon(p, poly)) continue;
+                bool ok = true;
+                foreach (var d in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
+                    if (!Triangulator.PointInPolygon(p + d * margin, poly)) ok = false;
+                if (ok) return p;
+            }
+            return null;
+        }
+
+        static readonly Color[] Toy = { new Color(0.85f, 0.2f, 0.15f), new Color(0.15f, 0.45f, 0.8f), new Color(0.95f, 0.75f, 0.1f), new Color(0.2f, 0.6f, 0.3f) };
+        Material ToyMat => Mats.Colored(Toy[rng.Next(Toy.Length)], 0.4f);
+
+        void Sandpit(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            var sand = Mats.Colored(new Color(0.86f, 0.78f, 0.58f), 0.02f);
+            solid.Box(sand, V(p, g) - new Vector3(1.8f, 0, 1.8f), V(p, g + 0.12f) + new Vector3(1.8f, 0, 1.8f));
+            foreach (var (a, b) in new[] { (new Vector2(-1.9f, -1.9f), new Vector2(1.9f, -1.9f)), (new Vector2(1.9f, -1.9f), new Vector2(1.9f, 1.9f)), (new Vector2(1.9f, 1.9f), new Vector2(-1.9f, 1.9f)), (new Vector2(-1.9f, 1.9f), new Vector2(-1.9f, -1.9f)) })
+                solid.Wall(Mats.Wood, p + a, p + b, g, g + 0.3f, 0.18f);
+        }
+
+        void Swings(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            var m = ToyMat;
+            foreach (var x in new[] { -1.6f, 1.6f })
+            {
+                solid.Box(m, V(p + new Vector2(x, -0.6f), g) - new Vector3(0.05f, 0, 0.05f), V(p + new Vector2(x, 0f), g + 2.3f) + new Vector3(0.05f, 0, 0.05f));
+                solid.Box(m, V(p + new Vector2(x, 0f), g) - new Vector3(0.05f, 0, 0.05f), V(p + new Vector2(x, 0.6f), g + 2.3f) + new Vector3(0.05f, 0, 0.05f));
+            }
+            solid.Box(m, V(p, g + 2.25f) - new Vector3(1.65f, 0, 0.06f), V(p, g + 2.35f) + new Vector3(1.65f, 0, 0.06f));
+            foreach (var x in new[] { -0.7f, 0.7f })
+            {
+                deco.Box(Mats.Metal, V(p + new Vector2(x - 0.22f, 0), g + 0.5f) - new Vector3(0.01f, 0, 0.01f), V(p + new Vector2(x - 0.22f, 0), g + 2.25f) + new Vector3(0.01f, 0, 0.01f));
+                deco.Box(Mats.Metal, V(p + new Vector2(x + 0.22f, 0), g + 0.5f) - new Vector3(0.01f, 0, 0.01f), V(p + new Vector2(x + 0.22f, 0), g + 2.25f) + new Vector3(0.01f, 0, 0.01f));
+                deco.Box(Mats.Black, V(p + new Vector2(x, 0), g + 0.45f) - new Vector3(0.24f, 0, 0.1f), V(p + new Vector2(x, 0), g + 0.5f) + new Vector3(0.24f, 0, 0.1f));
+            }
+        }
+
+        void Slide(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            var m = ToyMat;
+            // platform with a ladder, slide going down along +x
+            foreach (var o in new[] { new Vector2(-0.5f, -0.5f), new Vector2(0.5f, -0.5f), new Vector2(-0.5f, 0.5f), new Vector2(0.5f, 0.5f) })
+                Post(p + o, g, 1.6f, Mats.Wood, 0.05f);
+            solid.Box(Mats.Wood, V(p, g + 1.5f) - new Vector3(0.6f, 0, 0.6f), V(p, g + 1.6f) + new Vector3(0.6f, 0, 0.6f));
+            solid.Box(m, V(p, g + 2.3f) - new Vector3(0.65f, 0, 0.65f), V(p, g + 2.38f) + new Vector3(0.65f, 0, 0.65f));
+            solid.Ramp(Mats.Metal, V(p + new Vector2(0.6f, 0), g + 1.55f), V(p + new Vector2(3.2f, 0), g + 0.25f), 0.55f, 0.08f);
+            for (int i = 0; i < 5; i++)
+                deco.Box(Mats.Wood, V(p + new Vector2(-0.6f - i * 0.12f, 0), g + 0.3f * i) - new Vector3(0.03f, 0, 0.3f), V(p + new Vector2(-0.6f - i * 0.12f, 0), g + 0.3f * i + 0.04f) + new Vector3(0.03f, 0, 0.3f));
+        }
+
+        void ClimbingFrame(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            var m = ToyMat;
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 3; j++)
+                {
+                    Vector2 q = p + new Vector2(-1.2f + i * 0.8f, -0.8f + j * 0.8f);
+                    deco.Box(m, V(q, g) - new Vector3(0.03f, 0, 0.03f), V(q, g + 1.8f) + new Vector3(0.03f, 0, 0.03f));
+                }
+            for (int k = 1; k <= 3; k++)
+                deco.Box(m, V(p, g + k * 0.6f) - new Vector3(1.23f, 0, 0.83f), V(p, g + k * 0.6f + 0.04f) + new Vector3(1.23f, 0, -0.77f));
+            solid.Box(Mats.Colored(new Color(0.3f, 0.3f, 0.3f), 0.1f), V(p, g) - new Vector3(1.25f, 0, 0.85f), V(p, g + 1.8f) + new Vector3(1.25f, 0, 0.85f), 0.5f, false, false);
+        }
+
+        void Seesaw(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            solid.Box(Mats.Metal, V(p, g) - new Vector3(0.1f, 0, 0.15f), V(p, g + 0.5f) + new Vector3(0.1f, 0, 0.15f));
+            var m = ToyMat;
+            var a = V(p + new Vector2(-1.8f, 0), g + 0.25f);
+            var b = V(p + new Vector2(1.8f, 0), g + 0.75f);
+            solid.Ramp(m, a, b, 0.3f, 0.06f);
+        }
+
+        void Spring(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            deco.Box(Mats.Metal, V(p, g) - new Vector3(0.06f, 0, 0.06f), V(p, g + 0.45f) + new Vector3(0.06f, 0, 0.06f));
+            solid.Box(ToyMat, V(p, g + 0.45f) - new Vector3(0.45f, 0, 0.15f), V(p, g + 0.85f) + new Vector3(0.45f, 0, 0.15f));
+        }
+
+        void Bench(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            solid.Box(Mats.Wood, V(p, g + 0.42f) - new Vector3(0.9f, 0, 0.22f), V(p, g + 0.47f) + new Vector3(0.9f, 0, 0.22f));
+            solid.Box(Mats.Wood, V(p + new Vector2(0, -0.22f), g + 0.47f) - new Vector3(0.9f, 0, 0.03f), V(p + new Vector2(0, -0.22f), g + 0.9f) + new Vector3(0.9f, 0, 0.03f));
+            foreach (var x in new[] { -0.8f, 0.8f }) Post(p + new Vector2(x, 0), g, 0.42f, Mats.Anthracite, 0.04f);
+        }
+
+        // ------------------------------------------------------------------ sport, memorials, boards
+        void Pitch(Vector2 pos, List<Vector2> poly, string sport)
+        {
+            float g = Ground(pos.x, pos.y);
+            if (sport == "table_tennis")
+            {
+                solid.Box(Mats.Concrete, V(pos, g + 0.7f) - new Vector3(1.37f, 0, 0.76f), V(pos, g + 0.76f) + new Vector3(1.37f, 0, 0.76f));
+                solid.Box(Mats.Concrete, V(pos, g) - new Vector3(0.3f, 0, 0.5f), V(pos, g + 0.7f) + new Vector3(0.3f, 0, 0.5f));
+                deco.Box(Mats.Metal, V(pos, g + 0.76f) - new Vector3(0.01f, 0, 0.78f), V(pos, g + 0.92f) + new Vector3(0.01f, 0, 0.78f));
+                return;
+            }
+            if (poly == null) return;
+            var (c, u, L, W) = Roofs.Box(poly);
+            Vector2 v = new Vector2(-u.y, u.x);
+            float y = Ground(c.x, c.y);
+            var white = Mats.PaintWhite;
+            foreach (int s in new[] { -1, 1 })
+            {
+                Vector2 end = c + u * (s * (L - 1.2f));
+                if (sport != null && sport.Contains("basketball") && s == 1)
+                {
+                    Post(end, y, 3.05f, Mats.Metal, 0.06f);
+                    deco.Box(white, V(end - u * 0.3f, y + 2.9f) - new Vector3(0.6f, 0, 0.6f) * 0.5f, V(end - u * 0.35f, y + 3.9f) + new Vector3(0.6f, 0, 0.6f) * 0.5f);
+                    continue;
+                }
+                // football goal: two posts and a crossbar
+                Post(end + v * 2.5f, y, 2.2f, white, 0.06f);
+                Post(end - v * 2.5f, y, 2.2f, white, 0.06f);
+                deco.Wall(white, end - v * 2.55f, end + v * 2.55f, y + 2.14f, y + 2.26f, 0.12f);
+            }
+        }
+
+        void Memorial(Vector2 pos, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            float g = Ground(pos.x, pos.y);
+            var stone = Mats.ConcreteDark;
+            solid.Box(stone, V(pos, g) - new Vector3(0.6f, 0, 0.35f), V(pos, g + 1.3f) + new Vector3(0.6f, 0, 0.35f));
+            deco.Box(Mats.Colored(new Color(0.6f, 0.48f, 0.25f), 0.6f), V(pos + new Vector2(0, -0.36f), g + 0.7f) - new Vector3(0.45f, 0, 0.01f), V(pos + new Vector2(0, -0.36f), g + 1.1f) + new Vector3(0.45f, 0, 0.01f));
+            Label(name, V(pos + new Vector2(0, -0.38f), g + 0.9f), Vector2.down, Mathf.Min(0.01f, 0.4f / Mathf.Max(8, name.Length) * 0.25f), new Color(0.12f, 0.1f, 0.08f));
+        }
+
+        // a point just outside the outline, on the side nearest the place's centre line (for name boards)
+        static Vector2 Edge(Vector2 pos, List<Vector2> poly)
+        {
+            if (poly == null || poly.Count < 3) return pos;
+            Vector2 best = pos; float bd = float.MinValue;
+            foreach (var q in poly) if (q.y - Mathf.Abs(q.x - pos.x) * 0.2f > bd) { bd = q.y - Mathf.Abs(q.x - pos.x) * 0.2f; best = q; }
+            return best + (best - pos).normalized * 1.5f;
+        }
+
+        void Cemetery(Vector2 pos, string name)
+        {
+            float g = Ground(pos.x, pos.y);
+            var rng = new System.Random(4711);
+            var stone = Mats.Colored(new Color(0.55f, 0.55f, 0.53f), 0.2f);
+            for (int i = -3; i <= 3; i++)
+                for (int j = -2; j <= 2; j++)
+                {
+                    var c = pos + new Vector2(i * 2.4f, j * 3f + 4f);
+                    if (world.GroundAt(c.x, c.y) < Site.GroundY - 1.5f) continue;
+                    float gy = Ground(c.x, c.y), h = 0.6f + (float)rng.NextDouble() * 0.5f;
+                    solid.Box(stone, V(c, gy) - new Vector3(0.35f, 0, 0.08f), V(c, gy + h) + new Vector3(0.35f, 0, 0.08f));
+                    deco.Box(Mats.Colored(new Color(0.25f, 0.38f, 0.18f), 0.05f), V(c + new Vector2(0, -0.9f), gy) - new Vector3(0.4f, 0, 0.7f), V(c + new Vector2(0, -0.9f), gy + 0.12f) + new Vector3(0.4f, 0, 0.7f));
+                }
+            Board(pos + new Vector2(0, -2f), name, "Kirchhof der Dorfkirche Stralau");
+            _ = g;
+        }
+
+        void Board(Vector2 pos, string name, string sub)
+        {
+            float g = Ground(pos.x, pos.y);
+            Post(pos + new Vector2(-0.8f, 0), g, 2.2f, Mats.Wood, 0.05f);
+            Post(pos + new Vector2(0.8f, 0), g, 2.2f, Mats.Wood, 0.05f);
+            deco.Box(Mats.Colored(new Color(0.1f, 0.25f, 0.5f), 0.3f), V(pos, g + 1.5f) - new Vector3(0.9f, 0, 0.03f), V(pos, g + 2.2f) + new Vector3(0.9f, 0, 0.03f));
+            Label(name, V(pos + new Vector2(0, -0.05f), g + 1.95f), Vector2.down, 0.016f, Color.white);
+            Label(sub, V(pos + new Vector2(0, -0.05f), g + 1.68f), Vector2.down, 0.01f, Color.white);
+        }
+    }
+}

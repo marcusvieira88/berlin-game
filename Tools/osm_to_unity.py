@@ -221,8 +221,10 @@ for e in region:
             "lv": int(levels) if levels else max(1, int(height // 3.2)),
             "name": t.get("name", ""),
             "addr": (t.get("addr:street", "") + " " + t.get("addr:housenumber", "")).strip(),
-            "roof": t.get("roof:shape", "flat"),
+            "roof": t.get("roof:shape", ""),
             "col": t.get("building:colour", ""),
+            "rcol": t.get("roof:colour", ""),
+            "rlv": int(num(t.get("roof:levels"), 0) or 0),
             "p": [round(c, 2) for xy in pts[:-1] for c in xy],
         })
     elif "highway" in t:
@@ -239,6 +241,7 @@ for e in region:
             "bridge": 1 if t.get("bridge") in ("yes", "viaduct") else 0,
             "layer": int(num(t.get("layer"), 0) or 0),
             "area": 1 if t.get("area") == "yes" else 0,
+            "surf": t.get("surface", ""),
             "p": [round(c, 2) for xy in pts for c in xy],
         })
     elif t.get("man_made") == "pier":
@@ -273,7 +276,10 @@ cm = Image.composite(Image.new("RGB", (CM_RES, CM_RES), (150, 140, 110)), cm, ed
 # subtle noise so it does not look flat
 noise = (np.random.default_rng(7).normal(0, 6, (CM_RES, CM_RES, 1))).astype(np.int16)
 arr = np.clip(np.asarray(cm).astype(np.int16) + noise, 0, 255).astype(np.uint8)
-Image.fromarray(np.flipud(arr)).transpose(Image.FLIP_TOP_BOTTOM).save(os.path.join(OUT, "colormap.png"))
+# the terrain shader (Nature/Terrain/Standard) reads smoothness from the alpha channel: keep it matte
+cm_img = Image.fromarray(np.flipud(arr)).transpose(Image.FLIP_TOP_BOTTOM).convert("RGBA")
+cm_img.putalpha(18)
+cm_img.save(os.path.join(OUT, "colormap.png"))
 
 # --------------------------------------------------------------------------- trees
 # Parks get scattered trees, streets get Berlin-style street trees.
@@ -327,6 +333,65 @@ for r in roads:
             for sgn in (1, -1):
                 try_tree(cx + nx_ * off * sgn, cz + nz_ * off * sgn, rng.uniform(0.75, 1.1))
 
+# --------------------------------------------------------------------------- places
+# Cafés, kitas, playgrounds and other places on the peninsula (Tools/osm/pois.json, an Overpass extract with
+# centres). Playgrounds, pitches and kitas also get their outline from region.json when it is there.
+POI_KINDS = {
+    ("amenity", "cafe"): "cafe", ("shop", "bakery"): "cafe", ("amenity", "ice_cream"): "cafe",
+    ("amenity", "restaurant"): "restaurant", ("amenity", "pub"): "restaurant", ("amenity", "biergarten"): "restaurant",
+    ("amenity", "kindergarten"): "kita", ("leisure", "playground"): "playground",
+    ("historic", "memorial"): "memorial", ("leisure", "pitch"): "pitch",
+    ("amenity", "sailing_school"): "boats", ("amenity", "boat_rental"): "boats", ("leisure", "marina"): "boats",
+    ("tourism", "viewpoint"): "viewpoint", ("tourism", "artwork"): "artwork",
+}
+geo = {e["id"]: e for e in region if e["type"] == "way" and "geometry" in e}
+if os.path.exists(os.path.join(OSM, "pois_geom.json")):
+    geo.update({e["id"]: e for e in load("pois_geom.json") if "geometry" in e})
+pois = []
+pois_path = os.path.join(OSM, "pois.json")
+if os.path.exists(pois_path):
+    for e in load("pois.json"):
+        t = e.get("tags", {})
+        kind = next((v for (k, val), v in POI_KINDS.items() if t.get(k) == val), None)
+        if not kind:
+            continue
+        c = e.get("center", e)
+        if "lat" not in c:
+            continue
+        x, z = to_local(c)
+        if not (X_MIN < x < X_MAX and Z_MIN < z < Z_MAX):
+            continue
+        poly = []
+        g = geo.get(e["id"]) if e["type"] == "way" else None
+        if g:
+            pts = [to_local(p) for p in g["geometry"] if p]
+            if len(pts) > 3 and pts[0] == pts[-1]:
+                poly = [round(v, 2) for xy in pts[:-1] for v in xy]
+        pois.append({"id": e["id"], "kind": kind, "name": t.get("name", ""), "x": round(x, 2), "z": round(z, 2),
+                     "sport": t.get("sport", ""), "p": poly})
+
+# Places on the peninsula that OSM does not name (or does not have). Positions in local metres, read off
+# the map screenshots by fitting them to OSM places that appear on both (Humanistische Kita, Karl-Marx-
+# Erinnerungsstätte, FluxAhoi, Fröbel-Kindergarten, the cemetery): accurate to about 10-30 m.
+# An existing OSM place of the same kind within `snap` metres gets the name instead of a new one.
+EXTRA_PLACES = [
+    ("kita", "Kita Seemöwe", -122.0, 308.3, 25),
+    ("kita", "KITA Kinderhafen Spreeräuber", 380.8, 194.7, 25),
+    ("playground", "Linden-Spielplatz", -55.1, 21.6, 30),
+    ("playground", "Spielplatz Stralau", 111.3, 7.0, 30),
+    ("pitch", "Heimplatz · SSV Tempo90", 410.2, -46.9, 40),
+    ("cemetery", "Friedhof Alt-Stralau", 650.0, -355.0, 0),
+    ("sign", "Caroline-Tübbecke-Ufer", 129.9, -115.7, 0),
+]
+for kind, name, ex, ez, snap in EXTRA_PLACES:
+    near = [q for q in pois if q["kind"] == kind and not q["name"] and math.hypot(q["x"] - ex, q["z"] - ez) < snap]
+    if kind == "pitch":
+        near = [q for q in pois if q["kind"] == kind and "soccer" in q["sport"] and math.hypot(q["x"] - ex, q["z"] - ez) < snap]
+    if near:
+        min(near, key=lambda q: math.hypot(q["x"] - ex, q["z"] - ez))["name"] = name
+    else:
+        pois.append({"id": 0, "kind": kind, "name": name, "x": ex, "z": ez, "sport": "", "p": []})
+
 # --------------------------------------------------------------------------- world.json
 mainpts = [to_local(p) for p in main["geometry"][:-1]]
 if poly_area(mainpts + [mainpts[0]]) < 0:
@@ -342,6 +407,7 @@ world = {
     "roads": roads,
     "piers": piers,
     "trees": trees,
+    "pois": pois,
 }
 with open(os.path.join(OUT, "world.json"), "w") as f:
     json.dump(world, f, separators=(",", ":"))
@@ -360,4 +426,4 @@ pd.ellipse([mx - 5, mz - 5, mx + 5, mz + 5], outline=(255, 0, 0), width=2)
 pd.line([px(NECK_A, 1024), px(NECK_B, 1024)], fill=(0, 120, 255), width=int(NECK_HALF_WIDTH * 2 / SIZE_X * 1024))
 prev.save(os.path.join(ROOT, "Tools", "preview_map.png"))
 
-print(f"terrain {SIZE_X:.0f} x {SIZE_Z:.0f} m, buildings {len(buildings)}, roads {len(roads)}, piers {len(piers)}, trees {len(trees)//3}")
+print(f"terrain {SIZE_X:.0f} x {SIZE_Z:.0f} m, buildings {len(buildings)}, roads {len(roads)}, piers {len(piers)}, trees {len(trees)//3}, places {len(pois)}")

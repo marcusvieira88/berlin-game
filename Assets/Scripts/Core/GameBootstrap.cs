@@ -34,6 +34,8 @@ namespace Stralau.Core
                 new GameObject("Game").AddComponent<GameBootstrap>();
         }
 
+        WorldBuilder world;
+
         void Awake()
         {
             Application.targetFrameRate = 120;
@@ -45,7 +47,7 @@ namespace Stralau.Core
             var gm = gameObject.AddComponent<GameManager>();
             var worldRoot = new GameObject("World").transform;
 
-            var world = new WorldBuilder(worldRoot);
+            var world = this.world = new WorldBuilder(worldRoot);
             world.Build();
 
             // footprint of the three identical houses (local frame, counter-clockwise)
@@ -184,7 +186,7 @@ namespace Stralau.Core
             gm.StartGame(true);
             var player = gm.Player;
             yield return new WaitForSeconds(1.5f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01_third_person_flat_303.png"));
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01_third_person_flat_407.png"));
             yield return new WaitForSeconds(0.5f);
             // UI screens: conversation, note, keypad
             gm.StartDialogue(gm.Companion);
@@ -228,11 +230,19 @@ namespace Stralau.Core
             yield return Shot("03_houses_street_side", L(20, G + 1.7f, 50), L(40, G + 9, 0));
             yield return Shot("04_houses_spree_side", L(40, G + 3f, -48), L(40, G + 9, 0));
             yield return Shot("05_houses_aerial", L(40, G + 60, 75), L(40, G, 8));
-            yield return Shot("06_frau_schulz_301", h13.World(2.6f, Y4 + 1.6f, 7.4f), h13.World(6.3f, Y4 + 1.1f, 9.9f));
+            yield return Shot("06_frau_schulz_401", h13.World(2.6f, Y4 + 1.6f, 7.4f), h13.World(6.3f, Y4 + 1.1f, 9.9f));
             yield return Shot("07_stairwell", h13.World(-1.8f, Y2 + 1.65f, 11.6f), h13.World(1.8f, Y2 + 2.4f, 14.5f));
             yield return Shot("08_corridor_4OG", h13.World(0, Y4 + 1.65f, 10.4f), h13.World(0, Y4 + 1.3f, -9f));
-            yield return Shot("09_okafor_family_306", h13.World(-1.9f, Y2 + 1.6f, -2.3f), h13.World(-5.5f, Y2 + 0.9f, -5.4f));
-            yield return Shot("10_cafe_spreeblick", h14.World(-9.0f, Y0 + 1.7f, 9.0f), h14.World(-4.5f, Y0 + 0.9f, 3.0f));
+            yield return Shot("09_okafor_family_206", h13.World(-1.9f, Y2 + 1.6f, -2.3f), h13.World(-5.5f, Y2 + 0.9f, -5.4f));
+            yield return Shot("10a_flat_407_living_glass", h13.World(-4.6f, Y4 + 1.6f, 5.2f), h13.World(-12.2f, Y4 + 1.0f, 3.2f));
+            yield return Shot("10b_flat_407_kitchen", h13.World(-9.6f, Y4 + 1.6f, 2.4f), h13.World(-4.2f, Y4 + 1.0f, 6.0f));
+            yield return Shot("10c_flat_407_balcony", h13.World(-12.0f, Y4 + 1.6f, 3.0f), h13.World(-15.5f, Y4 + 0.6f, -0.6f));
+            yield return Shot("10d_flat_407_from_outside", h13.World(-24f, Y4 + 2.5f, -6f), h13.World(-12.5f, Y4 + 1.2f, 2.6f));
+            yield return Shot("10e_flat_407_bedroom", h13.World(-4.5f, Y4 + 1.6f, 0.6f), h13.World(-9.5f, Y4 + 0.8f, -0.6f));
+            yield return Shot("10f_shore_path", L(10f, G + 1.7f, -24.5f), L(60f, G + 0.5f, -29.5f));
+            yield return Shot("10g_place_karl_marx", L(140f, G + 2.0f, -6f), L(145.1f, G + 0.8f, 3.7f));
+            yield return Shot("10h_place_insel_cafe", L(-138.8f, G + 6f, 75f), L(-138.8f, G + 1f, 93f));
+            yield return Shot("10i_place_linden_spielplatz", L(-44f, G + 7f, -1f), L(-58.6f, G, -8.9f));
             yield return Shot("11_flat_128", h13.World(0.3f, Y5 + 1.65f, -2.2f), h13.World(-5.5f, Y5 + 0.9f, -6.4f));
             yield return Shot("12_keller_cages", h13.World(0, YK + 1.65f, 9.8f), h13.World(0, YK + 1.0f, -2f), 300f);
             yield return Shot("13_tiefgarage_doppelparker", L(62, YG + 1.8f, 28.5f), L(71.5f, YG + 2.0f, 22f), 420f);
@@ -245,6 +255,7 @@ namespace Stralau.Core
             yield return Shot("20_wave_over_the_roofs", h13.World(-10f, YR + 30f, 25f), new Vector3(-260, 10, -40), GameManager.Duration - 9f);
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
             yield return LiftTest(dir, gm);
+            yield return MoveTest(dir, gm);
             yield return StoryTest(dir, gm);
             RestartCheck = dir;
             gm.Restart();
@@ -383,6 +394,145 @@ namespace Stralau.Core
             SetElapsed(gm, 120f);
             cc.enabled = false;
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "lift_test.txt"), log.ToString());
+        }
+
+        /// <summary>Walks Keller -> Schleuse -> Tiefgarage, the street ramp down into the garage, runs, and swims back onto the shore.</summary>
+        IEnumerator MoveTest(string dir, GameManager gm)
+        {
+            var log = new System.Text.StringBuilder();
+            SetElapsed(gm, 120f);
+            var h13 = houses[0];
+            var pc = gm.Player;
+            var cc = pc.GetComponent<CharacterController>();
+            var cam = pc.Cam.transform;
+            Vector3 Local() => h13.Root.InverseTransformPoint(pc.transform.position);
+            float YawLocal(float local)
+            {
+                var d = h13.Root.TransformDirection(Mathf.Sin(local * Mathf.Deg2Rad), 0, Mathf.Cos(local * Mathf.Deg2Rad));
+                return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            }
+            void Place(Vector3 local, float localYaw)
+            {
+                pc.enabled = false; cc.enabled = false;
+                pc.transform.position = h13.Root.TransformPoint(local);
+                Physics.SyncTransforms();
+                pc.Face(YawLocal(localYaw));
+                cc.enabled = true; pc.enabled = true;
+            }
+            IEnumerator Walk(float localYaw, System.Func<bool> until, float max)
+            {
+                pc.Face(YawLocal(localYaw));
+                pc.TestInput = Vector3.forward;
+                float t = 0;
+                while (!until() && t < max) { t += Time.deltaTime; pc.Face(YawLocal(localYaw)); yield return null; }
+                pc.TestInput = null;
+                yield return new WaitForSeconds(0.2f);
+            }
+            void OpenDoor(string objName)
+            {
+                foreach (var d in FindObjectsByType<Door>(FindObjectsSortMode.None))
+                    if (d.transform.parent != null && d.transform.parent.name == objName) { if (!d.IsOpen) d.Toggle(); return; }
+                log.AppendLine($"MISSING door {objName}");
+            }
+            float YK = Site.LevelY(-1), YG = Site.LevelY(-2), G = Site.GroundY;
+
+            // 1) Keller of no. 13 -> Schleuse -> garage
+            OpenDoor("Door Schleuse -2");
+            OpenDoor("Door garage-house 13");
+            yield return new WaitForSeconds(1.2f);
+            Place(new Vector3(-1.65f, YK + 0.05f, 15.0f), 0f);
+            yield return Walk(0f, () => Local().z > 21.0f, 12f);
+            var p = Local();
+            bool ok = p.z > 20.5f && Mathf.Abs(p.y - YG) < 0.3f;
+            if (p.z < 20.5f)
+            {
+                var c0 = pc.transform.position + h13.Root.forward * 0.25f;
+                foreach (var hgt in new[] { 0.05f, 0.2f, 0.4f, 0.8f, 1.2f, 1.6f, 1.85f, 2.0f })
+                    if (Physics.Raycast(pc.transform.position + Vector3.up * hgt, h13.Root.forward, out var rh, 1.2f, ~0, QueryTriggerInteraction.Ignore))
+                        log.AppendLine($"  ray at {hgt:0.00}: {rh.collider.name} ({(rh.collider.transform.parent ? rh.collider.transform.parent.name : "-")}) at {rh.distance:0.00} m, normal {rh.normal}");
+                foreach (var col in Physics.OverlapCapsule(c0 + Vector3.up * 0.35f, c0 + Vector3.up * 1.5f, 0.32f))
+                    if (col.transform != pc.transform) log.AppendLine($"  blocked by {col.name} (parent {(col.transform.parent ? col.transform.parent.name : "-")}) bounds {col.bounds.min.y - YG:0.00}..{col.bounds.max.y - YG:0.00}");
+            }
+            log.AppendLine($"Keller 13 -> Schleuse -> Tiefgarage: local ({p.x:0.00}, {p.y - YG:+0.00;-0.00} above garage floor, {p.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
+            cam.position = h13.World(-1.65f, YG + 1.6f, 23.5f);
+            pc.enabled = false;
+            cam.rotation = Quaternion.LookRotation(h13.World(-1.65f, YG + 0.6f, 17f) - cam.position);
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "13b_schleuse_from_garage.png"));
+            yield return new WaitForSeconds(0.3f);
+            pc.enabled = true;
+            // and back up into the Keller
+            yield return Walk(180f, () => Local().z < 15.4f, 12f);
+            p = Local();
+            ok = p.z < 15.8f && Mathf.Abs(p.y - YK) < 0.3f;
+            log.AppendLine($"Tiefgarage -> Schleuse -> Keller 13: local ({p.x:0.00}, {p.y - YK:+0.00;-0.00} above Keller floor, {p.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
+
+            // 2) the street ramp (EINFAHRT) down into the garage, on foot
+            Place(new Vector3(11.5f, G + 0.3f, 31.5f), -90f);
+            yield return Walk(-90f, () => Local().x < -15f, 20f);
+            p = Local();
+            ok = p.x < -14f && Mathf.Abs(p.y - YG) < 0.3f;
+            log.AppendLine($"street -> EINFAHRT ramp -> garage: local ({p.x:0.00}, {p.y - YG:+0.00;-0.00} above garage floor, {p.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
+
+            // 3) running: walk vs. run speed (Shift / Tab)
+            Place(new Vector3(-12f, YG + 0.05f, 27.6f), 90f);
+            yield return new WaitForSeconds(0.3f);
+            var a = pc.transform.position;
+            yield return Walk(90f, () => false, 1.5f);
+            float walk = Vector3.Distance(a, pc.transform.position) / 1.5f;
+            Place(new Vector3(-12f, YG + 0.05f, 27.6f), 90f);
+            yield return new WaitForSeconds(0.3f);
+            pc.TestRun = true;
+            a = pc.transform.position;
+            bool sawRunning = false;
+            pc.Face(YawLocal(90f)); pc.TestInput = Vector3.forward;
+            for (float t = 0; t < 1.5f; t += Time.deltaTime) { sawRunning |= pc.Running; yield return null; }
+            pc.TestInput = null; pc.TestRun = false;
+            float run = Vector3.Distance(a, pc.transform.position) / 1.5f;
+            log.AppendLine($"walk {walk:0.0} m/s, run {run:0.0} m/s, HUD running flag {sawRunning} -> {(run > walk * 1.4f && sawRunning ? "OK" : "FAIL")}");
+
+            // 4) fall into the Spree off the shore path and swim back to land
+            var shore = Site.ToWorld(30f, 0f, -26.9f);
+            float zIn = -26.9f;
+            for (float z = -30f; z > -60f; z -= 0.5f)   // first point out in deep water
+            {
+                var w = Site.ToWorld(30f, 0f, z);
+                float gr = world.GroundAt(w.x, w.z);
+                if (gm.Flood.LevelAt(new Vector3(w.x, gr, w.z)) - gr > 2.2f) { zIn = z - 3f; break; }
+            }
+            var water = Site.ToWorld(30f, 0f, zIn);
+            float lvl = gm.Flood.LevelAt(water);
+            pc.enabled = false; cc.enabled = false;
+            pc.transform.position = new Vector3(water.x, lvl - 1.4f, water.z);
+            Physics.SyncTransforms();
+            cc.enabled = true; pc.enabled = true;
+            float spreeYaw = Mathf.Atan2((shore - water).x, (shore - water).z) * Mathf.Rad2Deg;
+            yield return new WaitForSeconds(0.6f);
+            bool swam = pc.Swimming;
+            int climbs0 = pc.Climbs;
+            pc.TestInput = Vector3.forward;
+            float tt = 0;
+            while (tt < 25f && (pc.Swimming || pc.WaterDepth > 0.3f)) { pc.Face(spreeYaw); tt += Time.deltaTime; yield return null; }
+            for (float t2 = 0; t2 < 1f; t2 += Time.deltaTime) { pc.Face(spreeYaw); yield return null; }
+            pc.TestInput = null;
+            yield return new WaitForSeconds(0.3f);
+            var sp = Site.ToLocal2(pc.transform.position);
+            ok = swam && !pc.Swimming && pc.WaterDepth < 0.3f && gm.Phase == Phase.Playing;
+            for (float z = zIn; z < -22f; z += 1f)
+            {
+                var w = Site.ToWorld(30f, 0f, z);
+                float topY = Physics.Raycast(new Vector3(w.x, 20f, w.z), Vector3.down, out var hh, 40f, ~0, QueryTriggerInteraction.Ignore) ? hh.point.y : float.NaN;
+                log.AppendLine($"  profile z {z:0}: ground {world.GroundAt(w.x, w.z):0.00} collider {topY:0.00} ({(hh.collider ? hh.collider.name : "-")}) water {gm.Flood.LevelAt(w):0.00}");
+            }
+            log.AppendLine($"Spree at site z {zIn:0.0} (swimming {swam}) -> back on land after {tt:0.0}s at site ({sp.x:0.0}, {sp.y:0.0}), climbs {pc.Climbs - climbs0}, water depth {pc.WaterDepth:0.00}, phase {gm.Phase} -> {(ok ? "OK" : "FAIL")}");
+            cam.position = pc.transform.position + Vector3.up * 1.6f;
+            pc.enabled = false;
+            cam.rotation = Quaternion.LookRotation((water - shore).normalized + Vector3.down * 0.25f);
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "15b_back_on_the_shore_path.png"));
+            yield return new WaitForSeconds(0.3f);
+            cc.enabled = false;
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "move_test.txt"), log.ToString());
         }
 
         /// <summary>Walks the whole clue chain through the real interactables and dialogue, and logs the state after each step.</summary>

@@ -70,7 +70,7 @@ namespace Stralau.UI
                 var ba = new Rect(W * 0.5f + 20, H * 0.72f, 310, 70);
                 if (GUI.Button(bm, "[1]  MARCUS\n38 · from Brazil", choice)) gm.StartGame(true);
                 if (GUI.Button(ba, "[2]  AVGU\n34 · from Israel", choice)) gm.StartGame(false);
-                Shadow(new Rect(0, H * 0.86f, W, 30), "WASD move · Mouse look · Shift sprint · Space jump/swim up · Ctrl dive · E use/talk · 1-9 answer · F flashlight · V first/third person · Esc pause / restart", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
+                Shadow(new Rect(0, H * 0.86f, W, 30), "WASD move · Mouse look · Shift (hold) or Tab (toggle) run · Space jump/swim up · Ctrl dive · E use/talk · 1-9 answer · F flashlight · V first/third person · Esc pause / restart", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
                 return;
             }
 
@@ -124,6 +124,8 @@ namespace Stralau.UI
                 Bar(new Rect(W / 2 - 150, H - 120, 300, 14), player.Oxygen / 100f, new Color(0.3f, 0.7f, 1f), "AIR");
             if (player != null && (player.Swimming || player.Stamina < 99))
                 Bar(new Rect(W / 2 - 150, H - 96, 300, 10), player.Stamina / 100f, new Color(0.9f, 0.8f, 0.3f), "STAMINA");
+            if (player != null && (player.Running || player.RunToggle))
+                Shadow(new Rect(W / 2 - 150, H - 120, 300, 20), player.RunToggle ? "RUNNING (Tab to walk)" : "RUNNING", small.Clone(TextAnchor.MiddleCenter), new Color(1f, 0.85f, 0.4f));
             if (player != null && player.Health < 100)
                 Bar(new Rect(W / 2 - 150, H - 78, 300, 10), player.Health / 100f, new Color(0.9f, 0.25f, 0.2f), "HEALTH");
 

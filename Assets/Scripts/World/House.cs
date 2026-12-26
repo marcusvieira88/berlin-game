@@ -20,7 +20,10 @@ namespace Stralau.World
         readonly List<Vector2> P;
         public readonly Dictionary<string, Door> Doors = new Dictionary<string, Door>();
         public readonly HashSet<string> CustomFlats = new HashSet<string>();
-        public bool Furnished, Cafe;
+        public bool Furnished;
+        /// <summary>The level of Marcus and Avgu's flat 407 (west side, second row): -1 in the other houses.</summary>
+        public int HomeLevel = -1;
+        public const string HomeUnit = "407";
 
         // layout (metres, house-local)
         public const float CX = 1.4f;                                // corridor half-width
@@ -48,8 +51,8 @@ namespace Stralau.World
 
         static float Y(int level) => Site.LevelY(level);
 
-        /// <summary>Unit label like "303" for the flat at a position 1..8 (DG: 127/128/129 style TE numbers).</summary>
-        public string Unit(int level, int pos) => level == Site.TopFloor ? $"1{27 + pos}" : $"{PlanHouse}{pos:00}";
+        /// <summary>Flat number: storey + position 1..8, e.g. "407" on the 4.OG (EG "001"–"008"); the DG keeps 127/128/129 from the plans.</summary>
+        public string Unit(int level, int pos) => level == Site.TopFloor ? $"1{27 + pos}" : $"{level}{pos:00}";
         public static int Pos(bool east, int row) => east ? row : 9 - row;
         public static string Key(int level, string unit) => $"{level}:{unit}";
 
@@ -104,18 +107,7 @@ namespace Stralau.World
             float y0 = Y(level), y1 = Y(level + 1);
             bool eg = level == 0;
             int n = P.Count;
-            int cafeEdge = -1;
-            if (eg && Cafe)
-            {
-                float best = 0;
-                for (int i = 0; i < n; i++)
-                {
-                    var a = P[i]; var b = P[(i + 1) % n];
-                    var mid = (a + b) * 0.5f;
-                    float len = (b - a).magnitude;
-                    if (mid.x < -5f && mid.y > -1f && mid.y < 10f && len > best) { best = len; cafeEdge = i; }
-                }
-            }
+            bool home = level == HomeLevel;
 
             for (int i = 0; i < n; i++)
             {
@@ -131,7 +123,6 @@ namespace Stralau.World
                 bool towerNorth = mid.y > 15.5f;
                 if (eg && towerEast) doors.Add(Opening(Mathf.InverseLerp(a.y, b.y, 11.75f) * len, 1.15f, y0, y0 + 2.4f));
                 if (eg && garden) doors.Add(Opening(Vector2.Dot(new Vector2(0, mid.y) - a, dir), 1.3f, y0, y0 + 2.4f));
-                if (i == cafeEdge) doors.Add(Opening(len / 2, 1.8f, y0, y0 + 2.5f));
 
                 if (len >= 1.5f)
                 {
@@ -144,14 +135,30 @@ namespace Stralau.World
                         bool clash = false;
                         foreach (var d in doors) if (Mathf.Abs(d.x - c) < (d.y + w) / 2 + 0.2f) clash = true;
                         if (clash) continue;
-                        float sill = towerNorth ? 1.2f : (eg ? (Cafe && mid.x < -5 && mid.y > -1.5f ? 0.25f : 0.85f) : 0.3f);
+                        float sill = towerNorth ? 1.2f : (eg ? 0.85f : 0.3f);
                         float top = y0 + Mathf.Min(2.5f, y1 - y0 - 0.35f);
                         windows.Add(Opening(c, w, y0 + sill, top));
                     }
                 }
+                // flat 407: floor-to-ceiling glass in the living room and the door to the glass balcony
+                var glazing = new List<(float u0, float u1, float g0, float g1, float balcony)>();
+                if (home)
+                    foreach (var gl in HomeGlazing)
+                        if (OnSegment(gl.p0, a, b) && OnSegment(gl.p1, a, b))
+                        {
+                            float u0 = Vector2.Dot(gl.p0 - a, dir), u1 = Vector2.Dot(gl.p1 - a, dir);
+                            float g0 = Mathf.Lerp(u0, u1, gl.gap0), g1 = Mathf.Lerp(u0, u1, gl.gap1);
+                            glazing.Add((Mathf.Min(u0, u1), Mathf.Max(u0, u1), Mathf.Min(g0, g1), Mathf.Max(g0, g1), gl.balcony));
+                        }
+                foreach (var gz in glazing)
+                {
+                    windows.RemoveAll(o => o.x + o.y / 2 > gz.u0 - 0.2f && o.x - o.y / 2 < gz.u1 + 0.2f);
+                    doors.Add(Opening((gz.u0 + gz.u1) / 2, gz.u1 - gz.u0, y0, y0 + 2.45f));
+                }
                 var all = new List<Vector4>(windows);
                 all.AddRange(doors);
                 WallWithOpenings(shell, Mats.Plaster, a, b, y0, y1, 0.3f, all);
+                foreach (var gz in glazing) GlassFront(a, dir, outward, gz, y0);
 
                 foreach (var o in windows)
                 {
@@ -171,7 +178,7 @@ namespace Stralau.World
                 deco.Wall(Mats.ConcreteDark, a + outward * 0.16f, b + outward * 0.16f, y0 - 0.12f, y0 + 0.05f, 0.04f);
 
                 // balconies with glass balustrades on the Spree side, upper floors
-                if (!eg && outward.y < -0.6f && len > 3.2f)
+                if (!eg && outward.y < -0.6f && len > 3.2f && glazing.Count == 0)
                 {
                     Vector2 a2 = a + dir * 0.3f, b2 = b - dir * 0.3f;
                     Vector2 o1 = outward * 1.6f;
@@ -204,15 +211,6 @@ namespace Stralau.World
                 {
                     var d = AddDoor(new Vector2(-0.65f, mid.y), Vector2.right, y0, 1.3f, "garden door", Mats.Glass, 2.4f, 95f);
                     d.transform.parent.name = $"Door garden H{Number}";
-                }
-                if (i == cafeEdge)
-                {
-                    var d = AddDoor(mid - dir * 0.9f, dir, y0, 1.8f, "café door", Mats.Glass, 2.5f, -95f);
-                    d.Toggle();
-                    float yaw = -Mathf.Atan2(outward.y, outward.x) * Mathf.Rad2Deg + 90f;
-                    Vector2 sp = mid + outward * 0.2f;
-                    Text("CAFÉ SPREEBLICK", new Vector3(sp.x, y0 + 2.85f, sp.y), yaw + 180f, 0.06f, new Color(0.95f, 0.85f, 0.55f));
-                    shell.Wall(Mats.Colored(new Color(0.18f, 0.3f, 0.25f)), a + outward * 0.9f, b + outward * 0.9f, y0 + 2.55f, y0 + 2.62f, 1.6f);
                 }
             }
 
@@ -316,7 +314,6 @@ namespace Stralau.World
             var m = Mats.PlasterInner;
             const float th = 0.14f, dh = 2.1f, dw = 0.95f;
             float corrEnd = eg ? CorrEndEG : CorrEndUpper;
-            bool cafeHere = eg && Cafe;
 
             // corridor walls with flat doors (rows 1–3, row 4 on the EG)
             var eastDoors = new List<(float, float, float)>();
@@ -324,7 +321,7 @@ namespace Stralau.World
             for (int r = 1; r <= (eg ? 4 : 3); r++)
             {
                 eastDoors.Add((DoorZ[r], dw, dh));
-                if (!(cafeHere && r == 2)) westDoors.Add((DoorZ[r], cafeHere && r == 1 ? 1.4f : dw, cafeHere && r == 1 ? 2.3f : dh));
+                westDoors.Add((DoorZ[r], dw, dh));
             }
             WallZ(inner, m, CX, corrEnd, 10.8f, y0, y1, th, eastDoors.ToArray());
             WallZ(inner, m, -CX, corrEnd, 10.8f, y0, y1, th, westDoors.ToArray());
@@ -334,8 +331,7 @@ namespace Stralau.World
             {
                 float z = RowZ[r];
                 inner.Wall(m, new Vector2(CX, z), new Vector2(CX + ToShell(new Vector2(CX, z), Vector2.right), z), y0, y1, 0.2f);
-                if (!(cafeHere && r == 1))
-                    inner.Wall(m, new Vector2(-CX, z), new Vector2(-CX - ToShell(new Vector2(-CX, z), Vector2.left), z), y0, y1, 0.2f);
+                inner.Wall(m, new Vector2(-CX, z), new Vector2(-CX - ToShell(new Vector2(-CX, z), Vector2.left), z), y0, y1, 0.2f);
             }
             if (!eg)
             {
@@ -353,11 +349,6 @@ namespace Stralau.World
                 {
                     int pos = Pos(east, row);
                     string unit = Unit(level, pos);
-                    if (cafeHere && !east && row <= 2)
-                    {
-                        if (row == 1) CafeDoorAndSign(y0);
-                        continue;
-                    }
                     Door door;
                     Vector3 labelPos;
                     float labelYaw;
@@ -384,11 +375,85 @@ namespace Stralau.World
                 }
             }
             if (eg && Furnished) Mailboxes(y0);
+            if (level == HomeLevel) HomeWalls(y0, y1);
         }
 
-        void CafeDoorAndSign(float y0)
+        // =====================================================================================
+        // flat 407 (west side, row 2): hall, bathroom, bedroom, big living room with open kitchen,
+        // storage room, a glass balcony and a glass front towards the Spree. About 68 m².
+        // =====================================================================================
+        static readonly (Vector2 p0, Vector2 p1, float gap0, float gap1, float balcony)[] HomeGlazing =
         {
-            Text("Café Spreeblick", new Vector3(-CX + 0.09f, y0 + 2.45f, DoorZ[1] + 1.2f), -90f, 0.03f, new Color(0.15f, 0.3f, 0.2f));
+            (new Vector2(-10.56f, 6.15f), new Vector2(-13.47f, 3.52f), 0f, 0f, 0f),         // living room: floor-to-ceiling glass
+            (new Vector2(-13.48f, 3.10f), new Vector2(-11.74f, 1.21f), 0.6f, 0.94f, 2.7f),  // balcony door, 2.6 m x 2.7 m glass balcony
+        };
+
+        static bool OnSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 d = b - a;
+            float t = Vector2.Dot(p - a, d) / d.sqrMagnitude;
+            return t > -0.01f && t < 1.01f && (a + d * t - p).magnitude < 0.08f;
+        }
+
+        void GlassFront(Vector2 a, Vector2 dir, Vector2 outward, (float u0, float u1, float g0, float g1, float balcony) gz, float y0)
+        {
+            float top = y0 + 2.45f;
+            // panes with slim frames; the open sliding door leaves a gap to walk through
+            var panes = new List<(float, float)>();
+            if (gz.g1 > gz.g0) { panes.Add((gz.u0, gz.g0)); panes.Add((gz.g1, gz.u1)); } else panes.Add((gz.u0, gz.u1));
+            foreach (var (p0, p1) in panes)
+            {
+                if (p1 - p0 < 0.05f) continue;
+                shell.Wall(Mats.Glass, a + dir * p0, a + dir * p1, y0 + 0.02f, top, 0.04f);
+                int mull = Mathf.Max(1, Mathf.RoundToInt((p1 - p0) / 1.2f));
+                for (int k = 0; k <= mull; k++)
+                {
+                    float u = Mathf.Lerp(p0, p1, k / (float)mull);
+                    deco.Wall(Mats.Anthracite, a + dir * (u - 0.03f), a + dir * (u + 0.03f), y0, top, 0.08f);
+                }
+            }
+            deco.Wall(Mats.Anthracite, a + dir * gz.u0, a + dir * gz.u1, top, top + 0.06f, 0.1f);
+            deco.Wall(Mats.Anthracite, a + dir * gz.u0, a + dir * gz.u1, y0, y0 + 0.03f, 0.1f);
+            if (gz.balcony <= 0) return;
+            // concrete floor, glass all round
+            Vector2 b0 = a + dir * gz.u0 + outward * 0.15f, b1 = a + dir * gz.u1 + outward * 0.15f, o = outward * gz.balcony;
+            var slab = new List<Vector2> { b0, b1, b1 + o, b0 + o };
+            if (Triangulator.SignedArea(slab) < 0) slab.Reverse();
+            shell.Polygon(Mats.Concrete, slab, y0 - 0.02f, true, 0.5f);
+            shell.Polygon(Mats.Concrete, slab, y0 - 0.24f, false, 0.5f);
+            shell.Wall(Mats.ConcreteDark, b0 + o, b1 + o, y0 - 0.24f, y0 - 0.02f, 0.08f);
+            shell.Wall(Mats.ConcreteDark, b0, b0 + o, y0 - 0.24f, y0 - 0.02f, 0.08f);
+            shell.Wall(Mats.ConcreteDark, b1, b1 + o, y0 - 0.24f, y0 - 0.02f, 0.08f);
+            foreach (var (p, q) in new[] { (b0 + o, b1 + o), (b0, b0 + o), (b1, b1 + o) })
+            {
+                shell.Wall(Mats.BalconyGlass, p, q, y0, y0 + 1.1f, 0.03f);
+                shell.Wall(Mats.Metal, p, q, y0 + 1.1f, y0 + 1.15f, 0.05f);
+            }
+        }
+
+        void HomeWalls(float y0, float y1)
+        {
+            var m = Mats.PlasterInner;
+            const float th = 0.1f, dh = 2.05f;
+            WallX(inner, m, 4.2f, -4.0f, -CX, y0, y1, th, (-2.0f, 0.7f, dh));                 // hall | storage room + kitchen
+            WallZ(inner, m, -2.6f, 4.2f, RowZ[1], y0, y1, th);                                  // storage room | kitchen
+            WallZ(inner, m, -4.0f, RowZ[2], 4.2f, y0, y1, th, (0.5f, 0.8f, dh), (2.6f, 1.1f, 2.1f));   // hall | bedroom, opening to the living room
+            WallX(inner, m, -0.15f, -4.0f, -CX, y0, y1, th, (-3.2f, 0.75f, dh));              // bathroom | hall
+            float toFacade = ToShell(new Vector2(-4.0f, 1.0f), Vector2.left);
+            WallX(inner, m, 1.0f, -4.0f - toFacade, -4.0f, y0, y1, th);                          // bedroom | living room
+            var bed = AddDoor(new Vector2(-4.0f, 0.1f), Vector2.up, y0, 0.8f, "bedroom", Mats.DoorWood, dh, -95f);
+            var bath = AddDoor(new Vector2(-3.575f, -0.15f), Vector2.right, y0, 0.75f, "bathroom", Mats.DoorWood, dh, 95f);
+            var store = AddDoor(new Vector2(-2.35f, 4.2f), Vector2.right, y0, 0.7f, "storage room", Mats.DoorWood, dh, -95f);
+            bed.Toggle(); bath.Toggle();
+            store.transform.parent.name = "Door 407 storage";
+            // bathroom tiles and fittings
+            inner.Box(Mats.Tiles, new Vector3(-3.95f, y0, -1.4f), new Vector3(-1.45f, y0 + 0.01f, -0.2f));
+            inner.Box(Mats.PaintWhite, new Vector3(-3.95f, y0, -1.4f), new Vector3(-3.05f, y0 + 0.55f, -0.65f));     // bath
+            inner.Box(Mats.PaintWhite, new Vector3(-1.85f, y0, -1.4f), new Vector3(-1.5f, y0 + 0.45f, -0.9f));       // toilet
+            inner.Box(Mats.PaintWhite, new Vector3(-2.75f, y0 + 0.8f, -1.4f), new Vector3(-2.2f, y0 + 0.9f, -1.0f)); // basin
+            deco.Box(Mats.Glass, new Vector3(-2.75f, y0 + 1.2f, -1.42f), new Vector3(-2.2f, y0 + 1.8f, -1.4f));    // mirror
+            // storage room shelves
+            inner.Box(Mats.Wood, new Vector3(-2.55f, y0, 5.9f), new Vector3(-1.5f, y0 + 1.9f, 6.3f));
         }
 
         void Mailboxes(float y0)

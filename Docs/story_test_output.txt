@@ -1,17 +1,17 @@
-talk Avgu: "Listen. We need a boat, and Jonas from the DG has one, the SPREEPERLE. He's in Hamburg. Frau Schulz in 301 waters his plants, she'll know something. And check the phone, it was buzzing."
-  > What do we do now?... -> "Frau Schulz first. Flat 301, right by the stairs."
-  objective: Ask Frau Schulz in flat 301 (same floor, by the stairs) about Jonas Krüger and his boat.
-used 'Phone' -> objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key. | last toast: New objective
+talk Avgu: "Frau Schulz first. Flat 401, right by the stairs."
+  > What do we do now?... -> "Frau Schulz first. Flat 401, right by the stairs."
+  objective: Ask Frau Schulz in flat 401 (same floor, by the stairs) about Jonas Krüger and his boat.
+used 'Phone' -> objective: Find Gordon the caretaker in the Keller of Alt-Stralau 13 (-1), at the far end of the corridor by the pumps. He has Jonas' spare key. | last toast: New objective
 talk Frau Schulz: "Ach, Kinder! You are still here? Der Strom ist weg, and the radio says... the water, ja? Mein Gott. My Bruno is shaking like a leaf."
-  > Do you know where Jonas... -> "Der Jonas? Ja, ja, the Spreeperle, his little white boat. He is in Hamburg, nicht? The key... nein, I don't know. But Gordon, der Hausmeister, he has the Ersatzschlüssel, the spare key for every flat. He sits in the Café Spreeblick, Nummer 14, always eating Kuchen. Ha!"
-  > Is anybody else... -> "Herr Becker, erster Stock, 302. Ein Sturkopf, stubborn like a donkey. He will not listen to you. To me... vielleicht. And the Okafors with the two little ones, zweiter Stock, 306. Bitte, take the children first."
+  > Do you know where Jonas... -> "Der Jonas? Ja, ja, the Spreeperle, his little white boat. He is in Hamburg, nicht? The key... nein, I don't know. But Gordon, der Hausmeister, he has the Ersatzschlüssel, the spare key for every flat. He is down in the Keller with his Pumpen since this morning, unten, ganz hinten. Mit dem Wasser kämpft er. Ha!"
+  > Is anybody else... -> "Herr Becker, erster Stock, 102. Ein Sturkopf, stubborn like a donkey. He will not listen to you. To me... vielleicht. And the Okafors with the two little ones, zweiter Stock, 206. Bitte, take the children first."
   > Come with us... -> "Ich? With my knees? ...Ach. Bruno will not go without me, and I will not go without Bruno. Gut. Wir kommen mit. Bruno, komm!"
-  objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key.
-used 'Door H13 DG 128' -> objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key. | last toast: Flat 128, J. Krüger. Locked. Gordon the caretaker has the spare keys.
-talk Gordon: "Na? You two still here? Thought everyone legged it ages ago. Sit down, have some cake, the end of the world goes better with cake."
+  objective: Find Gordon the caretaker in the Keller of Alt-Stralau 13 (-1), at the far end of the corridor by the pumps. He has Jonas' spare key.
+used 'Door H13 DG 128' -> objective: Find Gordon the caretaker in the Keller of Alt-Stralau 13 (-1), at the far end of the corridor by the pumps. He has Jonas' spare key. | last toast: Flat 128, J. Krüger. Locked. Gordon the caretaker has the spare keys.
+talk Gordon: "Na? You two still here? Thought everyone legged it ages ago. This pump won't hold the Spree much longer, I'll tell you that."
   OPTION NOT AVAILABLE: Where does Jonas park
   > Jonas Krüger wants us... -> "Krüger? Course I've got it. Got everybody's, haven't I? *He fishes a ring the size of a dinner plate out of his jacket.* Here. Flat 128, top floor of number thirteen. And if you're taking that boat of his... room for a big fella?"
-  > Come with us... -> "Thought you'd never ask. Let me finish this... *the last piece of cake disappears* ...right. I'm with you."
+  > Come with us... -> "Thought you'd never ask. Let me just... *he gives the pump a last kick* ...right. I'm with you."
   objective: Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor).
 used 'Door H13 DG 128' -> objective: Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor). | last toast: Unlocked.
 used 'Letter' -> objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → ???? Parking space: Doppelparker in the Tiefgarage (-2), or ask around. Build year: photo in flat 128, or ask around. | last toast: New objective

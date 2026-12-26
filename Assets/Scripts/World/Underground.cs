@@ -40,7 +40,6 @@ namespace Stralau.World
             for (int i = 0; i < Site.Houses.Length; i++) Schleuse(i);
             Garage();
             foreach (var r in Site.Ramps) Ramp(r.name, r.lane, r.topX, r.bottomX, r.turn);
-            CafeTerrace();
             Finish();
         }
 
@@ -84,7 +83,7 @@ namespace Stralau.World
                 {
                     Vector2 dir = (b - a).normalized;
                     float t = Vector2.Dot(new Vector2(-1.65f, 15.9f) - a, dir);
-                    openings.Add(Opening(t, 1.1f, y0, y0 + 2.1f));
+                    openings.Add(Opening(t, 1.6f, y0, y0 + 2.2f));
                 }
                 WallWithOpenings(inner, m, a, b, y0, top, 0.3f, openings);
             }
@@ -222,7 +221,7 @@ namespace Stralau.World
 
         void SchleuseDoor(Vector2 centre, string label)
         {
-            var d = AddDoor(new Vector2(centre.x - 0.5f, centre.y), Vector2.right, YK, 1.0f, label, Mats.Colored(new Color(0.55f, 0.15f, 0.12f), 0.4f), 2.05f, -95f);
+            var d = AddDoor(new Vector2(centre.x - 0.75f, centre.y), Vector2.right, YK, 1.5f, label, Mats.Colored(new Color(0.55f, 0.15f, 0.12f), 0.4f), 2.15f, -95f);
             d.transform.parent.name = $"Door {label} {centre.x:0}";
         }
 
@@ -235,7 +234,7 @@ namespace Stralau.World
             float x0 = o.x - 2.6f, x1 = o.x + 4.15f, z0 = o.y + 10.8f, z1 = o.y + 15.9f;
             inner.Box(m, new Vector3(x0, y0 - 0.25f, z0), new Vector3(x1, y0, z1));
             WallX(inner, m, z0, x0, x1, y0, top, 0.25f, (o.x, 1.2f, 2.1f), (o.x + 2.65f, 1.3f, 2.1f));
-            WallX(inner, m, z1, x0, x1, y0, top, 0.25f, (o.x - 1.65f, 1.1f, 2.1f));
+            WallX(inner, m, z1, x0, x1, y0, top, 0.25f, (o.x - 1.65f, 1.6f, 2.2f));
             WallZ(inner, m, x0, z0, z1, y0, top, 0.25f);
             WallZ(inner, m, x1, z0, z1, y0, top, 0.25f);
             var d = AddDoor(new Vector2(o.x - 0.6f, z0), Vector2.right, y0, 1.2f, "cellar door", Mats.Metal, 2.1f, -95f);
@@ -259,7 +258,7 @@ namespace Stralau.World
             inner.Ramp(m, new Vector3(cx, YK, zTower + 0.8f), new Vector3(cx, YG, r.yMax), r.width, 0.25f);
             inner.Wall(m, new Vector2(r.xMin, zTower), new Vector2(r.xMin, r.yMax), YG, top, 0.25f);
             inner.Wall(m, new Vector2(r.xMax, zTower), new Vector2(r.xMax, r.yMax), YG, top, 0.25f);
-            Text($"HAUS {Site.Houses[house].number}", new Vector3(cx, YG + 2.6f, r.yMax - 0.15f), 0f, 0.04f, new Color(0.95f, 0.8f, 0.1f));
+            Text($"HAUS {Site.Houses[house].number}", new Vector3(cx, YG + 2.85f, r.yMax - 0.15f), 0f, 0.04f, new Color(0.95f, 0.8f, 0.1f));
             Text($"Alt-Stralau {Site.Houses[house].number}", new Vector3(cx, YG + 2.4f, r.yMax + 0.16f), 180f, 0.03f, Color.white);
         }
 
@@ -280,14 +279,14 @@ namespace Stralau.World
             for (int i = 0; i < Site.Houses.Length; i++)
             {
                 var s = Site.Schleuse(i);
-                doors.Add(((s.xMin + s.xMax) / 2, s.width - 0.1f, 2.15f));
+                doors.Add(((s.xMin + s.xMax) / 2, 1.8f, 2.6f));   // tall: you arrive from the Schleuse ramp
             }
             WallX(inner, m, g.yMin, g.xMin, g.xMax, y0, top, 0.3f, doors.ToArray());
             for (int i = 0; i < Site.Houses.Length; i++)
             {
                 var s = Site.Schleuse(i);
-                var d = AddDoor(new Vector2(s.xMin + 0.05f, g.yMin), Vector2.right, y0, s.width - 0.1f, $"door to house {Site.Houses[i].number}",
-                                Mats.Colored(new Color(0.55f, 0.15f, 0.12f), 0.4f), 2.1f, 95f);
+                var d = AddDoor(new Vector2((s.xMin + s.xMax) / 2 - 0.85f, g.yMin), Vector2.right, y0, 1.7f, $"door to house {Site.Houses[i].number}",
+                                Mats.Colored(new Color(0.55f, 0.15f, 0.12f), 0.4f), 2.55f, 95f);
                 d.transform.parent.name = $"Door garage-house {Site.Houses[i].number}";
             }
             // north wall: open where the two turn blocks lead to the ramps
@@ -368,24 +367,6 @@ namespace Stralau.World
             shell.Box(Mats.Anthracite, new Vector3(gx - 0.1f, G + 2.4f, lane.yMin - 0.2f), new Vector3(gx + 0.1f, G + 3.2f, lane.yMax + 0.2f));
             Text($"TIEFGARAGE · {name}", new Vector3(gx + (topX > bottomX ? 0.12f : -0.12f), G + 2.8f, cz), topX > bottomX ? -90f : 90f, 0.04f, Color.white);
             _ = turn;
-        }
-
-        // =====================================================================================
-        void CafeTerrace()
-        {
-            // tables with parasols on the paved terrace between no. 13 and no. 14, in front of the café
-            var cloth = Mats.Colored(new Color(0.85f, 0.82f, 0.7f), 0.05f);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = 18.5f + (i % 2) * 4.2f, z = 0.5f + (i / 2) * 4.5f;
-                inner.Box(Mats.Metal, new Vector3(x - 0.04f, G, z - 0.04f), new Vector3(x + 0.04f, G + 0.74f, z + 0.04f));
-                inner.Box(Mats.Wood, new Vector3(x - 0.45f, G + 0.72f, z - 0.45f), new Vector3(x + 0.45f, G + 0.76f, z + 0.45f));
-                foreach (var d in new[] { new Vector2(0.75f, 0), new Vector2(-0.75f, 0), new Vector2(0, 0.75f) })
-                    inner.Box(Mats.Metal, new Vector3(x + d.x - 0.2f, G, z + d.y - 0.2f), new Vector3(x + d.x + 0.2f, G + 0.45f, z + d.y + 0.2f));
-                deco.Box(Mats.Metal, new Vector3(x - 0.03f, G + 0.76f, z - 0.03f), new Vector3(x + 0.03f, G + 2.3f, z + 0.03f));
-                WorldBuilder.Prism(deco, cloth, new Vector3(x, G + 2.0f, z), 1.4f, 0.45f, 8, 0.05f);
-            }
-            deco.Box(Mats.Colored(new Color(0.18f, 0.3f, 0.25f)), new Vector3(16f, G, -3f), new Vector3(16.6f, G + 0.9f, 11f));   // hedge planter
         }
     }
 }

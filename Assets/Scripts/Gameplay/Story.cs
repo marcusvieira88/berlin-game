@@ -7,7 +7,7 @@ namespace Stralau.Gameplay
         public const string PadlockCode = "7187";        // parking space 171 → "71", SPREEPERLE built 1987 → "87"
 
         public const string Intro =
-            "Saturday afternoon, 26 December. Alt-Stralau 13, Berlin-Friedrichshain. 4th floor, flat 303.\n\n" +
+            "Saturday afternoon, 26 December. Alt-Stralau 13, Berlin-Friedrichshain. 4th floor, flat 407.\n\n" +
             "A storm surge has pushed up the Elbe and the Havel. Since noon the Spree has been rising faster than any gauge can follow. " +
             "Twenty minutes ago the water broke through at Markgrafendamm: the only strip of land that joins the Stralau peninsula to the rest of Berlin is gone.\n\n" +
             "The radio says the real wave is still coming. It will reach Stralau in thirty minutes, and after that it will flood the whole city.\n\n" +
@@ -42,7 +42,7 @@ namespace Stralau.Gameplay
             "VOICEMAIL - Jonas Krüger (DG, flat 128), 12:58\n\n" +
             "\"Hey you two, it's Jonas from upstairs. I'm stuck in Hamburg, every train is cancelled. Are you watching the news?\n\n" +
             "If you're still in Stralau, take my boat, the SPREEPERLE. She's at the little jetty east of number 15.\n\n" +
-            "Gordon has a spare key to my flat, you know, the caretaker. He's probably in the café again. I left a note in the flat telling you where the boat key is. " +
+            "Gordon has a spare key to my flat, you know, the caretaker. He's probably down in the Keller of number 13 with his pumps, he always is when the Spree is this high. I left a note in the flat telling you where the boat key is. " +
             "And take Frau Schulz with you, she won't go on her own. Hurry up.\"";
 
         public const string FridgeNote =
@@ -79,8 +79,8 @@ namespace Stralau.Gameplay
             "Below it, in marker: \"NOT in case of flooding!!\" It won't go down into a flooded Keller.";
 
         public const string ObjectiveStart = "Listen to the radio, then talk to {0} about what to do.";
-        public const string ObjectiveSchulz = "Ask Frau Schulz in flat 301 (same floor, by the stairs) about Jonas Krüger and his boat.";
-        public const string ObjectiveGordon = "Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key.";
+        public const string ObjectiveSchulz = "Ask Frau Schulz in flat 401 (same floor, by the stairs) about Jonas Krüger and his boat.";
+        public const string ObjectiveGordon = "Find Gordon the caretaker in the Keller of Alt-Stralau 13 (-1), at the far end of the corridor by the pumps. He has Jonas' spare key.";
         public const string ObjectiveFlat128 = "Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor).";
         public const string ObjectiveJetty = "Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you.";
 

@@ -16,6 +16,7 @@ namespace Stralau.World
         public RoadData[] roads;
         public PierData[] piers;
         public float[] trees;
+        public PlaceData[] pois;
 
         public static WorldData Load()
         {
@@ -34,9 +35,9 @@ namespace Stralau.World
     public class BuildingData
     {
         public long id;
-        public string type, name, addr, roof, col;
+        public string type, name, addr, roof, col, rcol;
         public float h;
-        public int lv;
+        public int lv, rlv;
         public float[] p;
     }
 
@@ -44,7 +45,7 @@ namespace Stralau.World
     public class RoadData
     {
         public long id;
-        public string hw, name;
+        public string hw, name, surf;
         public float w;
         public int bridge, layer, area;
         public float[] p;
@@ -56,6 +57,16 @@ namespace Stralau.World
         public long id;
         public int closed;
         public float w;
+        public float[] p;
+    }
+
+    /// <summary>A café, kita, playground, pitch, memorial... on the peninsula (OpenStreetMap).</summary>
+    [Serializable]
+    public class PlaceData
+    {
+        public long id;
+        public string kind, name, sport;
+        public float x, z;
         public float[] p;
     }
 }

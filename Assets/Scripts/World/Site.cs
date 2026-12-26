@@ -44,7 +44,7 @@ namespace Stralau.World
         public static Rect Schleuse(int house)
         {
             var o = Houses[house].origin;
-            return Rect.MinMaxRect(o.x - 2.4f, o.y + 15.6f, o.x - 0.9f, Garage.yMin);
+            return Rect.MinMaxRect(o.x - 2.85f, o.y + 15.6f, o.x - 0.45f, Garage.yMin);   // 2.4 m wide
         }
         public static readonly Rect Garage = Rect.MinMaxRect(-22f, 19.5f, 95f, 29.5f);
         // ramps: lane open to the sky (descending from topX to bottomX) + covered turn block at garage level

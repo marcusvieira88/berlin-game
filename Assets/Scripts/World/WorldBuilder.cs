@@ -22,6 +22,7 @@ namespace Stralau.World
             BuildTerrain();
             BuildBuildings();
             BuildRoads();
+            new Places(this, root).Build();
             BuildPiers();
             BuildTrees();
             BuildSurroundings();
@@ -76,13 +77,13 @@ namespace Stralau.World
             Terrain = go.GetComponent<Terrain>();
             Terrain.heightmapPixelError = 2;
             Terrain.basemapDistance = 4000;
-            Terrain.drawInstanced = true;
+            Terrain.drawInstanced = false;   // instanced terrain does not draw correctly in the macOS player: the river showed through the banks
             var tmpl = Resources.Load<Material>("Materials/Terrain");
             if (tmpl != null) Terrain.materialTemplate = tmpl;
         }
 
         // ------------------------------------------------------------------ buildings
-        static List<Vector2> Poly(float[] p)
+        public static List<Vector2> Poly(float[] p)
         {
             var l = new List<Vector2>(p.Length / 2);
             for (int i = 0; i + 1 < p.Length; i += 2) l.Add(new Vector2(p[i], p[i + 1]));
@@ -114,25 +115,51 @@ namespace Stralau.World
                 int variant = (int)(Mathf.Abs(bd.id) % 8);
                 Material wall;
                 bool windows = true;
+                var tint = Roofs.ParseColour(bd.col);
                 switch (bd.type)
                 {
-                    case "garage": case "garages": case "shed": case "hut": case "roof": case "kiosk":
+                    case "garage": case "garages": case "shed": case "hut": case "roof": case "kiosk": case "carport":
                         wall = Mats.Concrete; windows = false; break;
                     case "church": case "chapel":
                         wall = Mats.Brick; windows = false; break;
                     case "industrial": case "warehouse":
                         wall = variant % 2 == 0 ? Mats.Brick : Mats.Facade(5); break;
                     default:
-                        wall = Mats.Facade(variant); break;
+                        // Berlin plaster colours: old buildings warm, post-war slabs grey and white
+                        wall = tint.HasValue ? Mats.FacadeTint(tint.Value, bd.lv <= 4 && variant % 3 == 2) : Mats.FacadeTint(Palette[variant], bd.lv <= 5 && variant % 3 == 2);
+                        break;
                 }
-                AddExtrusion(mb, poly, baseY, top, wall, windows);
-                if (bd.type == "church" || bd.type == "chapel") AddGable(mb, poly, top, bd.h * 0.6f);
+                float area = Mathf.Abs(Triangulator.SignedArea(poly));
+                string shape = bd.type == "church" || bd.type == "chapel" ? "pyramidal" : Roofs.ShapeFor(bd.roof, bd.type, area);
+                float roofH = bd.rlv > 0 ? bd.rlv * 2.6f : 0f;
+                // when the roof storeys are part of the OSM height, the walls stop below them
+                float eave = shape != "flat" && bd.rlv > 0 ? Mathf.Max(baseY + 2.8f, top - roofH) : top;
+                AddWalls(mb, poly, baseY, eave, wall, windows);
+                var rc = Roofs.ParseColour(bd.rcol) ?? RoofColours[(variant + 3) % RoofColours.Length];
+                Material roofMat = bd.type == "church" || bd.type == "chapel" ? Mats.HullRed : Mats.RoofTiles(rc);
+                Roofs.Add(mb, poly, eave, shape, bd.type == "church" ? bd.h * 0.6f : roofH, roofMat, wall);
             }
             foreach (var kv in chunks)
                 kv.Value.Build($"Buildings {kv.Key.x},{kv.Key.y}", parent, true);
         }
 
+        static readonly Color[] Palette =
+        {
+            new Color(0.93f, 0.89f, 0.80f), new Color(0.88f, 0.80f, 0.64f), new Color(0.80f, 0.79f, 0.76f), new Color(0.86f, 0.70f, 0.58f),
+            new Color(0.93f, 0.93f, 0.91f), new Color(0.70f, 0.72f, 0.71f), new Color(0.90f, 0.82f, 0.55f), new Color(0.74f, 0.62f, 0.55f),
+        };
+        static readonly Color[] RoofColours =
+        {
+            new Color(0.62f, 0.25f, 0.17f), new Color(0.50f, 0.22f, 0.16f), new Color(0.30f, 0.30f, 0.32f), new Color(0.66f, 0.33f, 0.2f), new Color(0.42f, 0.28f, 0.22f),
+        };
+
         public static void AddExtrusion(MeshBuilder mb, List<Vector2> poly, float y0, float y1, Material wall, bool windows)
+        {
+            AddWalls(mb, poly, y0, y1, wall, windows);
+            mb.Polygon(Mats.Roof, poly, y1, true);
+        }
+
+        public static void AddWalls(MeshBuilder mb, List<Vector2> poly, float y0, float y1, Material wall, bool windows)
         {
             bool ccw = Triangulator.SignedArea(poly) > 0;
             float u = 0;
@@ -154,23 +181,6 @@ namespace Stralau.World
                 mb.Quad(wall, A0, A1, B1, B0, new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0));
                 u += len;
             }
-            mb.Polygon(Mats.Roof, poly, y1, true);
-        }
-
-        static void AddGable(MeshBuilder mb, List<Vector2> poly, float y, float h)
-        {
-            // simple pyramid roof (used for the Stralau village church and chapels)
-            Vector2 c = Vector2.zero;
-            foreach (var p in poly) c += p;
-            c /= poly.Count;
-            var apex = new Vector3(c.x, y + h, c.y);
-            bool ccw = Triangulator.SignedArea(poly) > 0;
-            for (int i = 0; i < poly.Count; i++)
-            {
-                Vector2 a = poly[i], b = poly[(i + 1) % poly.Count];
-                if (!ccw) { var t = a; a = b; b = t; }
-                mb.Triangle(Mats.HullRed, new Vector3(a.x, y, a.y), apex, new Vector3(b.x, y, b.y), Vector2.zero, new Vector2(0.5f, 1), Vector2.right);
-            }
         }
 
         // ------------------------------------------------------------------ roads
@@ -186,7 +196,7 @@ namespace Stralau.World
                 if (r.area == 1) continue;
                 var pts = Poly(r.p);
                 bool foot = r.hw == "footway" || r.hw == "path" || r.hw == "cycleway" || r.hw == "pedestrian" || r.hw == "track" || r.hw == "bridleway";
-                Material m = foot ? (r.hw == "path" || r.hw == "track" ? Mats.Gravel : Mats.Sidewalk) : Mats.Asphalt;
+                Material m = foot ? FootSurface(r) : Mats.Asphalt;
                 float lift = foot ? 0.05f : 0.08f;
                 for (int i = 0; i + 1 < pts.Count; i++)
                 {
@@ -209,6 +219,20 @@ namespace Stralau.World
             }
             foreach (var kv in surface) kv.Value.Build($"Streets {kv.Key.x},{kv.Key.y}", parent, false);
             bridges.Build("Bridges", parent, true);
+        }
+
+        /// <summary>Paths by their OSM surface: the Spree paths are packed earth and gravel, not paving.</summary>
+        static Material FootSurface(RoadData r)
+        {
+            switch (r.surf)
+            {
+                case "gravel": case "fine_gravel": case "compacted": case "dirt": case "ground": case "earth": case "unpaved": case "grass": case "mud": case "sand":
+                    return Mats.Earth;
+                case "asphalt": return Mats.Asphalt;
+                case "wood": return Mats.PierWood;
+                case "paving_stones": case "sett": case "concrete": case "concrete:plates": case "cobblestone": return Mats.Sidewalk;
+                default: return r.hw == "path" || r.hw == "track" ? Mats.Earth : Mats.Sidewalk;
+            }
         }
 
         static void AddRoadSegment(MeshBuilder mb, Material m, Vector2 a, Vector2 b, float w, float ya, float yb, bool bridge)
