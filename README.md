@@ -132,10 +132,10 @@ or running out of stamina in the river. Or the wave catches you.
   lobby under the stair towers of no. 14 and 15. Each house has a **Schleuse** (fire door) from its
   Keller into the **shared Tiefgarage** under the forecourt. The garage has Doppelparker car lifts, the
   **way in down the ramp next to no. 13** and the **way out up the ramp next to no. 15**.
+* **Lifts** (`Gameplay/Elevator.cs`): every house has a working lift from the Keller (K) to the DG.
+  Press **E** on the call button, then on a floor button in the cabin. Neighbours and dogs standing in
+  the cabin ride along. When the water reaches the Keller, the lift refuses to go down there.
 * **People and animals** (`Characters/`) are built from primitives with a procedural walk cycle.
-  Every house has a **working lift** from the Keller (K) to the DG. Press **E** on the call button,
-  then a floor button in the cabin; neighbours and dogs standing in the cabin ride along. When the
-  water reaches the Keller, the lift refuses to go down there.
   Followers walk along the trail you leave, so they take the same stairs and doors you took.
 * Everything else is generated in code: meshes, textures, materials and sounds. The repo contains
   no third-party art.
