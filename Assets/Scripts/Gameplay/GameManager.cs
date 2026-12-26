@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Stralau.Characters;
 
 namespace Stralau.Gameplay
 {
@@ -46,12 +47,35 @@ namespace Stralau.Gameplay
         public Vector3 RescuePoint;
         public Vector3 BoatPoint;
 
+        // protagonists
+        public bool PlayingMarcus { get; private set; } = true;
+        public string PlayerName => PlayingMarcus ? "Marcus" : "Avgu";
+        public string CompanionName => PlayingMarcus ? "Avgu" : "Marcus";
+        public Npc Companion;
+        public event Action<bool> OnChoose;     // true = Marcus
+
+        // dialogue
+        public Npc Talking { get; private set; }
+        public string DialogueText { get; private set; }
+        public bool NpcSpeaking => Talking != null && Time.time < speakUntil;
+        float speakUntil;
+        readonly List<DialogueOption> visibleOptions = new List<DialogueOption>();
+        public IReadOnlyList<DialogueOption> DialogueOptions => visibleOptions;
+
+        // people with you / saved
+        readonly List<Npc> followers = new List<Npc>();
+        public int FollowerCount => followers.Count;
+        public IReadOnlyList<Npc> Followers => followers;
+        public int TotalNeighbours;
+        public int SavedNeighbours, SavedDogs;
+        public bool PartnerSaved;
+
         void Awake()
         {
             I = this;
         }
 
-        public bool Modal => NoteText != null || KeypadOpen || Paused || Phase != Phase.Playing;
+        public bool Modal => NoteText != null || KeypadOpen || Talking != null || Paused || Phase != Phase.Playing;
 
         void Update()
         {
@@ -60,8 +84,8 @@ namespace Stralau.Gameplay
 
             if (Phase == Phase.Intro)
             {
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
-                    StartGame();
+                if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) StartGame(true);
+                else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) StartGame(false);
                 return;
             }
             if (Phase != Phase.Playing)
@@ -75,8 +99,10 @@ namespace Stralau.Gameplay
                 NoteText = null;
                 return;
             }
+            if (Talking != null && Talking.Body != null && Player != null && Vector3.Distance(Talking.transform.position, Player.transform.position) > 6f) EndDialogue();
             if (KeypadOpen) { KeypadInput(); return; }
-            if (Input.GetKeyDown(KeyCode.Escape)) Paused = !Paused;
+            if (Talking != null) DialogueInput();
+            else if (Input.GetKeyDown(KeyCode.Escape)) Paused = !Paused;
             if (Input.GetKeyDown(KeyCode.F9)) TimeScale = TimeScale > 1f ? 1f : 15f;
             if (Paused) return;
 
@@ -94,11 +120,102 @@ namespace Stralau.Gameplay
         /// <summary>Only for automated captures/tests.</summary>
         public void DebugSetElapsed(float t) => Elapsed = t;
 
-        public void StartGame()
+        public void StartGame() => StartGame(true);
+
+        public void StartGame(bool marcus)
         {
+            if (Phase != Phase.Intro) return;
+            PlayingMarcus = marcus;
+            OnChoose?.Invoke(marcus);
             Phase = Phase.Playing;
             Elapsed = 0;
-            SetObjective("Listen to the radio. Then check the phone on the kitchen counter.");
+            SetObjective(string.Format(Story.ObjectiveStart, CompanionName));
+        }
+
+        // ------------------------------------------------------------------ dialogue
+        public void StartDialogue(Npc npc)
+        {
+            if (Phase != Phase.Playing) return;
+            Talking = npc;
+            DialogueText = npc.Greeting();
+            speakUntil = Time.time + 2.5f;
+            RefreshOptions();
+            Audio.Sfx.Play(Audio.Sfx.Beep, npc.transform.position, 0.15f);
+        }
+
+        void RefreshOptions()
+        {
+            visibleOptions.Clear();
+            if (Talking == null) return;
+            foreach (var o in Talking.Options)
+                if (!(o.Once && o.Used) && o.Show()) visibleOptions.Add(o);
+            if (visibleOptions.Count > 8) visibleOptions.RemoveRange(8, visibleOptions.Count - 8);
+        }
+
+        public void ChooseOption(int i)
+        {
+            if (Talking == null) return;
+            if (i < 0 || i > visibleOptions.Count) return;
+            if (i == visibleOptions.Count) { EndDialogue(); return; }   // "Bye"
+            var o = visibleOptions[i];
+            o.Used = true;
+            o.Do?.Invoke();
+            string reply = o.Reply?.Invoke();
+            if (!string.IsNullOrEmpty(reply)) { DialogueText = reply; speakUntil = Time.time + Mathf.Clamp(reply.Length * 0.03f, 1.5f, 5f); }
+            if (o.End) EndDialogue(); else RefreshOptions();
+        }
+
+        /// <summary>For automated tests: choose the first visible option starting with the given text.</summary>
+        public bool ChooseOption(string startsWith)
+        {
+            for (int i = 0; i < visibleOptions.Count; i++)
+                if (visibleOptions[i].Text.StartsWith(startsWith)) { ChooseOption(i); return true; }
+            return false;
+        }
+
+        public void EndDialogue() { Talking = null; visibleOptions.Clear(); }
+
+        void DialogueInput()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) { EndDialogue(); return; }
+            for (int k = 0; k <= 9; k++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + k) || Input.GetKeyDown(KeyCode.Keypad1 + k)) { ChooseOption(k); return; }
+        }
+
+        // ------------------------------------------------------------------ followers and rescue
+        public void AddFollower(Npc n)
+        {
+            if (followers.Contains(n)) return;
+            followers.Add(n);
+            if (!n.Companion) Toast($"{n.Name} is coming with you ({followers.Count} with you)");
+        }
+
+        public void RemoveFollower(Npc n) => followers.Remove(n);
+        public int FollowerIndex(Npc n) => Mathf.Max(0, followers.IndexOf(n));
+
+        /// <summary>Everyone following you and close to the boat climbs in.</summary>
+        public void BoardFollowers(Boat boat, float radius = 25f)
+        {
+            var seats = boat.PassengerSeats();
+            int s = 0;
+            foreach (var n in new List<Npc>(followers))
+            {
+                if (Vector3.Distance(n.transform.position, boat.transform.position) > radius) continue;
+                n.Board(boat.transform, seats[Mathf.Min(s++, seats.Count - 1)]);
+                followers.Remove(n);
+                if (n.Companion) PartnerSaved = true;
+                else SavedNeighbours++;
+                if (n.Pet != null) SavedDogs++;
+            }
+        }
+
+        /// <summary>Knowledge needed for the padlock code (parking space / build year), from any source.</summary>
+        public void Learn(string what)
+        {
+            if (Is(what)) return;
+            Flag(what);
+            Toast(what == "space" ? "Noted: Jonas parks on space 171" : "Noted: the SPREEPERLE was built in 1987", 4.5f);
+            UpdateCodeObjective();
         }
 
         // ------------------------------------------------------------------ helpers used by the world
@@ -173,11 +290,12 @@ namespace Stralau.Gameplay
         // ------------------------------------------------------------------ story progression
         public void UpdateCodeObjective()
         {
-            if (Has("boatkey")) return;
-            string a = Is("space") ? "14" : "??";
+            if (Has("boatkey") || !Is("letter")) return;
+            string a = Is("space") ? "71" : "??";
             string b = Is("year") ? "87" : "??";
-            SetObjective($"Find the padlock code for cellar compartment 9 (level -1).\n" +
-                         $"Parking space no. (garage, level -2) + boat's build year → code: {a}{b}");
+            string hints = (Is("space") ? "" : "\nParking space: Doppelparker in the Tiefgarage (-2), or ask around.") +
+                           (Is("year") ? "" : "\nBuild year: photo in flat 128, or ask around.");
+            SetObjective($"Open Krüger's cage 128 in the Keller (-1) of no. 13.\nCode = parking space + build year → {a}{b}{hints}");
         }
 
         public void Die(string reason)
@@ -186,6 +304,7 @@ namespace Stralau.Gameplay
             Phase = Phase.Dead;
             DeathReason = reason;
             NoteText = null;
+            Talking = null;
             KeypadOpen = false;
         }
 
@@ -194,6 +313,7 @@ namespace Stralau.Gameplay
             if (Phase != Phase.Playing) return;
             Phase = Phase.Won;
             NoteText = null;
+            Talking = null;
         }
     }
 }

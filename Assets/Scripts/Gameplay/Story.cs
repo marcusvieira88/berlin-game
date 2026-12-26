@@ -1,22 +1,24 @@
 namespace Stralau.Gameplay
 {
-    /// <summary>All narrative text in one place. Characters and events are fictional.</summary>
+    /// <summary>All narrative text in one place. Apart from Marcus and Avgu, every character is fictional.</summary>
     public static class Story
     {
         public const string Title = "STRALAU · 30 MINUTES";
+        public const string PadlockCode = "7187";        // parking space 171 → "71", SPREEPERLE built 1987 → "87"
 
         public const string Intro =
-            "Saturday afternoon, 26 December. Alt-Stralau 13, Berlin-Friedrichshain.\n\n" +
+            "Saturday afternoon, 26 December. Alt-Stralau 13, Berlin-Friedrichshain. 4th floor, flat 303.\n\n" +
             "A storm surge has pushed up the Elbe and the Havel. Since noon the Spree has been rising faster than any gauge can follow. " +
             "Twenty minutes ago the water broke through at Markgrafendamm: the only strip of land that joins the Stralau peninsula to the rest of Berlin is gone.\n\n" +
             "The radio says the real wave is still coming. It will reach Stralau in thirty minutes, and after that it will flood the whole city.\n\n" +
-            "You are on the third floor. The power is out. There are boats at the jetties along the shore, but a boat is no use without its key.";
+            "Marcus and Avgu are at home. The power is out. There are boats at the jetties along the shore, but a boat is no use without its key. " +
+            "And the house is full of neighbours: families, kids, dogs, old people who won't leave on their own.";
 
         public static readonly (float time, string text)[] Radio =
         {
             (3f,   "RADIO: \"...Emergency broadcast for Berlin. A tidal surge is moving up the Spree from Spandau. Expected arrival in Friedrichshain-Kreuzberg and Treptow: in about thirty minutes.\""),
             (16f,  "RADIO: \"The land link to Stralau at Markgrafendamm has been washed away. Residents of Stralau: do NOT try to cross. The current is deadly.\""),
-            (30f,  "RADIO: \"THW rescue vessels are gathering on the Spree east of Insel der Jugend. Anyone with access to a boat should head there.\""),
+            (30f,  "RADIO: \"THW rescue vessels are gathering on the Spree east of Insel der Jugend. Anyone with access to a boat should head there, and take your neighbours.\""),
             (300f, "RADIO: \"...water has entered the U-Bahn at Schlesisches Tor. Elsenbrücke is closed...\""),
             (600f, "RADIO: \"Twenty minutes. Underground car parks along the Spree are flooding. Stay out of basements.\""),
             (900f, "RADIO: \"Fifteen minutes. The THW ship at the Spree bend is still taking people on board.\""),
@@ -26,39 +28,54 @@ namespace Stralau.Gameplay
         };
 
         public const string Voicemail =
-            "VOICEMAIL - Jonas Krüger (flat 5.1), 12:58\n\n" +
-            "\"Hey, it's Jonas from upstairs. I'm stuck in Hamburg and every train is cancelled. Are you watching the news?\n\n" +
-            "If you're still in Stralau, take my boat, the SPREEPERLE. She's moored at the little jetty behind our building, towards the Spree.\n\n" +
-            "The caretaker keeps a spare key to my flat in the key box on the ground floor. I left a note on my desk telling you where everything is. Hurry up, mate.\"";
+            "VOICEMAIL - Jonas Krüger (DG, flat 128), 12:58\n\n" +
+            "\"Hey you two, it's Jonas from upstairs. I'm stuck in Hamburg, every train is cancelled. Are you watching the news?\n\n" +
+            "If you're still in Stralau, take my boat, the SPREEPERLE. She's at the little jetty east of number 15.\n\n" +
+            "Gordon has a spare key to my flat, you know, the caretaker. He's probably in the café again. I left a note in the flat telling you where the boat key is. " +
+            "And take Frau Schulz with you, she won't go on her own. Hurry up.\"";
 
         public const string FridgeNote =
             "A note on your fridge, in Jonas' handwriting:\n\n" +
-            "\"Thanks for watering the plants! Whenever you want to take the SPREEPERLE out on the Rummelsburger Bucht, just say. — J., 5.1\"";
+            "\"Thanks for watering the plants! Whenever you want to take the SPREEPERLE out on the Rummelsburger Bucht, just say. — J., DG 128\"";
+
+        public const string CouplePhoto =
+            "A framed photo of the two of you: Marcus in a red jersey on Copacabana, Avgu laughing next to him, sunglasses pushed up into her hair. " +
+            "Next to it, a second one from the beach in Tel Aviv.\n\nYou are taking these with you.";
 
         public const string KruegerLetter =
             "A note on Jonas Krüger's desk:\n\n" +
-            "\"If you're reading this, you've got the spare key. Good.\n\n" +
-            "I never leave the boat key in the flat. It's locked in the metal box in my cellar compartment, Nr. 9, on level -1.\n\n" +
-            "Padlock code = my PARKING SPACE number in the garage (level -2), then the last two digits of the year the SPREEPERLE was built.\n\n" +
-            "Don't hang around down in the garage. It's the first place to flood.\"";
+            "\"If you're reading this, Gordon gave you the spare key. Good.\n\n" +
+            "I never leave the boat key in the flat. It's locked in the red metal box in my cellar cage, Nr. 128, in the Keller of no. 13 (-1).\n\n" +
+            "Padlock code = the last two digits of my PARKING SPACE in the Tiefgarage (-2, I'm on the upper platform of one of those Doppelparker lifts), " +
+            "then the last two digits of the year the SPREEPERLE was built.\n\n" +
+            "Don't hang around in the garage. It's the first place to flood.\"";
 
         public const string BoatPhoto =
             "A framed photo of a white motorboat at the Stralau jetty. Engraved on the brass plate:\n\n" +
             "\"SPREEPERLE · built 1987 · Berlin\"";
 
-        public const string ParkingSign = "A sign on the wall: \"Stellplatz 14 · J. Krüger\". His old blue estate car is parked under it.";
+        public const string ParkingSign =
+            "A small enamel sign on the Doppelparker platform: \"Stellplatz 171 · J. Krüger\". His old blue estate car sits up there on the upper platform.";
 
-        public const string Mailboxes =
-            "Mailboxes: 1.1 Weber · 1.2 Nowak · 2.1 Demir · 2.2 Schulz · 3.1 Hoffmann · 3.2 YOU · 4.1 Kaya · 4.2 Richter · 5.1 J. Krüger · 5.2 Lehmann";
+        public const string BoatBox =
+            "Inside the box: a floating key fob that says SPREEPERLE, a life jacket and a soggy tide table.\n\n" +
+            "Now get everyone to the jetty east of no. 15.";
+
+        public const string OwnCage =
+            "Your own cage, 121. Bikes, the Christmas decorations, a box marked \"Avgu - books\" and a box marked \"Marcus - futebol\". None of it matters now.";
 
         public const string ElevatorSign = "\"Aufzug außer Betrieb\": the lift is out of order. With the power gone the doors won't even move.";
 
-        public const string NeighbourNote4 = "A note taped to the door of flat 4.1: \"We've gone to my sister's in Marzahn. Good luck. — Kaya\"";
-        public const string NeighbourNote2 = "Someone has written on the door of 2.2 in marker: \"ROOF?? → no helicopters. Go to the water.\"";
+        public const string ObjectiveStart = "Listen to the radio, then talk to {0} about what to do.";
+        public const string ObjectiveSchulz = "Ask Frau Schulz in flat 301 (same floor, by the stairs) about Jonas Krüger and his boat.";
+        public const string ObjectiveGordon = "Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key.";
+        public const string ObjectiveFlat128 = "Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor).";
+        public const string ObjectiveJetty = "Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you.";
 
-        public const string Win =
-            "The SPREEPERLE pulls in alongside the THW ship. Hands grab your jacket and haul you on board.\n\n" +
+        public static string Win(int saved, int total, int dogs, bool partner, string partnerName) =>
+            "The SPREEPERLE pulls in alongside the THW ship. Hands reach down and haul everyone on board.\n\n" +
             "Behind you a grey wall of water fills the Spree from bank to bank. It rolls over Stralau and over the Treptowers, and the ship rises with it.\n\n" +
-            "You made it.";
+            (partner ? $"{partnerName} is next to you, soaked and shaking and alive. " : $"{partnerName} is not with you. You will look for that face on every rescue list for weeks. ") +
+            $"Neighbours saved: {saved} of {total}" + (dogs > 0 ? $", plus {dogs} dog{(dogs > 1 ? "s" : "")}." : ".");
     }
 }

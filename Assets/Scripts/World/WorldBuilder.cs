@@ -286,7 +286,9 @@ namespace Stralau.World
                 float x = t[i], z = t[i + 1], s = t[i + 2];
                 var key = new Vector2Int(Mathf.FloorToInt(x / 250f), Mathf.FloorToInt(z / 250f));
                 if (!chunks.TryGetValue(key, out var mb)) chunks[key] = mb = new MeshBuilder();
-                float y = GroundAt(x, z);
+                var tw = new Vector3(x, 0, z);
+                if (Site.HouseAt(tw, 1.5f) >= 0 || Site.InRampOpening(tw)) continue;
+                float y = Site.InSlab(tw) ? Data.terrain.landY - 0.03f : GroundAt(x, z);
                 if (y < Data.terrain.landY - 1.0f) continue;
                 AddTree(mb, new Vector3(x, y, z), s * 1.15f, rng.Next(3), (float)rng.NextDouble() * 360f);
             }

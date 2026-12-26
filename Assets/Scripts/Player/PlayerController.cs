@@ -1,3 +1,4 @@
+using Stralau.Characters;
 using Stralau.Gameplay;
 using Stralau.World;
 using UnityEngine;
@@ -19,6 +20,13 @@ namespace Stralau.Player
         public bool Rescued { get; set; }
         public Interactable Focus { get; private set; }
         public float WaterDepth { get; private set; }
+        public Transform HeadTransform { get; private set; }
+        public Humanoid Model { get; private set; }
+        public bool FirstPerson { get; private set; }
+        public Vector3? IntroCamPos, IntroCamLook;
+        float camDist = 2.6f;
+        Vector3 lastPos;
+        float speedSmoothed;
 
         public float MouseSensitivity = 2.2f;
         CharacterController cc;
@@ -41,6 +49,10 @@ namespace Stralau.Player
             p.neck = world.Data.neck;
             p.yaw = yawDeg;
 
+            var head = new GameObject("Head");
+            head.transform.SetParent(go.transform, false);
+            head.transform.localPosition = new Vector3(0, 1.62f, 0);
+            p.HeadTransform = head.transform;
             var camGo = new GameObject("Camera");
             camGo.transform.SetParent(go.transform, false);
             camGo.transform.localPosition = new Vector3(0, 1.66f, 0);
@@ -54,6 +66,7 @@ namespace Stralau.Player
             var fl = new GameObject("Phone flashlight").AddComponent<Light>();
             fl.transform.SetParent(camGo.transform, false);
             fl.transform.localPosition = new Vector3(0.2f, -0.15f, 0.1f);
+            fl.cullingMask = ~0;
             fl.type = LightType.Spot;
             fl.spotAngle = 62f; fl.innerSpotAngle = 25f;
             fl.range = 20f; fl.intensity = 0.85f;
@@ -65,6 +78,23 @@ namespace Stralau.Player
         }
 
         void Awake() => cc = GetComponent<CharacterController>();
+
+        /// <summary>The chosen protagonist's body; shown in third person.</summary>
+        public void AttachModel(Humanoid h, float yawDeg)
+        {
+            Model = h;
+            transform.position = h.transform.position + Vector3.up * 0.05f;
+            yaw = yawDeg;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            h.transform.SetParent(transform, false);
+            h.transform.localPosition = Vector3.zero;
+            h.transform.localRotation = Quaternion.identity;
+            cc.height = Mathf.Min(1.8f, h.Look.Height + 0.05f);
+            cc.center = new Vector3(0, cc.height / 2, 0);
+            HeadTransform.localPosition = new Vector3(0, h.Look.Height - 0.13f, 0);
+            Trail.Clear();
+            lastPos = transform.position;
+        }
 
         void Update()
         {
@@ -89,6 +119,7 @@ namespace Stralau.Player
                                     (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
                 input = Vector3.ClampMagnitude(input, 1f);
                 if (Input.GetKeyDown(KeyCode.F)) Flashlight.enabled = !Flashlight.enabled;
+                if (Input.GetKeyDown(KeyCode.V)) FirstPerson = !FirstPerson;
             }
             bool sprint = Input.GetKey(KeyCode.LeftShift) && Stamina > 5f && !Swimming;
             float speed = sprint ? 6.2f : 3.6f;
@@ -142,6 +173,7 @@ namespace Stralau.Player
             }
 
             cc.Move(move * Time.deltaTime);
+            if (gm.Phase == Phase.Playing) Trail.Record(transform.position);
             UpdateBreath(gm, true);
             UpdateFocus(gm, canAct);
             if (transform.position.y < -40f) gm.Die("You fell into the dark.");
@@ -151,15 +183,7 @@ namespace Stralau.Player
         {
             yaw += Input.GetAxis("Mouse X") * MouseSensitivity;
             pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * MouseSensitivity, -85f, 85f);
-            if (InBoat)
-            {
-                Cam.transform.localRotation = Quaternion.Euler(pitch, yaw, 0);
-            }
-            else
-            {
-                transform.rotation = Quaternion.Euler(0, yaw, 0);
-                Cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
-            }
+            if (!InBoat) transform.rotation = Quaternion.Euler(0, yaw, 0);
         }
 
         void UpdateBreath(GameManager gm, bool canDrown)
@@ -178,7 +202,7 @@ namespace Stralau.Player
             if (Health <= 0)
             {
                 string where = Site.InUnderground(transform.position)
-                    ? (transform.position.y < Site.LevelY(-1) ? "in the flooded garage under Alt-Stralau 13" : "in the flooded cellar")
+                    ? (transform.position.y < Site.LevelY(-1) ? "in the flooded Tiefgarage under Alt-Stralau 13–15" : "in the flooded Keller")
                     : "in the Spree";
                 gm.Die($"You drowned {where}.");
             }
@@ -189,15 +213,68 @@ namespace Stralau.Player
             Focus = null;
             if (!canAct) return;
             var ray = new Ray(Cam.transform.position, Cam.transform.forward);
-            if (Physics.Raycast(ray, out var hit, 2.8f, ~0, QueryTriggerInteraction.Collide))
+            float reach = Vector3.Distance(Cam.transform.position, HeadTransform.position) + 2.8f;
+            var hits = Physics.RaycastAll(ray, reach, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
             {
+                if (hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.collider.isTrigger && hit.collider.GetComponentInParent<Interactable>() == null) continue;
+                if (Vector3.Distance(hit.point, HeadTransform.position) > 3.0f) break;
                 var it = hit.collider.GetComponentInParent<Interactable>();
                 if (it != null && it.enabled && it.Available() && !string.IsNullOrEmpty(it.Prompt()))
                 {
                     Focus = it;
                     if (Input.GetKeyDown(KeyCode.E)) it.Use();
                 }
+                break;
             }
+        }
+
+        void LateUpdate()
+        {
+            var gm = GameManager.I;
+            if (gm == null || !enabled) return;
+            if (gm.Phase == Phase.Intro && IntroCamPos.HasValue)
+            {
+                Cam.transform.position = IntroCamPos.Value;
+                Cam.transform.rotation = Quaternion.LookRotation(IntroCamLook.Value - IntroCamPos.Value);
+                return;
+            }
+            // walk animation from the actual horizontal speed
+            Vector3 d = transform.position - lastPos; d.y = 0;
+            lastPos = transform.position;
+            speedSmoothed = Mathf.Lerp(speedSmoothed, d.magnitude / Mathf.Max(Time.deltaTime, 1e-4f), 12f * Time.deltaTime);
+            if (Model != null)
+            {
+                Model.SetSpeed(InBoat ? 0 : speedSmoothed);
+                Model.Swimming = Swimming;
+                Model.Sitting = InBoat;
+                Model.SetVisible(!FirstPerson || InBoat);
+            }
+
+            Quaternion view = Quaternion.Euler(pitch, InBoat ? yaw + transform.eulerAngles.y : yaw, 0);
+            Vector3 pivot = HeadTransform.position;
+            if (FirstPerson && !InBoat)
+            {
+                Cam.transform.position = pivot + Vector3.up * 0.04f;
+                Cam.transform.rotation = view;
+                return;
+            }
+            // third person: over the right shoulder, pulled in when a wall is in the way
+            Vector3 offset = InBoat ? new Vector3(0, 1.2f, -6f) : new Vector3(0.45f, 0.2f, -2.6f);
+            Vector3 desired = pivot + view * offset;
+            Vector3 dir = desired - pivot;
+            float want = dir.magnitude;
+            float dist = want;
+            if (Physics.SphereCast(pivot, 0.2f, dir / want, out var hit, want, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(transform) && !(InBoat && boat != null && hit.collider.transform.IsChildOf(boat.transform)))
+                    dist = Mathf.Max(0.25f, hit.distance - 0.05f);
+            camDist = dist < camDist ? dist : Mathf.MoveTowards(camDist, dist, 4f * Time.deltaTime);
+            Cam.transform.position = pivot + dir / want * camDist;
+            Cam.transform.rotation = view;
+            // too close to the head: hide the body so it doesn't fill the screen
+            if (Model != null && !InBoat && camDist < 0.6f) Model.SetVisible(false);
         }
 
         public void EnterBoat(Boat b)
@@ -207,8 +284,7 @@ namespace Stralau.Player
             transform.SetParent(b.Seat, false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
-            yaw = 0; pitch = 5;
-            Cam.transform.localRotation = Quaternion.Euler(pitch, yaw, 0);
+            yaw = 0; pitch = 12;
             Swimming = false; HeadUnderwater = false;
         }
     }

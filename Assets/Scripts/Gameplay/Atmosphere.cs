@@ -94,7 +94,7 @@ namespace Stralau.Gameplay
 
             // indoor / underground ambient
             bool underground = player && Site.InUnderground(pp) && pp.y < Site.GroundY - 0.3f;
-            bool indoors = player && !underground && Site.InRect(pp, Rect.MinMaxRect(-14, -16, 14.5f, 16.5f)) && pp.y > Site.GroundY - 0.2f && pp.y < Site.LevelY(6);
+            bool indoors = player && !underground && Site.HouseAt(pp, 0.3f) >= 0 && pp.y > Site.GroundY - 0.2f && pp.y < Site.LevelY(Site.Roof) - 0.2f;
             float target = underground ? 0.1f : indoors ? 0.45f : 1f;
             ambientInside = Mathf.MoveTowards(ambientInside, target, Time.deltaTime * 1.5f);
             float amb = Mathf.Lerp(1f, 0.55f, storm) * ambientInside + flash * 0.5f;

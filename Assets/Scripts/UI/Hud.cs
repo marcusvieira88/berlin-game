@@ -6,7 +6,7 @@ namespace Stralau.UI
     /// <summary>Immediate-mode HUD: countdown, objective, prompts, notes, keypad, intro and end screens.</summary>
     public class Hud : MonoBehaviour
     {
-        GUIStyle big, mid, small, note, prompt, title, center, button;
+        GUIStyle big, mid, small, note, prompt, title, center, button, choice, option;
         Texture2D white;
         bool init;
 
@@ -23,6 +23,9 @@ namespace Stralau.UI
             title = new GUIStyle(GUI.skin.label) { fontSize = 54, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             center = new GUIStyle(GUI.skin.label) { fontSize = 19, alignment = TextAnchor.UpperCenter, wordWrap = true };
             button = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
+            choice = new GUIStyle(GUI.skin.button) { fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            option = new GUIStyle(GUI.skin.button) { fontSize = 17, alignment = TextAnchor.MiddleLeft, wordWrap = true };
+            option.padding = new RectOffset(14, 10, 4, 4);
         }
 
         void Box(Rect r, Color c)
@@ -53,12 +56,16 @@ namespace Stralau.UI
 
             if (gm.Phase == Phase.Intro)
             {
-                Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.82f));
-                Shadow(new Rect(0, H * 0.08f, W, 80), Story.Title, title, new Color(0.95f, 0.85f, 0.6f));
-                var r = new Rect(W * 0.2f, H * 0.22f, W * 0.6f, H * 0.5f);
-                Shadow(r, Story.Intro, center, Color.white);
-                Shadow(new Rect(0, H * 0.74f, W, 30), "WASD move · Mouse look · Shift sprint · Space jump/swim up · Ctrl dive · E use · F flashlight · Esc pause", small.Clone(TextAnchor.MiddleCenter), new Color(0.8f, 0.8f, 0.8f));
-                Shadow(new Rect(0, H * 0.82f, W, 40), "Press ENTER to begin", prompt, new Color(1f, 0.85f, 0.4f));
+                Box(new Rect(0, 0, W, H * 0.5f), new Color(0, 0, 0, 0.78f));
+                Box(new Rect(0, H * 0.5f, W, H * 0.5f), new Color(0, 0, 0, 0.25f));
+                Shadow(new Rect(0, H * 0.03f, W, 70), Story.Title, title, new Color(0.95f, 0.85f, 0.6f));
+                Shadow(new Rect(W * 0.16f, H * 0.12f, W * 0.68f, H * 0.36f), Story.Intro, center, Color.white);
+                Shadow(new Rect(0, H * 0.66f, W, 30), "Who are you playing? The other one stays at your side and helps.", prompt, new Color(1f, 0.85f, 0.4f));
+                var bm = new Rect(W * 0.5f - 330, H * 0.72f, 310, 70);
+                var ba = new Rect(W * 0.5f + 20, H * 0.72f, 310, 70);
+                if (GUI.Button(bm, "[1]  MARCUS\n38 · from Brazil", choice)) gm.StartGame(true);
+                if (GUI.Button(ba, "[2]  AVGU\n34 · from Israel", choice)) gm.StartGame(false);
+                Shadow(new Rect(0, H * 0.86f, W, 30), "WASD move · Mouse look · Shift sprint · Space jump/swim up · Ctrl dive · E use/talk · 1-9 answer · F flashlight · V first/third person · Esc pause", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
                 return;
             }
 
@@ -96,6 +103,11 @@ namespace Stralau.UI
                 string loc = LocationName(player.transform.position);
                 Shadow(new Rect(W - 330, 18, 310, 24), loc, small.Clone(TextAnchor.UpperRight), new Color(0.9f, 0.9f, 0.9f));
                 Shadow(new Rect(W - 330, 40, 310, 22), player.Flashlight.enabled ? "flashlight on (F)" : "flashlight off (F)", small.Clone(TextAnchor.UpperRight), new Color(0.7f, 0.7f, 0.7f));
+                int neighbours = 0; bool partner = false;
+                foreach (var f in gm.Followers) { if (f.Companion) partner = true; else neighbours++; }
+                string with = (partner ? gm.CompanionName : "") + (neighbours > 0 ? (partner ? " + " : "") + $"{neighbours} neighbour{(neighbours > 1 ? "s" : "")}" : "");
+                Shadow(new Rect(W - 380, 62, 360, 22), with.Length > 0 ? "With you: " + with : (gm.Companion != null && gm.Companion.State == Characters.NpcState.Wait ? gm.CompanionName + " is waiting for you" : "Alone"),
+                       small.Clone(TextAnchor.UpperRight), new Color(0.75f, 0.95f, 0.8f));
             }
 
             // marker / compass for outdoor targets
@@ -134,6 +146,7 @@ namespace Stralau.UI
                     Shadow(new Rect(0, H / 2 + 30, W, 30), "[E]  " + player.Focus.Prompt(), prompt, new Color(1f, 0.9f, 0.5f));
             }
 
+            if (gm.Talking != null) DrawDialogue(gm, W, H);
             if (gm.NoteText != null) DrawNote(gm.NoteText, W, H);
             if (gm.KeypadOpen) DrawKeypad(gm, W, H);
             if (gm.Paused && gm.Phase == Phase.Playing)
@@ -149,7 +162,7 @@ namespace Stralau.UI
                 Box(new Rect(0, 0, W, H), won ? new Color(0.02f, 0.06f, 0.1f, 0.85f) : new Color(0.05f, 0f, 0f, 0.85f));
                 Shadow(new Rect(0, H * 0.18f, W, 70), won ? "YOU SURVIVED" : "YOU DIED", title, won ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.3f, 0.25f));
                 var r = new Rect(W * 0.22f, H * 0.32f, W * 0.56f, H * 0.4f);
-                Shadow(r, won ? Story.Win : gm.DeathReason, center, Color.white);
+                Shadow(r, won ? Story.Win(gm.SavedNeighbours, gm.TotalNeighbours, gm.SavedDogs, gm.PartnerSaved, gm.CompanionName) : gm.DeathReason, center, Color.white);
                 int sec = (int)gm.Elapsed;
                 Shadow(new Rect(0, H * 0.74f, W, 30), $"Time: {sec / 60:00}:{sec % 60:00}", prompt, new Color(0.85f, 0.85f, 0.85f));
                 Shadow(new Rect(0, H * 0.8f, W, 30), "Press R to try again", prompt, new Color(1f, 0.85f, 0.4f));
@@ -158,16 +171,18 @@ namespace Stralau.UI
 
         static string LocationName(Vector3 p)
         {
-            if (World.Site.InUnderground(p))
+            int house = World.Site.HouseAt(p, 0.5f);
+            int level = World.Site.LevelAt(p.y);
+            if (World.Site.InUnderground(p) && p.y < World.Site.GroundY - 0.6f)
             {
-                if (p.y < World.Site.LevelY(-1) - 0.5f) return "Alt-Stralau 13 · underground car park (-2)";
-                if (p.y < World.Site.GroundY - 0.5f) return "Alt-Stralau 13 · cellar (-1)";
+                if (level <= -2 || house < 0) return "Tiefgarage (-2) · Alt-Stralau 13–15";
+                return $"Alt-Stralau {World.Site.Houses[house].number} · Keller (-1)";
             }
-            if (World.Site.InRect(p, World.Site.Hall, 11f) && p.y > World.Site.GroundY - 0.5f)
+            if (house >= 0 && p.y > World.Site.GroundY - 0.5f && p.y < World.Site.LevelY(World.Site.Roof) + 3.5f)
             {
-                int level = Mathf.FloorToInt((p.y - World.Site.GroundY + 0.5f) / World.Site.FloorH);
-                if (level <= 0) return "Alt-Stralau 13 · ground floor";
-                return $"Alt-Stralau 13 · {level}. floor";
+                string n = $"Alt-Stralau {World.Site.Houses[house].number}";
+                if (level >= World.Site.Roof) return n + " · roof";
+                return n + " · " + World.Site.FloorName(level);
             }
             return "Stralau peninsula, Berlin-Friedrichshain";
         }
@@ -189,6 +204,22 @@ namespace Stralau.UI
             float y = behind ? H / 2 : Mathf.Clamp(H - sp.y, 110, H - 140);
             Box(new Rect(x - 7, y - 7, 14, 14), new Color(1f, 0.75f, 0.2f, 0.9f));
             Shadow(new Rect(x - 120, y + 10, 240, 22), $"{label} · {dist:0} m", small.Clone(TextAnchor.UpperCenter), new Color(1f, 0.85f, 0.5f));
+        }
+
+        void DrawDialogue(GameManager gm, float W, float H)
+        {
+            var npc = gm.Talking;
+            var opts = gm.DialogueOptions;
+            float h = 150 + (opts.Count + 1) * 40;
+            var r = new Rect(W * 0.17f, H - h - 20, W * 0.66f, h);
+            Box(r, new Color(0.04f, 0.05f, 0.07f, 0.88f));
+            Shadow(new Rect(r.x + 20, r.y + 10, r.width - 40, 26), npc.Title, small, new Color(1f, 0.8f, 0.35f));
+            Shadow(new Rect(r.x + 20, r.y + 34, r.width - 40, 110), gm.DialogueText, mid, Color.white);
+            for (int i = 0; i <= opts.Count; i++)
+            {
+                string t = i < opts.Count ? opts[i].Text : "Bye.";
+                if (GUI.Button(new Rect(r.x + 20, r.y + 146 + i * 40, r.width - 40, 36), $"{i + 1}.  {t}", option)) gm.ChooseOption(i);
+            }
         }
 
         void DrawNote(string text, float W, float H)

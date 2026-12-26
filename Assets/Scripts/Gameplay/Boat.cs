@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stralau.World;
 using UnityEngine;
 
@@ -99,6 +100,19 @@ namespace Stralau.Gameplay
             return textMat;
         }
 
+        /// <summary>Places on deck for passengers (boat-local).</summary>
+        public List<Vector3> PassengerSeats()
+        {
+            var seats = new List<Vector3>();
+            foreach (var z in new[] { 2.6f, 1.9f })
+                foreach (var x in new[] { -0.6f, 0f, 0.6f }) seats.Add(new Vector3(x, 0.6f, z));
+            foreach (var z in new[] { 0.9f, -0.1f })
+                foreach (var x in new[] { -1.15f, 1.15f }) seats.Add(new Vector3(x, 0.6f, z));
+            foreach (var z in new[] { -2.3f, -3.1f })
+                foreach (var x in new[] { -1.0f, -0.35f, 0.35f, 1.0f }) seats.Add(new Vector3(x, 0.6f, z));
+            return seats;
+        }
+
         void TryBoard()
         {
             var gm = GameManager.I;
@@ -111,7 +125,7 @@ namespace Stralau.Gameplay
             }
             if (!gm.Has("boatkey"))
             {
-                gm.Toast("The ignition needs a key. Jonas said everything is explained in his flat.");
+                gm.Toast("The ignition needs a key. Jonas said the key is somewhere he explained in his flat.");
                 Audio.Sfx.Play(Audio.Sfx.Locked, transform.position);
                 return;
             }
@@ -119,8 +133,11 @@ namespace Stralau.Gameplay
             rescue = gm.RescuePoint;
             engine = Audio.Sfx.Loop(gameObject, Audio.Sfx.Engine, 0.5f, true);
             gm.Player.EnterBoat(this);
+            gm.BoardFollowers(this);
+            int n = gm.SavedNeighbours;
             gm.SetObjective("Get to the rescue ship on the Spree, east of Insel der Jugend.\nW/S throttle · A/D steer", rescue, "Rescue ship");
             gm.Toast("The engine coughs, then roars.");
+            gm.Toast(n > 0 ? $"{n} neighbour{(n > 1 ? "s" : "")} on board" + (gm.PartnerSaved ? $", and {gm.CompanionName}." : ".") : (gm.PartnerSaved ? $"{gm.CompanionName} jumps in next to you." : "You are alone on the boat."), 5f);
         }
 
         void Update()

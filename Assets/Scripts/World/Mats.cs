@@ -69,6 +69,26 @@ namespace Stralau.World
         public static Material Brick => Get("brick", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = BrickTex(); return m; });
         public static Material Colored(Color c, float gloss = 0.3f) => Get("col" + c + gloss, () => Opaque(c, gloss));
 
+        public static Material Skin(Color c) => Get("skin" + c, () => Opaque(c, 0.25f));
+        public static Material Plaid(Color a, Color b) => Get("plaid" + a + b, () =>
+        {
+            var m = Opaque(Color.white, 0.05f);
+            var t = NewTex(32, 32);
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                {
+                    bool bx = (x / 4) % 2 == 0, by = (y / 4) % 2 == 0;
+                    Color c = bx && by ? a : (bx || by ? Color.Lerp(a, b, 0.5f) : b);
+                    if (x % 8 == 0 || y % 8 == 0) c = Color.Lerp(c, Color.white, 0.5f);
+                    t.SetPixel(x, y, c);
+                }
+            t.Apply();
+            t.filterMode = FilterMode.Point;
+            m.mainTexture = t;
+            m.mainTextureScale = new Vector2(3, 3);
+            return m;
+        });
+
         // ------------------------------------------------------------------ material factories
         static Material Get(string key, System.Func<Material> make)
         {

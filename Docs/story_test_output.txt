@@ -1,16 +1,33 @@
-used 'Phone' -> objective: Get the spare key for flat 5.1 from the caretaker's key box (ground floor, west side).
-used 'Door flat 5.1' -> objective: Get the spare key for flat 5.1 from the caretaker's key box (ground floor, west side).
-used 'Key box' -> objective: Search Jonas Krüger's flat 5.1 (5th floor, north-west).
-used 'Door flat 5.1' -> objective: Search Jonas Krüger's flat 5.1 (5th floor, north-west).
-used 'Letter' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: ????
-used 'Photo' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: ??87
-used 'Parking sign 14' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
-used 'Door compartment 9' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
-used 'Padlock' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
+talk Avgu: "Listen. We need a boat, and Jonas from the DG has one, the SPREEPERLE. He's in Hamburg. Frau Schulz in 301 waters his plants, she'll know something. And check the phone, it was buzzing."
+  > What do we do now?... -> "Frau Schulz first. Flat 301, right by the stairs."
+  objective: Ask Frau Schulz in flat 301 (same floor, by the stairs) about Jonas Krüger and his boat.
+used 'Phone' -> objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key. | last toast: New objective
+talk Frau Schulz: "Ach, Kinder! You are still here? Der Strom ist weg, and the radio says... the water, ja? Mein Gott. My Bruno is shaking like a leaf."
+  > Do you know where Jonas... -> "Der Jonas? Ja, ja, the Spreeperle, his little white boat. He is in Hamburg, nicht? The key... nein, I don't know. But Gordon, der Hausmeister, he has the Ersatzschlüssel, the spare key for every flat. He sits in the Café Spreeblick, Nummer 14, always eating Kuchen. Ha!"
+  > Is anybody else... -> "Herr Becker, erster Stock, 302. Ein Sturkopf, stubborn like a donkey. He will not listen to you. To me... vielleicht. And the Okafors with the two little ones, zweiter Stock, 306. Bitte, take the children first."
+  > Come with us... -> "Ich? With my knees? ...Ach. Bruno will not go without me, and I will not go without Bruno. Gut. Wir kommen mit. Bruno, komm!"
+  objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key.
+used 'Door H13 DG 128' -> objective: Find Gordon the caretaker in the Café Spreeblick (Alt-Stralau 14, ground floor, west side). He has Jonas' spare key. | last toast: Flat 128, J. Krüger. Locked. Gordon the caretaker has the spare keys.
+talk Gordon: "Na? You two still here? Thought everyone legged it ages ago. Sit down, have some cake, the end of the world goes better with cake."
+  OPTION NOT AVAILABLE: Where does Jonas park
+  > Jonas Krüger wants us... -> "Krüger? Course I've got it. Got everybody's, haven't I? *He fishes a ring the size of a dinner plate out of his jacket.* Here. Flat 128, top floor of number thirteen. And if you're taking that boat of his... room for a big fella?"
+  > Come with us... -> "Thought you'd never ask. Let me finish this... *the last piece of cake disappears* ...right. I'm with you."
+  objective: Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor).
+used 'Door H13 DG 128' -> objective: Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor). | last toast: Unlocked.
+used 'Letter' -> objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → ???? Parking space: Doppelparker in the Tiefgarage (-2), or ask around. Build year: photo in flat 128, or ask around. | last toast: New objective
+talk Emma: "Are we going on a boat? Mister Jonas has a boat! It's called the Spreeperle. Spree-PERLE. Because it's a pearl."
+  > Do you know where Jonas parks... -> "Yes! Space one-seven-one! 171! Like my birthday, the seventeenth of January! His car is on the TOP of the lift thing. It goes up and DOWN."
+  objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → 71?? Build year: photo in flat 128, or ask around.
+talk Mila: "Hi! Is Luna allowed on a boat? She's a very good swimmer. Better than me."
+  > Of course... -> "The Spreeperle? She was built in 1987! Nineteen eighty-seven! Jonas says she's older than my mum. That's not true, Mum is older."
+  objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → 7187
+used 'Door cage 128' -> objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → 7187 | last toast: Cage 128 · KRÜGER. A 4-digit combination padlock holds the door shut.
+used 'Padlock' -> objective: Open Krüger's cage 128 in the Keller (-1) of no. 13. Code = parking space + build year → 7187 | last toast: Cage 128 · KRÜGER. A 4-digit combination padlock holds the door shut.
 wrong code -> keypad open: True
 right code -> keypad open: False
-used 'Boat box' -> objective: Get to the jetty behind the building (Spree side) and find the SPREEPERLE.
-used 'Boat MÖWE' -> objective: Get to the jetty behind the building (Spree side) and find the SPREEPERLE.
-used 'Boat SPREEPERLE' -> objective: Get to the rescue ship on the Spree, east of Insel der Jugend. W/S throttle · A/D steer
-items: Spare key flat 5.1, Boat key SPREEPERLE, Life jacket
-player in boat: True, phase: Playing
+used 'Boat box' -> objective: Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you. | last toast: New objective
+used 'Boat MÖWE' -> objective: Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you. | last toast: The MÖWE is locked. No key, no chance.
+followers: Avgu, Frau Schulz, Gordon
+used 'Boat SPREEPERLE' -> objective: Get to the rescue ship on the Spree, east of Insel der Jugend. W/S throttle · A/D steer | last toast: 2 neighbours on board, and Avgu.
+items: Spare key flat 128 (Krüger), Boat key SPREEPERLE, Life jacket
+player in boat: True, partner saved: True, neighbours saved: 2/13, dogs: 1, phase: Playing

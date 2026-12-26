@@ -17,9 +17,10 @@ namespace Stralau.Gameplay
         };
         static readonly Vector2[] UndergroundKeys =
         {
-            new Vector2(0, -6.6f), new Vector2(3, -3.85f), new Vector2(8, -3.55f), new Vector2(13, -3.1f),
-            new Vector2(17, -2.6f), new Vector2(21, -2.0f), new Vector2(24, -1.0f), new Vector2(26, -0.4f),
-            new Vector2(28, 0.8f), new Vector2(29.5f, 2.0f), new Vector2(31, 3.2f)
+            // absolute heights: garage floor -1.65, cellar floor -0.30, ground floor 2.20
+            new Vector2(0, -2.2f), new Vector2(3, -1.6f), new Vector2(8, -1.3f), new Vector2(13, -0.95f),
+            new Vector2(17, -0.55f), new Vector2(21, -0.05f), new Vector2(24, 0.6f), new Vector2(26, 1.05f),
+            new Vector2(28, 1.6f), new Vector2(29.5f, 2.15f), new Vector2(31, 3.2f)
         };
 
         Transform outer, inner;
@@ -40,7 +41,7 @@ namespace Stralau.Gameplay
         public void Build()
         {
             // hole/interior rectangle in the building frame
-            Rect h = Rect.MinMaxRect(Site.Trench.xMin - 0.3f, Site.Basement.yMin - 0.3f, Site.Basement.xMax + 0.3f, Site.Trench.yMax + 0.3f);
+            Rect h = Site.UndergroundBounds;
             Vector3[] r =
             {
                 Site.ToWorld(h.xMin, 0, h.yMin), Site.ToWorld(h.xMin, 0, h.yMax),
