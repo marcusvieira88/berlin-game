@@ -9,6 +9,7 @@ namespace Stralau.UI
         GUIStyle big, mid, small, note, prompt, title, center, button, choice, option;
         Texture2D white;
         bool init;
+        float scale = 1f;
 
         void Init()
         {
@@ -51,7 +52,11 @@ namespace Stralau.UI
             if (!init) Init();
             var gm = GameManager.I;
             if (gm == null) return;
-            float W = Screen.width, H = Screen.height;
+            // lay everything out on a virtual 1600×900 canvas and scale it to the real screen,
+            // so text and panels keep their proportions in a window and in fullscreen / Retina
+            scale = Mathf.Max(0.5f, Mathf.Min(Screen.width / 1600f, Screen.height / 900f));
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float W = Screen.width / scale, H = Screen.height / scale;
             var player = gm.Player;
 
             if (gm.Phase == Phase.Intro)
@@ -196,8 +201,8 @@ namespace Stralau.UI
 
         void DrawMarker(Vector3 target, string label, Camera cam)
         {
-            Vector3 sp = cam.WorldToScreenPoint(target + Vector3.up * 3f);
-            float W = Screen.width, H = Screen.height;
+            Vector3 sp = cam.WorldToScreenPoint(target + Vector3.up * 3f) / scale;
+            float W = Screen.width / scale, H = Screen.height / scale;
             float dist = Vector3.Distance(cam.transform.position, target);
             bool behind = sp.z < 0;
             float x = behind ? (sp.x < W / 2 ? W - 40 : 40) : Mathf.Clamp(sp.x, 40, W - 40);

@@ -164,6 +164,23 @@ namespace Stralau.Core
             yield return new WaitForSeconds(1.5f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01_third_person_flat_303.png"));
             yield return new WaitForSeconds(0.5f);
+            // UI screens: conversation, note, keypad
+            gm.StartDialogue(gm.Companion);
+            yield return new WaitForSeconds(0.5f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01b_ui_dialogue.png"));
+            yield return new WaitForSeconds(0.4f);
+            gm.EndDialogue();
+            gm.ShowNote(Story.Voicemail);
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01c_ui_note.png"));
+            yield return new WaitForSeconds(0.4f);
+            gm.CloseNote();
+            gm.OpenKeypad(_ => { });
+            gm.KeypadPress("7"); gm.KeypadPress("1");
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "01d_ui_keypad.png"));
+            yield return new WaitForSeconds(0.4f);
+            gm.CloseKeypad();
 
             player.enabled = false;
             player.GetComponent<CharacterController>().enabled = false;
