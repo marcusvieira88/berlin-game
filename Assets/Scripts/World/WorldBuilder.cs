@@ -1,0 +1,385 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Stralau.World
+{
+    /// <summary>Builds the Stralau / Treptow surroundings from the OpenStreetMap extract.</summary>
+    public class WorldBuilder
+    {
+        public WorldData Data { get; private set; }
+        public Terrain Terrain { get; private set; }
+        readonly Transform root;
+
+        public WorldBuilder(Transform root)
+        {
+            this.root = root;
+        }
+
+        public void Build()
+        {
+            Data = WorldData.Load();
+            Site.GroundY = Data.terrain.landY;
+            BuildTerrain();
+            BuildBuildings();
+            BuildRoads();
+            BuildPiers();
+            BuildTrees();
+            BuildSurroundings();
+        }
+
+        public float GroundAt(float x, float z)
+        {
+            return Terrain.SampleHeight(new Vector3(x, 0, z)) + Terrain.transform.position.y;
+        }
+
+        // ------------------------------------------------------------------ terrain
+        void BuildTerrain()
+        {
+            var t = Data.terrain;
+            var b = Data.bounds;
+            int res = t.res;
+            var raw = Resources.Load<TextAsset>("World/heightmap").bytes;
+            var heights = new float[res, res];
+            float sizeX = b.xMax - b.xMin, sizeZ = b.zMax - b.zMin;
+            for (int z = 0; z < res; z++)
+                for (int x = 0; x < res; x++)
+                {
+                    int i = (z * res + x) * 2;
+                    float h = (raw[i] | (raw[i + 1] << 8)) / 65535f;
+                    var world = new Vector3(b.xMin + x / (float)(res - 1) * sizeX, 0, b.zMin + z / (float)(res - 1) * sizeZ);
+                    if (Site.InPit(world)) h = 0f;               // dig the basement pit
+                    else if (Site.InSlab(world)) h = (t.landY - 0.15f - t.minY) / t.height;
+                    heights[z, x] = h;
+                }
+
+            var td = new TerrainData { heightmapResolution = res };
+            td.size = new Vector3(sizeX, t.height, sizeZ);
+            td.SetHeights(0, 0, heights);
+
+            var layer = new TerrainLayer
+            {
+                diffuseTexture = Resources.Load<Texture2D>("World/colormap"),
+                tileSize = new Vector2(sizeX, sizeZ),
+                tileOffset = Vector2.zero,
+                smoothness = 0.05f
+            };
+            td.terrainLayers = new[] { layer };
+            td.alphamapResolution = 16;
+            var alpha = new float[16, 16, 1];
+            for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) alpha[i, j, 0] = 1;
+            td.SetAlphamaps(0, 0, alpha);
+
+            var go = Terrain.CreateTerrainGameObject(td);
+            go.name = "Terrain (OSM)";
+            go.transform.SetParent(root, false);
+            go.transform.position = new Vector3(b.xMin, t.minY, b.zMin);
+            Terrain = go.GetComponent<Terrain>();
+            Terrain.heightmapPixelError = 2;
+            Terrain.basemapDistance = 4000;
+            Terrain.drawInstanced = true;
+            var tmpl = Resources.Load<Material>("Materials/Terrain");
+            if (tmpl != null) Terrain.materialTemplate = tmpl;
+        }
+
+        // ------------------------------------------------------------------ buildings
+        static List<Vector2> Poly(float[] p)
+        {
+            var l = new List<Vector2>(p.Length / 2);
+            for (int i = 0; i + 1 < p.Length; i += 2) l.Add(new Vector2(p[i], p[i + 1]));
+            return l;
+        }
+
+        void BuildBuildings()
+        {
+            var parent = new GameObject("OSM Buildings").transform;
+            parent.SetParent(root, false);
+            var chunks = new Dictionary<Vector2Int, MeshBuilder>();
+            foreach (var bd in Data.buildings)
+            {
+                var poly = Poly(bd.p);
+                if (poly.Count < 3) continue;
+                Vector2 c = Vector2.zero;
+                foreach (var p in poly) c += p;
+                c /= poly.Count;
+                var cw = new Vector3(c.x, 0, c.y);
+                if (Site.InSlab(cw)) continue;
+                var key = new Vector2Int(Mathf.FloorToInt(c.x / 250f), Mathf.FloorToInt(c.y / 250f));
+                if (!chunks.TryGetValue(key, out var mb)) chunks[key] = mb = new MeshBuilder();
+
+                float baseY = float.MaxValue;
+                foreach (var p in poly) baseY = Mathf.Min(baseY, GroundAt(p.x, p.y));
+                baseY = Mathf.Max(baseY, Data.terrain.landY - 1.2f) - 0.4f;
+                float top = baseY + 0.4f + bd.h;
+
+                int variant = (int)(Mathf.Abs(bd.id) % 8);
+                Material wall;
+                bool windows = true;
+                switch (bd.type)
+                {
+                    case "garage": case "garages": case "shed": case "hut": case "roof": case "kiosk":
+                        wall = Mats.Concrete; windows = false; break;
+                    case "church": case "chapel":
+                        wall = Mats.Brick; windows = false; break;
+                    case "industrial": case "warehouse":
+                        wall = variant % 2 == 0 ? Mats.Brick : Mats.Facade(5); break;
+                    default:
+                        wall = Mats.Facade(variant); break;
+                }
+                AddExtrusion(mb, poly, baseY, top, wall, windows);
+                if (bd.type == "church" || bd.type == "chapel") AddGable(mb, poly, top, bd.h * 0.6f);
+            }
+            foreach (var kv in chunks)
+                kv.Value.Build($"Buildings {kv.Key.x},{kv.Key.y}", parent, true);
+        }
+
+        public static void AddExtrusion(MeshBuilder mb, List<Vector2> poly, float y0, float y1, Material wall, bool windows)
+        {
+            bool ccw = Triangulator.SignedArea(poly) > 0;
+            float u = 0;
+            int n = poly.Count;
+            for (int k = 0; k < n; k++)
+            {
+                // walk the outline so the outside is on the right-hand side
+                Vector2 a = ccw ? poly[k] : poly[n - 1 - k];
+                Vector2 b = ccw ? poly[(k + 1) % n] : poly[(n - 2 - k + n) % n];
+                float len = (b - a).magnitude;
+                if (len < 0.05f) continue;
+                Vector3 A0 = new Vector3(a.x, y0, a.y), B0 = new Vector3(b.x, y0, b.y);
+                Vector3 A1 = new Vector3(a.x, y1, a.y), B1 = new Vector3(b.x, y1, b.y);
+                float u0 = u / 3.4f, u1 = (u + len) / 3.4f;
+                // windows start at street level: v=0 at ground floor bottom
+                float v0 = -0.4f / 3.2f, v1 = (y1 - y0 - 0.4f) / 3.2f;
+                if (!windows) { u0 = u * 0.5f; u1 = (u + len) * 0.5f; v0 = y0 * 0.5f; v1 = y1 * 0.5f; }
+                // CCW outline in x/z → outside is on the right; quad A0,A1,B1,B0 faces outward
+                mb.Quad(wall, A0, A1, B1, B0, new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0));
+                u += len;
+            }
+            mb.Polygon(Mats.Roof, poly, y1, true);
+        }
+
+        static void AddGable(MeshBuilder mb, List<Vector2> poly, float y, float h)
+        {
+            // simple pyramid roof (used for the Stralau village church and chapels)
+            Vector2 c = Vector2.zero;
+            foreach (var p in poly) c += p;
+            c /= poly.Count;
+            var apex = new Vector3(c.x, y + h, c.y);
+            bool ccw = Triangulator.SignedArea(poly) > 0;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 a = poly[i], b = poly[(i + 1) % poly.Count];
+                if (!ccw) { var t = a; a = b; b = t; }
+                mb.Triangle(Mats.HullRed, new Vector3(a.x, y, a.y), apex, new Vector3(b.x, y, b.y), Vector2.zero, new Vector2(0.5f, 1), Vector2.right);
+            }
+        }
+
+        // ------------------------------------------------------------------ roads
+        void BuildRoads()
+        {
+            var parent = new GameObject("OSM Streets").transform;
+            parent.SetParent(root, false);
+            var surface = new Dictionary<Vector2Int, MeshBuilder>();
+            var bridges = new MeshBuilder();
+            float land = Data.terrain.landY;
+            foreach (var r in Data.roads)
+            {
+                if (r.area == 1) continue;
+                var pts = Poly(r.p);
+                bool foot = r.hw == "footway" || r.hw == "path" || r.hw == "cycleway" || r.hw == "pedestrian" || r.hw == "track" || r.hw == "bridleway";
+                Material m = foot ? (r.hw == "path" || r.hw == "track" ? Mats.Gravel : Mats.Sidewalk) : Mats.Asphalt;
+                float lift = foot ? 0.05f : 0.08f;
+                for (int i = 0; i + 1 < pts.Count; i++)
+                {
+                    Vector2 a = pts[i], b = pts[i + 1];
+                    Vector2 mid = (a + b) * 0.5f;
+                    var midW = new Vector3(mid.x, 0, mid.y);
+                    if (Site.InRampOpening(midW)) continue;
+                    if (r.bridge == 1)
+                    {
+                        float deck = land + 0.6f + Mathf.Max(0, r.layer - 1) * 0.5f;
+                        AddRoadSegment(bridges, m, a, b, r.w, deck, deck, true);
+                        continue;
+                    }
+                    var key = new Vector2Int(Mathf.FloorToInt(mid.x / 250f), Mathf.FloorToInt(mid.y / 250f));
+                    if (!surface.TryGetValue(key, out var mb)) surface[key] = mb = new MeshBuilder();
+                    float ya = Site.InSlab(new Vector3(a.x, 0, a.y)) ? land + 0.06f : GroundAt(a.x, a.y);
+                    float yb = Site.InSlab(new Vector3(b.x, 0, b.y)) ? land + 0.06f : GroundAt(b.x, b.y);
+                    AddRoadSegment(mb, m, a, b, r.w, ya + lift, yb + lift, false);
+                }
+            }
+            foreach (var kv in surface) kv.Value.Build($"Streets {kv.Key.x},{kv.Key.y}", parent, false);
+            bridges.Build("Bridges", parent, true);
+        }
+
+        static void AddRoadSegment(MeshBuilder mb, Material m, Vector2 a, Vector2 b, float w, float ya, float yb, bool bridge)
+        {
+            Vector2 d = b - a;
+            float len = d.magnitude;
+            if (len < 0.05f) return;
+            Vector2 dir = d / len;
+            Vector2 n = new Vector2(-dir.y, dir.x) * (w * 0.5f);
+            // extend each segment so consecutive segments overlap at bends
+            Vector2 ext = dir * Mathf.Min(w * 0.5f, 3f);
+            Vector2 a2 = a - ext, b2 = b + ext;
+            Vector3 p0 = new Vector3(a2.x + n.x, ya, a2.y + n.y), p1 = new Vector3(b2.x + n.x, yb, b2.y + n.y);
+            Vector3 p2 = new Vector3(b2.x - n.x, yb, b2.y - n.y), p3 = new Vector3(a2.x - n.x, ya, a2.y - n.y);
+            float s = 0.25f;
+            // n points left of dir; seen from above (x right, z up) p0(left)->p1(left fwd)->p2(right fwd)->p3: clockwise from above
+            mb.Quad(m, p0, p1, p2, p3, new Vector2(0, 0), new Vector2(0, (len + 2 * ext.magnitude) * s), new Vector2(w * s, (len + 2 * ext.magnitude) * s), new Vector2(w * s, 0));
+            if (bridge)
+            {
+                var down = Vector3.down * 1.2f;
+                mb.Quad(Mats.Concrete, p3 + down, p2 + down, p1 + down, p0 + down);
+                mb.Wall(Mats.Concrete, new Vector2(p0.x, p0.z), new Vector2(p1.x, p1.z), ya - 1.2f, ya + 1.1f, 0.3f);
+                mb.Wall(Mats.Concrete, new Vector2(p3.x, p3.z), new Vector2(p2.x, p2.z), ya - 1.2f, ya + 1.1f, 0.3f);
+            }
+        }
+
+        // ------------------------------------------------------------------ piers
+        public List<PierData> Piers => new List<PierData>(Data.piers);
+
+        void BuildPiers()
+        {
+            var mb = new MeshBuilder();
+            float deck = Data.terrain.landY - 0.45f;
+            foreach (var p in Data.piers)
+            {
+                var pts = Poly(p.p);
+                if (p.closed == 1 && pts.Count > 3)
+                {
+                    if (pts[0] == pts[pts.Count - 1]) pts.RemoveAt(pts.Count - 1);
+                    mb.Polygon(Mats.PierWood, pts, deck, true, 0.5f);
+                    foreach (var q in pts) mb.Box(Mats.PierWood, new Vector3(q.x - 0.15f, -3f, q.y - 0.15f), new Vector3(q.x + 0.15f, deck, q.y + 0.15f));
+                    continue;
+                }
+                float w = Mathf.Clamp(p.w <= 0 ? 2.5f : p.w, 1.6f, 4f);
+                for (int i = 0; i + 1 < pts.Count; i++)
+                {
+                    mb.Wall(Mats.PierWood, pts[i], pts[i + 1], deck - 0.25f, deck, w, 0.5f);
+                    Vector2 d = (pts[i + 1] - pts[i]);
+                    int posts = Mathf.Max(1, (int)(d.magnitude / 3f));
+                    Vector2 nrm = new Vector2(-d.normalized.y, d.normalized.x) * (w * 0.5f - 0.1f);
+                    for (int k = 0; k <= posts; k++)
+                    {
+                        Vector2 q = Vector2.Lerp(pts[i], pts[i + 1], k / (float)posts);
+                        foreach (var s in new[] { 1f, -1f })
+                        {
+                            Vector2 pp = q + nrm * s;
+                            mb.Box(Mats.Trunk, new Vector3(pp.x - 0.12f, -3f, pp.y - 0.12f), new Vector3(pp.x + 0.12f, deck + 0.35f, pp.y + 0.12f));
+                        }
+                    }
+                }
+            }
+            mb.Build("Piers / Stege", root, true);
+        }
+
+        // ------------------------------------------------------------------ trees
+        void BuildTrees()
+        {
+            var parent = new GameObject("Trees").transform;
+            parent.SetParent(root, false);
+            var chunks = new Dictionary<Vector2Int, MeshBuilder>();
+            var t = Data.trees;
+            var rng = new System.Random(3);
+            for (int i = 0; i + 2 < t.Length; i += 3)
+            {
+                float x = t[i], z = t[i + 1], s = t[i + 2];
+                var key = new Vector2Int(Mathf.FloorToInt(x / 250f), Mathf.FloorToInt(z / 250f));
+                if (!chunks.TryGetValue(key, out var mb)) chunks[key] = mb = new MeshBuilder();
+                float y = GroundAt(x, z);
+                if (y < Data.terrain.landY - 1.0f) continue;
+                AddTree(mb, new Vector3(x, y, z), s * 1.15f, rng.Next(3), (float)rng.NextDouble() * 360f);
+            }
+            foreach (var kv in chunks) kv.Value.Build($"Trees {kv.Key.x},{kv.Key.y}", parent, false);
+        }
+
+        public static void AddTree(MeshBuilder mb, Vector3 p, float s, int variant, float yaw)
+        {
+            float trunkH = 3.2f * s, r = 0.22f * s;
+            var saved = mb.Transform;
+            mb.Transform = saved * Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
+            Prism(mb, Mats.Trunk, Vector3.zero, r, trunkH + 1.5f * s, 5);
+            // canopy: three overlapping low-poly blobs
+            Blob(mb, Mats.Leaves(variant), new Vector3(0, trunkH + 2.6f * s, 0), new Vector3(3.2f, 2.9f, 3.2f) * s);
+            Blob(mb, Mats.Leaves(variant + 1), new Vector3(1.3f * s, trunkH + 1.8f * s, 0.6f * s), new Vector3(2.2f, 2.0f, 2.2f) * s);
+            Blob(mb, Mats.Leaves(variant), new Vector3(-1.1f * s, trunkH + 2.0f * s, -0.9f * s), new Vector3(2.3f, 2.1f, 2.3f) * s);
+            mb.Transform = saved;
+        }
+
+        public static void Prism(MeshBuilder mb, Material m, Vector3 basePos, float r, float h, int sides, float topScale = 0.7f)
+        {
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2 / sides, a1 = (i + 1) * Mathf.PI * 2 / sides;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                Vector3 b0 = basePos + d0 * r, b1 = basePos + d1 * r;
+                Vector3 t0 = basePos + d0 * r * topScale + Vector3.up * h, t1 = basePos + d1 * r * topScale + Vector3.up * h;
+                mb.Quad(m, b0, t0, t1, b1);
+            }
+        }
+
+        static readonly Vector3[] ico = BuildIco();
+        static Vector3[] BuildIco()
+        {
+            // octahedron subdivided once → 32 triangles, good enough for a tree canopy
+            var baseTris = new List<Vector3>();
+            Vector3[] v = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+            int[,] f = { { 0, 4, 3 }, { 0, 3, 5 }, { 0, 5, 2 }, { 0, 2, 4 }, { 1, 3, 4 }, { 1, 5, 3 }, { 1, 2, 5 }, { 1, 4, 2 } };
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 a = v[f[i, 0]], b = v[f[i, 1]], c = v[f[i, 2]];
+                Vector3 ab = (a + b).normalized, bc = (b + c).normalized, ca = (c + a).normalized;
+                baseTris.AddRange(new[] { a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca });
+            }
+            return baseTris.ToArray();
+        }
+
+        public static void Blob(MeshBuilder mb, Material m, Vector3 c, Vector3 scale)
+        {
+            for (int i = 0; i < ico.Length; i += 3)
+            {
+                Vector3 a = c + Vector3.Scale(ico[i], scale), b = c + Vector3.Scale(ico[i + 1], scale), d = c + Vector3.Scale(ico[i + 2], scale);
+                // make sure the triangle faces outward
+                Vector3 n = Vector3.Cross(b - a, d - a);
+                if (Vector3.Dot(n, (a + b + d) / 3f - c) < 0) { var t = b; b = d; d = t; }
+                mb.Triangle(m, a, b, d, new Vector2(a.x, a.y) * 0.3f, new Vector2(b.x, b.y) * 0.3f, new Vector2(d.x, d.z) * 0.3f);
+            }
+        }
+
+        // ------------------------------------------------------------------ beyond the map edge
+        void BuildSurroundings()
+        {
+            var b = Data.bounds;
+            float land = Data.terrain.landY - 0.3f;
+            var mb = new MeshBuilder();
+            const float R = 9000f;
+            // ground ring around the terrain
+            var g = Mats.Colored(new Color(0.40f, 0.42f, 0.36f), 0.05f);
+            mb.Quad(g, new Vector3(-R, land, b.zMax), new Vector3(-R, land, R), new Vector3(R, land, R), new Vector3(R, land, b.zMax), 0.01f);
+            mb.Quad(g, new Vector3(-R, land, -R), new Vector3(-R, land, b.zMin), new Vector3(R, land, b.zMin), new Vector3(R, land, -R), 0.01f);
+            mb.Quad(g, new Vector3(-R, land, b.zMin), new Vector3(-R, land, b.zMax), new Vector3(b.xMin, land, b.zMax), new Vector3(b.xMin, land, b.zMin), 0.01f);
+            mb.Quad(g, new Vector3(b.xMax, land, b.zMin), new Vector3(b.xMax, land, b.zMax), new Vector3(R, land, b.zMax), new Vector3(R, land, b.zMin), 0.01f);
+
+            // distant Berlin blocks so the horizon is not empty
+            var rng = new System.Random(1990);
+            for (int i = 0; i < 900; i++)
+            {
+                float x = Mathf.Lerp(-4500, 5500, (float)rng.NextDouble());
+                float z = Mathf.Lerp(-4000, 4500, (float)rng.NextDouble());
+                if (x > b.xMin - 40 && x < b.xMax + 40 && z > b.zMin - 40 && z < b.zMax + 40) continue;
+                float w = 18 + (float)rng.NextDouble() * 50, d = 14 + (float)rng.NextDouble() * 30;
+                float h = 14 + (float)rng.NextDouble() * 12 + (rng.NextDouble() < 0.06 ? 40 : 0);
+                var poly = new List<Vector2> { new Vector2(x, z), new Vector2(x + w, z), new Vector2(x + w, z + d), new Vector2(x, z + d) };
+                AddExtrusion(mb, poly, land, land + h, Mats.Facade(rng.Next(8)), true);
+            }
+
+            // Berliner Fernsehturm (Alexanderplatz) – real position relative to Stralau
+            var tv = new Vector3(-4069, land, 2958);
+            Prism(mb, Mats.Concrete, tv, 16f, 250f, 16, 0.5f);
+            Blob(mb, Mats.Metal, tv + Vector3.up * 207f, new Vector3(16, 16, 16));
+            Prism(mb, Mats.Concrete, tv + Vector3.up * 220f, 4f, 30f, 8, 0.6f);
+            Prism(mb, Mats.PaintWhite, tv + Vector3.up * 250f, 1.6f, 118f, 6, 0.3f);
+            mb.Build("Berlin skyline", root, false);
+        }
+    }
+}

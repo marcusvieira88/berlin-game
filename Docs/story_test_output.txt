@@ -1,0 +1,16 @@
+used 'Phone' -> objective: Get the spare key for flat 5.1 from the caretaker's key box (ground floor, west side).
+used 'Door flat 5.1' -> objective: Get the spare key for flat 5.1 from the caretaker's key box (ground floor, west side).
+used 'Key box' -> objective: Search Jonas Krüger's flat 5.1 (5th floor, north-west).
+used 'Door flat 5.1' -> objective: Search Jonas Krüger's flat 5.1 (5th floor, north-west).
+used 'Letter' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: ????
+used 'Photo' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: ??87
+used 'Parking sign 14' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
+used 'Door compartment 9' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
+used 'Padlock' -> objective: Find the padlock code for cellar compartment 9 (level -1). Parking space no. (garage, level -2) + boat's build year → code: 1487
+wrong code -> keypad open: True
+right code -> keypad open: False
+used 'Boat box' -> objective: Get to the jetty behind the building (Spree side) and find the SPREEPERLE.
+used 'Boat MÖWE' -> objective: Get to the jetty behind the building (Spree side) and find the SPREEPERLE.
+used 'Boat SPREEPERLE' -> objective: Get to the rescue ship on the Spree, east of Insel der Jugend. W/S throttle · A/D steer
+items: Spare key flat 5.1, Boat key SPREEPERLE, Life jacket
+player in boat: True, phase: Playing

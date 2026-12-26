@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""
+Converts the raw OpenStreetMap extracts in Tools/osm/ into game data for Unity.
+
+Outputs (all in Assets/Resources/World/):
+  heightmap.bytes  - little-endian uint16 heightmap (HM_RES x HM_RES), row-major, row 0 = south
+  colormap.png     - ground colour texture (grass, paved, sand, water bed)
+  world.json       - buildings, roads, piers and metadata in local metres
+
+Local coordinate system: origin = centroid of Alt-Stralau 13 (OSM way 534907941),
+x = east, z = north, metres. Unity uses the same x/z, y = up.
+
+Run:  python3 Tools/osm_to_unity.py      (needs numpy + Pillow)
+"""
+import json
+import math
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OSM = os.path.join(ROOT, "Tools", "osm")
+OUT = os.path.join(ROOT, "Assets", "Resources", "World")
+
+MAIN_BUILDING_WAY = 534907941          # Alt-Stralau 13, 10245 Berlin
+BBOX = (52.4825, 13.4590, 52.5005, 13.5000)  # S, W, N, E
+HM_RES = 1025                          # Unity heightmap resolution (2^n + 1)
+CM_RES = 2048                          # colour map resolution
+TERRAIN_MIN_Y = -6.0                   # height that maps to 0
+TERRAIN_HEIGHT = 20.0                  # vertical range of the terrain
+LAND_Y = 2.2                           # typical street level above the river surface
+RIVERBED_Y = -4.5
+
+M_PER_DEG_LAT = 111132.0
+
+
+def load(name):
+    with open(os.path.join(OSM, name)) as f:
+        return json.load(f)["elements"]
+
+
+region = load("region.json")
+water_rel = load("water.json")
+
+main = next(e for e in region if e["id"] == MAIN_BUILDING_WAY)
+lat0 = sum(p["lat"] for p in main["geometry"][:-1]) / (len(main["geometry"]) - 1)
+lon0 = sum(p["lon"] for p in main["geometry"][:-1]) / (len(main["geometry"]) - 1)
+M_PER_DEG_LON = M_PER_DEG_LAT * math.cos(math.radians(lat0))
+
+
+def to_local(p):
+    return ((p["lon"] - lon0) * M_PER_DEG_LON, (p["lat"] - lat0) * M_PER_DEG_LAT)
+
+
+X_MIN = (BBOX[1] - lon0) * M_PER_DEG_LON
+X_MAX = (BBOX[3] - lon0) * M_PER_DEG_LON
+Z_MIN = (BBOX[0] - lat0) * M_PER_DEG_LAT
+Z_MAX = (BBOX[2] - lat0) * M_PER_DEG_LAT
+SIZE_X = X_MAX - X_MIN
+SIZE_Z = Z_MAX - Z_MIN
+
+
+def px(pt, res):
+    """local metres -> raster pixel (row 0 = north, PIL convention)"""
+    x, z = pt
+    return ((x - X_MIN) / SIZE_X * (res - 1), (Z_MAX - z) / SIZE_Z * (res - 1))
+
+
+# --------------------------------------------------------------------------- water
+def join_rings(ways):
+    """Join open member ways of a multipolygon into closed rings."""
+    segs = [list(w) for w in ways if len(w) > 1]
+    rings = []
+    while segs:
+        ring = segs.pop(0)
+        changed = True
+        while ring[0] != ring[-1] and changed:
+            changed = False
+            for i, s in enumerate(segs):
+                if s[0] == ring[-1]:
+                    ring += s[1:]
+                elif s[-1] == ring[-1]:
+                    ring += list(reversed(s))[1:]
+                elif s[-1] == ring[0]:
+                    ring = s[:-1] + ring
+                elif s[0] == ring[0]:
+                    ring = list(reversed(s))[:-1] + ring
+                else:
+                    continue
+                segs.pop(i)
+                changed = True
+                break
+        rings.append(ring)
+    return rings
+
+
+water_polys = []  # (outer rings, inner rings) in local metres
+for rel in water_rel:
+    outer, inner = [], []
+    for m in rel.get("members", []):
+        if m["type"] != "way" or "geometry" not in m:
+            continue
+        pts = [(round(p["lat"], 7), round(p["lon"], 7)) for p in m["geometry"] if p]
+        (inner if m["role"] == "inner" else outer).append(pts)
+    conv = lambda rings: [[to_local({"lat": a, "lon": b}) for a, b in r] for r in join_rings(rings)]
+    water_polys.append((conv(outer), conv(inner)))
+for e in region:
+    if e["type"] == "way" and e.get("tags", {}).get("natural") == "water" and "geometry" in e:
+        water_polys.append(([[to_local(p) for p in e["geometry"]]], []))
+
+
+def raster_mask(res, polys_with_holes):
+    img = Image.new("L", (res, res), 0)
+    d = ImageDraw.Draw(img)
+    for outer, inner in polys_with_holes:
+        for r in outer:
+            if len(r) > 2:
+                d.polygon([px(p, res) for p in r], fill=255)
+        for r in inner:
+            if len(r) > 2:
+                d.polygon([px(p, res) for p in r], fill=0)
+    return img
+
+
+water_img = raster_mask(HM_RES, water_polys)
+water = np.asarray(water_img, dtype=np.float32) / 255.0
+
+# --------------------------------------------------------------------------- heights
+# Land slightly higher inland, quay walls steep. Blur gives a short bank.
+h = np.where(water > 0.5, RIVERBED_Y, LAND_Y).astype(np.float32)
+h_img = Image.fromarray(((h - TERRAIN_MIN_Y) / TERRAIN_HEIGHT * 255).astype(np.uint8))
+h_img = h_img.filter(ImageFilter.GaussianBlur(1.2))
+h = np.asarray(h_img, dtype=np.float32) / 255.0 * TERRAIN_HEIGHT + TERRAIN_MIN_Y
+# keep land flat where it is clearly land
+h = np.where(water < 0.5, np.maximum(h, LAND_Y - 0.6), h)
+h = np.where(water < 0.5, np.where(h > LAND_Y - 0.6, np.maximum(h, LAND_Y - 0.05), h), h)
+
+# The neck of the Stralau peninsula (around Markgrafendamm / Stralauer Allee) has been
+# washed away by the first flood: it is the only land link and it sits under water.
+# A breach channel runs along Markgrafendamm from the Spree to the tip of the
+# Rummelsburger See and cuts the peninsula off from the mainland.
+NECK_A = (-250.0, 95.0)    # Spree bank
+NECK_B = (30.0, 650.0)     # past the Rummelsburger See tip
+NECK_HALF_WIDTH = 32.0
+ys, xs = np.mgrid[0:HM_RES, 0:HM_RES]
+lx = X_MIN + xs / (HM_RES - 1) * SIZE_X
+lz = Z_MAX - ys / (HM_RES - 1) * SIZE_Z
+ax, az = NECK_A; bx, bz = NECK_B
+t = np.clip(((lx - ax) * (bx - ax) + (lz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
+dn = np.hypot(lx - (ax + t * (bx - ax)), lz - (az + t * (bz - az)))
+neck = np.clip((NECK_HALF_WIDTH - dn) / 12.0, 0, 1)
+h = h * (1 - neck) + (-1.6) * neck
+
+h = np.flipud(h)  # row 0 = south for Unity (heights[z, x])
+h16 = np.clip((h - TERRAIN_MIN_Y) / TERRAIN_HEIGHT, 0, 1)
+os.makedirs(OUT, exist_ok=True)
+(h16 * 65535).astype("<u2").tofile(os.path.join(OUT, "heightmap.bytes"))
+
+# --------------------------------------------------------------------------- features
+ROAD_WIDTH = {
+    "motorway": 14, "trunk": 12, "primary": 11, "secondary": 9, "tertiary": 8,
+    "residential": 6.5, "unclassified": 6, "living_street": 5, "service": 4,
+    "pedestrian": 5, "footway": 2.2, "path": 2.0, "cycleway": 2.2, "track": 3,
+    "primary_link": 6, "secondary_link": 6, "tertiary_link": 5,
+}
+GREEN = {"park", "grass", "garden", "meadow", "recreation_ground", "village_green",
+         "allotments", "forest", "wood", "cemetery", "playground"}
+
+
+def poly_area(pts):
+    a = 0.0
+    for i in range(len(pts) - 1):
+        a += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1]
+    return a / 2.0
+
+
+def num(v, default=None):
+    try:
+        return float(str(v).split(";")[0].replace("m", "").strip())
+    except (TypeError, ValueError):
+        return default
+
+
+buildings, roads, piers, greens, paved = [], [], [], [], []
+for e in region:
+    if e["type"] != "way" or "geometry" not in e:
+        continue
+    t = e.get("tags", {})
+    pts = [to_local(p) for p in e["geometry"] if p]
+    if "building" in t and e["id"] != MAIN_BUILDING_WAY:
+        if len(pts) < 4 or pts[0] != pts[-1]:
+            continue
+        if t.get("building") in ("roof", "carport") or t.get("location") == "underground":
+            continue
+        area = abs(poly_area(pts))
+        if area < 6:
+            continue
+        levels = num(t.get("building:levels"))
+        height = num(t.get("height"))
+        btype = t["building"]
+        if height is None:
+            if levels is None:
+                if btype in ("garage", "garages", "shed", "hut", "kiosk"):
+                    levels = 1
+                elif btype in ("church", "chapel"):
+                    levels = 4
+                elif area < 60:
+                    levels = 1
+                elif area < 200:
+                    levels = 2
+                else:
+                    levels = 5
+            height = levels * 3.2 + 0.6
+        if poly_area(pts) < 0:  # make counter-clockwise
+            pts = pts[::-1]
+        buildings.append({
+            "id": e["id"],
+            "type": btype,
+            "h": round(height, 2),
+            "lv": int(levels) if levels else max(1, int(height // 3.2)),
+            "name": t.get("name", ""),
+            "addr": (t.get("addr:street", "") + " " + t.get("addr:housenumber", "")).strip(),
+            "roof": t.get("roof:shape", "flat"),
+            "col": t.get("building:colour", ""),
+            "p": [round(c, 2) for xy in pts[:-1] for c in xy],
+        })
+    elif "highway" in t:
+        hw = t["highway"]
+        if hw in ("steps", "proposed", "construction", "elevator", "platform", "corridor") \
+                or t.get("tunnel") in ("yes", "building_passage") or t.get("indoor") == "yes":
+            continue
+        w = num(t.get("width"), ROAD_WIDTH.get(hw, 3.0))
+        w = min(max(w, 1.5), 22)
+        if hw in ROAD_WIDTH and ROAD_WIDTH[hw] >= 4:
+            w = max(w, ROAD_WIDTH[hw])
+        roads.append({
+            "id": e["id"], "hw": hw, "w": round(w, 1), "name": t.get("name", ""),
+            "bridge": 1 if t.get("bridge") in ("yes", "viaduct") else 0,
+            "layer": int(num(t.get("layer"), 0) or 0),
+            "area": 1 if t.get("area") == "yes" else 0,
+            "p": [round(c, 2) for xy in pts for c in xy],
+        })
+    elif t.get("man_made") == "pier":
+        piers.append({"id": e["id"], "closed": 1 if pts[0] == pts[-1] else 0,
+                      "w": num(t.get("width"), 2.5),
+                      "p": [round(c, 2) for xy in pts for c in xy]})
+    elif t.get("leisure") in GREEN or t.get("landuse") in GREEN or t.get("natural") in ("wood", "grassland", "scrub"):
+        if pts[0] == pts[-1]:
+            greens.append(pts)
+    elif t.get("landuse") in ("residential", "commercial", "industrial", "railway", "retail"):
+        if pts[0] == pts[-1]:
+            paved.append((t.get("landuse"), pts))
+
+# --------------------------------------------------------------------------- colour map
+cm = Image.new("RGB", (CM_RES, CM_RES), (118, 124, 96))  # dry Berlin grass/earth
+d = ImageDraw.Draw(cm)
+for lu, pts in paved:
+    col = {"residential": (128, 126, 110), "industrial": (120, 118, 112), "railway": (104, 96, 88)}.get(lu, (124, 122, 112))
+    d.polygon([px(p, CM_RES) for p in pts], fill=col)
+for pts in greens:
+    d.polygon([px(p, CM_RES) for p in pts], fill=(74, 108, 52))
+for b in buildings:
+    p = b["p"]
+    d.polygon([px((p[i], p[i + 1]), CM_RES) for i in range(0, len(p), 2)], fill=(90, 90, 90))
+wmask = raster_mask(CM_RES, water_polys).filter(ImageFilter.GaussianBlur(2))
+bed = Image.new("RGB", (CM_RES, CM_RES), (62, 64, 46))
+cm = Image.composite(bed, cm, wmask)
+# sandy bank between water and land
+edge = raster_mask(CM_RES, water_polys).filter(ImageFilter.MaxFilter(7))
+edge = Image.fromarray(np.where((np.asarray(edge) > 0) & (np.asarray(wmask) < 120), 130, 0).astype(np.uint8))
+cm = Image.composite(Image.new("RGB", (CM_RES, CM_RES), (150, 140, 110)), cm, edge)
+# subtle noise so it does not look flat
+noise = (np.random.default_rng(7).normal(0, 6, (CM_RES, CM_RES, 1))).astype(np.int16)
+arr = np.clip(np.asarray(cm).astype(np.int16) + noise, 0, 255).astype(np.uint8)
+Image.fromarray(np.flipud(arr)).transpose(Image.FLIP_TOP_BOTTOM).save(os.path.join(OUT, "colormap.png"))
+
+# --------------------------------------------------------------------------- trees
+# Parks get scattered trees, streets get Berlin-style street trees.
+TR = 1400  # ~2 m per pixel
+def mask_of(polys):
+    im = Image.new("L", (TR, TR), 0)
+    dd = ImageDraw.Draw(im)
+    for pts in polys:
+        dd.polygon([px(p, TR) for p in pts], fill=255)
+    return np.asarray(im) > 0
+green_m = mask_of(greens)
+block_m = mask_of([[(b["p"][i], b["p"][i + 1]) for i in range(0, len(b["p"]), 2)] for b in buildings])
+water_m = np.asarray(raster_mask(TR, water_polys)) > 0
+road_im = Image.new("L", (TR, TR), 0)
+rd = ImageDraw.Draw(road_im)
+mpp = SIZE_X / TR
+for r in roads:
+    p = r["p"]
+    rd.line([px((p[i], p[i + 1]), TR) for i in range(0, len(p), 2)], fill=255, width=max(1, int(r["w"] / mpp) + 2))
+road_m = np.asarray(road_im) > 0
+blocked = block_m | water_m | road_m
+blocked = np.asarray(Image.fromarray(blocked.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
+rng = np.random.default_rng(42)
+trees = []
+def try_tree(x, z, s):
+    u, v = px((x, z), TR)
+    u, v = int(u), int(v)
+    if 0 <= u < TR and 0 <= v < TR and not blocked[v, u]:
+        if abs(x) < 30 and abs(z) < 30:
+            return
+        trees.extend([round(x, 1), round(z, 1), round(s, 2)])
+for _ in range(26000):
+    x = rng.uniform(X_MIN, X_MAX); z = rng.uniform(Z_MIN, Z_MAX)
+    u, v = px((x, z), TR)
+    if green_m[int(v), int(u)]:
+        try_tree(x, z, rng.uniform(0.8, 1.35))
+for r in roads:
+    if r["hw"] not in ("residential", "tertiary", "secondary", "living_street", "primary") or r["bridge"]:
+        continue
+    p = r["p"]
+    for i in range(0, len(p) - 2, 2):
+        ax_, az_, bx_, bz_ = p[i], p[i + 1], p[i + 2], p[i + 3]
+        L = math.hypot(bx_ - ax_, bz_ - az_)
+        if L < 1:
+            continue
+        nx_, nz_ = -(bz_ - az_) / L, (bx_ - ax_) / L
+        off = r["w"] / 2 + 2.2
+        for k in range(int(L // 13)):
+            t_ = (k + 0.5) * 13 / L
+            cx, cz = ax_ + (bx_ - ax_) * t_, az_ + (bz_ - az_) * t_
+            for sgn in (1, -1):
+                try_tree(cx + nx_ * off * sgn, cz + nz_ * off * sgn, rng.uniform(0.75, 1.1))
+
+# --------------------------------------------------------------------------- world.json
+mainpts = [to_local(p) for p in main["geometry"][:-1]]
+if poly_area(mainpts + [mainpts[0]]) < 0:
+    mainpts = mainpts[::-1]
+world = {
+    "origin": {"lat": lat0, "lon": lon0},
+    "bounds": {"xMin": X_MIN, "xMax": X_MAX, "zMin": Z_MIN, "zMax": Z_MAX},
+    "terrain": {"res": HM_RES, "minY": TERRAIN_MIN_Y, "height": TERRAIN_HEIGHT, "landY": LAND_Y},
+    "neck": {"ax": NECK_A[0], "az": NECK_A[1], "bx": NECK_B[0], "bz": NECK_B[1], "w": NECK_HALF_WIDTH},
+    "main": {"addr": "Alt-Stralau 13, 10245 Berlin", "levels": 6,
+             "p": [round(c, 2) for xy in mainpts for c in xy]},
+    "buildings": buildings,
+    "roads": roads,
+    "piers": piers,
+    "trees": trees,
+}
+with open(os.path.join(OUT, "world.json"), "w") as f:
+    json.dump(world, f, separators=(",", ":"))
+
+# preview for humans
+prev = Image.open(os.path.join(OUT, "colormap.png")).resize((1024, 1024))
+pd = ImageDraw.Draw(prev)
+for r in roads:
+    p = r["p"]
+    pd.line([px((p[i], p[i + 1]), 1024) for i in range(0, len(p), 2)], fill=(200, 200, 190), width=1)
+for pr in piers:
+    p = pr["p"]
+    pd.line([px((p[i], p[i + 1]), 1024) for i in range(0, len(p), 2)], fill=(160, 90, 40), width=2)
+mx, mz = px((0, 0), 1024)
+pd.ellipse([mx - 5, mz - 5, mx + 5, mz + 5], outline=(255, 0, 0), width=2)
+pd.line([px(NECK_A, 1024), px(NECK_B, 1024)], fill=(0, 120, 255), width=int(NECK_HALF_WIDTH * 2 / SIZE_X * 1024))
+prev.save(os.path.join(ROOT, "Tools", "preview_map.png"))
+
+print(f"terrain {SIZE_X:.0f} x {SIZE_Z:.0f} m, buildings {len(buildings)}, roads {len(roads)}, piers {len(piers)}, trees {len(trees)//3}")

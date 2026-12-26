@@ -1,0 +1,215 @@
+using Stralau.Gameplay;
+using Stralau.World;
+using UnityEngine;
+
+namespace Stralau.Player
+{
+    /// <summary>First-person controller with wading, swimming, breath and stamina, plus a phone flashlight.</summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class PlayerController : MonoBehaviour
+    {
+        public Camera Cam { get; private set; }
+        public Light Flashlight { get; private set; }
+        public float Health { get; private set; } = 100f;
+        public float Oxygen { get; private set; } = 100f;
+        public float Stamina { get; private set; } = 100f;
+        public bool Swimming { get; private set; }
+        public bool HeadUnderwater { get; private set; }
+        public bool InBoat => boat != null;
+        public bool Rescued { get; set; }
+        public Interactable Focus { get; private set; }
+        public float WaterDepth { get; private set; }
+
+        public float MouseSensitivity = 2.2f;
+        CharacterController cc;
+        float pitch, yaw, vy;
+        Boat boat;
+        bool wasInWater;
+        float lastCurrentToast;
+        WorldBuilder world;
+        Neck neck;
+
+        public static PlayerController Spawn(Vector3 pos, float yawDeg, WorldBuilder world)
+        {
+            var go = new GameObject("Player");
+            go.transform.position = pos;
+            var cc = go.AddComponent<CharacterController>();
+            cc.height = 1.8f; cc.radius = 0.32f; cc.center = new Vector3(0, 0.9f, 0);
+            cc.stepOffset = 0.42f; cc.slopeLimit = 50f; cc.skinWidth = 0.04f;
+            var p = go.AddComponent<PlayerController>();
+            p.world = world;
+            p.neck = world.Data.neck;
+            p.yaw = yawDeg;
+
+            var camGo = new GameObject("Camera");
+            camGo.transform.SetParent(go.transform, false);
+            camGo.transform.localPosition = new Vector3(0, 1.66f, 0);
+            camGo.tag = "MainCamera";
+            p.Cam = camGo.AddComponent<Camera>();
+            p.Cam.nearClipPlane = 0.05f;
+            p.Cam.farClipPlane = 9000f;
+            p.Cam.fieldOfView = 70f;
+            camGo.AddComponent<AudioListener>();
+
+            var fl = new GameObject("Phone flashlight").AddComponent<Light>();
+            fl.transform.SetParent(camGo.transform, false);
+            fl.transform.localPosition = new Vector3(0.2f, -0.15f, 0.1f);
+            fl.type = LightType.Spot;
+            fl.spotAngle = 62f; fl.innerSpotAngle = 25f;
+            fl.range = 20f; fl.intensity = 0.85f;
+            fl.color = new Color(1f, 0.96f, 0.88f);
+            fl.shadows = LightShadows.Soft;
+            fl.enabled = true;
+            p.Flashlight = fl;
+            return p;
+        }
+
+        void Awake() => cc = GetComponent<CharacterController>();
+
+        void Update()
+        {
+            var gm = GameManager.I;
+            if (gm == null) return;
+            bool canAct = gm.Phase == Phase.Playing && !gm.Modal;
+
+            if (canAct) Look();
+            if (InBoat) { UpdateBreath(gm, false); return; }
+
+            float level = gm.Flood.LevelAt(transform.position);
+            WaterDepth = level - transform.position.y;
+            Swimming = WaterDepth > 1.3f;
+            HeadUnderwater = Cam.transform.position.y < level - 0.05f;
+            if (WaterDepth > 0.3f && !wasInWater) Audio.Sfx.Play(Audio.Sfx.Splash, transform.position, 0.6f);
+            wasInWater = WaterDepth > 0.3f;
+
+            Vector3 input = Vector3.zero;
+            if (canAct)
+            {
+                input = new Vector3((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0,
+                                    (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
+                input = Vector3.ClampMagnitude(input, 1f);
+                if (Input.GetKeyDown(KeyCode.F)) Flashlight.enabled = !Flashlight.enabled;
+            }
+            bool sprint = Input.GetKey(KeyCode.LeftShift) && Stamina > 5f && !Swimming;
+            float speed = sprint ? 6.2f : 3.6f;
+            if (!Swimming && WaterDepth > 0.05f) speed *= 1f - Mathf.Clamp01(WaterDepth / 1.3f) * 0.55f;
+
+            Vector3 move;
+            if (Swimming)
+            {
+                // move where the camera looks; float at the surface unless exhausted or diving
+                Vector3 fwd = Cam.transform.forward, right = Cam.transform.right;
+                move = (fwd * input.z + right * input.x) * 2.4f;
+                float up = canAct && Input.GetKey(KeyCode.Space) ? 2.2f : 0f;
+                float dive = canAct && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C)) ? -2.2f : 0f;
+                float buoy = Stamina > 0 ? Mathf.Clamp((level - 1.45f - transform.position.y) * 2.5f, -2f, 2f) : -0.9f;
+                vy = Mathf.Lerp(vy, buoy + up + dive, 4f * Time.deltaTime);
+                move.y += vy;
+                Stamina = Mathf.Max(0, Stamina - Time.deltaTime * 1.5f);
+            }
+            else
+            {
+                move = transform.TransformDirection(input) * speed;
+                if (cc.isGrounded)
+                {
+                    vy = -1f;
+                    if (canAct && Input.GetKeyDown(KeyCode.Space) && WaterDepth < 0.7f) vy = 4.6f;
+                }
+                else vy += Physics.gravity.y * Time.deltaTime;
+                move.y = vy;
+                Stamina = sprint ? Mathf.Max(0, Stamina - Time.deltaTime * 9f) : Mathf.Min(100, Stamina + Time.deltaTime * 7f);
+            }
+
+            // river current: drags swimmers downstream; in the breach it is overwhelming
+            float ground = world.GroundAt(transform.position.x, transform.position.z);
+            if (WaterDepth > 0.8f && gm.Flood.InRiver(transform.position, ground))
+            {
+                Vector2 p = new Vector2(transform.position.x, transform.position.z);
+                Vector2 a = new Vector2(neck.ax, neck.az), b = new Vector2(neck.bx, neck.bz);
+                Vector2 ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+                Vector2 closest = a + ab * t;
+                float d = Vector2.Distance(p, closest);
+                if (d < neck.w + 15f)
+                {
+                    // push back towards the peninsula (east side of the breach) and drain stamina
+                    Vector2 away = new Vector2(ab.y, -ab.x).normalized;
+                    move += new Vector3(away.x, 0, away.y) * 4.5f + new Vector3(-ab.x, 0, -ab.y).normalized * 2f;
+                    Stamina = Mathf.Max(0, Stamina - Time.deltaTime * 6f);
+                    if (Time.time - lastCurrentToast > 4f) { gm.Toast("The current in the breach is far too strong!"); lastCurrentToast = Time.time; }
+                }
+                else move += new Vector3(-0.8f, 0, 0.35f);   // the Spree flows west towards Mitte
+            }
+
+            cc.Move(move * Time.deltaTime);
+            UpdateBreath(gm, true);
+            UpdateFocus(gm, canAct);
+            if (transform.position.y < -40f) gm.Die("You fell into the dark.");
+        }
+
+        void Look()
+        {
+            yaw += Input.GetAxis("Mouse X") * MouseSensitivity;
+            pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * MouseSensitivity, -85f, 85f);
+            if (InBoat)
+            {
+                Cam.transform.localRotation = Quaternion.Euler(pitch, yaw, 0);
+            }
+            else
+            {
+                transform.rotation = Quaternion.Euler(0, yaw, 0);
+                Cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+            }
+        }
+
+        void UpdateBreath(GameManager gm, bool canDrown)
+        {
+            if (gm.Phase != Phase.Playing) return;
+            if (canDrown && HeadUnderwater)
+            {
+                Oxygen = Mathf.Max(0, Oxygen - Time.deltaTime * 100f / 25f);
+                if (Oxygen <= 0) Health -= Time.deltaTime * 14f;
+            }
+            else
+            {
+                Oxygen = Mathf.Min(100, Oxygen + Time.deltaTime * 30f);
+                if (Oxygen > 50) Health = Mathf.Min(100, Health + Time.deltaTime * 2f);
+            }
+            if (Health <= 0)
+            {
+                string where = Site.InUnderground(transform.position)
+                    ? (transform.position.y < Site.LevelY(-1) ? "in the flooded garage under Alt-Stralau 13" : "in the flooded cellar")
+                    : "in the Spree";
+                gm.Die($"You drowned {where}.");
+            }
+        }
+
+        void UpdateFocus(GameManager gm, bool canAct)
+        {
+            Focus = null;
+            if (!canAct) return;
+            var ray = new Ray(Cam.transform.position, Cam.transform.forward);
+            if (Physics.Raycast(ray, out var hit, 2.8f, ~0, QueryTriggerInteraction.Collide))
+            {
+                var it = hit.collider.GetComponentInParent<Interactable>();
+                if (it != null && it.enabled && it.Available() && !string.IsNullOrEmpty(it.Prompt()))
+                {
+                    Focus = it;
+                    if (Input.GetKeyDown(KeyCode.E)) it.Use();
+                }
+            }
+        }
+
+        public void EnterBoat(Boat b)
+        {
+            boat = b;
+            cc.enabled = false;
+            transform.SetParent(b.Seat, false);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            yaw = 0; pitch = 5;
+            Cam.transform.localRotation = Quaternion.Euler(pitch, yaw, 0);
+            Swimming = false; HeadUnderwater = false;
+        }
+    }
+}
