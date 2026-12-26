@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""
+Generates the spoken lines in Assets/Resources/Voices from the list the game writes itself:
+
+    "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -batchmode -voicelines /tmp/voicelines.tsv
+    python3 Tools/voices.py /tmp/voicelines.tsv
+
+Each line is spoken with macOS speech synthesis (`say`), then pitched / filtered and encoded as Ogg
+Vorbis with ffmpeg. Existing clips are kept, clips no longer in the list are deleted.
+"""
+import os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "Assets", "Resources", "Voices")
+SR = 22050
+
+# profile: (say voice, words per minute, pitch factor, effect)
+# The old Stralau neighbours speak English with German voices, so they get the accent and their German words right.
+PROFILES = {
+    "radio":    ("Daniel", 178, 1.0, "radio"),
+    "radio_de": ("Reed (German (Germany))", 172, 0.95, "radio"),
+    "marcus":   ("Rocko (English (US))", 172, 0.94, None),
+    "avgu":     ("Samantha", 182, 1.0, None),
+    "schulz":   ("Grandma (German (Germany))", 150, 1.0, None),
+    "becker":   ("Grandpa (German (Germany))", 158, 0.95, None),
+    "guenter":  ("Rocko (German (Germany))", 148, 0.88, None),
+    "ilse":     ("Shelley (German (Germany))", 148, 0.95, None),
+    "chidi":    ("Reed (English (US))", 178, 0.97, None),
+    "lena":     ("Moira", 180, 1.0, None),
+    "emma":     ("Flo (English (US))", 190, 1.22, None),
+    "noah":     ("Eddy (English (US))", 165, 1.38, None),
+    "gordon":   ("Rocko (English (UK))", 162, 0.84, None),
+    "yusuf":    ("Eddy (English (UK))", 180, 0.97, None),
+    "sofia":    ("Tessa", 192, 1.03, None),
+    "kim":      ("Karen", 182, 1.0, None),
+    "mila":     ("Sandy (English (US))", 186, 1.18, None),
+}
+
+KEEP_CAPS = {"THW", "DG", "OK"}
+
+
+def speakable(text):
+    """Small fixes so the synthesiser reads the text the way it's meant."""
+    t = text.replace("Spree-PERLE", "Spree-perle").replace("…", "...")
+    # shouted words in capitals would be spelled out letter by letter
+    t = re.sub(r"\b[A-ZÄÖÜ]{3,}\b", lambda m: m.group(0) if m.group(0) in KEEP_CAPS else m.group(0).capitalize(), t)
+    t = t.replace(" DG", " D G").replace("Nr.", "Nummer")
+    return t
+
+
+def ffmpeg_filter(pitch, fx):
+    chain = []
+    if abs(pitch - 1.0) > 1e-3:
+        chain.append(f"asetrate={int(SR * pitch)},aresample={SR},atempo={1 / pitch:.4f}")
+    chain.append("silenceremove=start_periods=1:start_threshold=-50dB")
+    if fx == "radio":
+        chain.append("highpass=f=380,lowpass=f=3100,acompressor=threshold=-20dB:ratio=4,volume=1.5")
+        return f"[0:a]{','.join(chain)}[v];anoisesrc=c=pink:a=0.012:r={SR}[n];[v][n]amix=inputs=2:duration=first:normalize=0[o]"
+    chain.append("loudnorm=I=-17:TP=-2")
+    return f"[0:a]{','.join(chain)}[o]"
+
+
+def make(key, profile, text):
+    dst = os.path.join(OUT, key + ".ogg")
+    if os.path.exists(dst):
+        return None
+    voice, rate, pitch, fx = PROFILES[profile]
+    with tempfile.TemporaryDirectory() as tmp:
+        aiff = os.path.join(tmp, "l.wav")
+        subprocess.run(["say", "-v", voice, "-r", str(rate), "-o", aiff, "--file-format=WAVE", "--data-format=LEI16@%d" % SR, speakable(text)], check=True)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", aiff, "-filter_complex", ffmpeg_filter(pitch, fx),
+                        "-map", "[o]", "-ar", str(SR), "-ac", "1", "-c:a", "libvorbis", "-q:a", "3", dst], check=True)
+    return key
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    rows = []
+    with open(sys.argv[1], encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) == 3 and parts[1] in PROFILES:
+                rows.append(parts)
+            elif len(parts) == 3:
+                print("no voice profile:", parts[1], "-", parts[2][:60])
+    os.makedirs(OUT, exist_ok=True)
+    wanted = {r[0] for r in rows}
+    for name in os.listdir(OUT):
+        base = name.split(".")[0]
+        if base not in wanted:
+            os.remove(os.path.join(OUT, name))
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        made = [k for k in ex.map(lambda r: make(*r), rows) if k]
+    print(f"{len(rows)} lines, {len(made)} new clips -> {OUT}")
+
+
+if __name__ == "__main__":
+    main()

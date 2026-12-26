@@ -61,7 +61,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E | use / open / read / talk |
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
-| Esc | pause |
+| Esc | pause: resume or **restart** (R) |
 | F9 | debug: fast-forward time ×15 |
 | W/S, A/D (in the boat) | throttle, steer |
 
@@ -137,7 +137,14 @@ or running out of stamina in the river. Or the wave catches you.
   the cabin ride along. When the water reaches the Keller, the lift refuses to go down there.
 * **People and animals** (`Characters/`) are built from primitives with a procedural walk cycle.
   Followers walk along the trail you leave, so they take the same stairs and doors you took.
-* Everything else is generated in code: meshes, textures, materials and sounds. The repo contains
+* **Voices** (`Gameplay/Voice.cs`, `Tools/voices.py`): the radio plays an emergency broadcast over the intro,
+  and every neighbour speaks their lines. The old Stralau neighbours use German voices, so their broken
+  English has a German accent. The game lists every line itself
+  (`"Stralau 30" -batchmode -voicelines lines.tsv`). `Tools/voices.py` speaks each line with macOS speech
+  synthesis and encodes it as Ogg with ffmpeg into `Assets/Resources/Voices`. Rerun both after changing any dialogue.
+* **Marcus** wears the yellow shirt of the Brazilian national team (MARCUS 10). **Avgu** is just as tall and
+  dresses hip-hop: an oversized black Kanye West tee, baggy olive cargos, chunky sneakers and a gold chain.
+* Everything else is generated in code: meshes, textures, materials and sound effects. The repo contains
   no third-party art.
 
 > **About Street View:** Google Street View imagery can't be downloaded or used as game data

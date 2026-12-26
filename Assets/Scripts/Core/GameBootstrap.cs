@@ -92,6 +92,10 @@ namespace Stralau.Core
 
             gameObject.AddComponent<Hud>();
 
+            string lines = Arg("-voicelines");
+            if (lines != null) { StartCoroutine(DumpVoiceLines(lines, cast)); return; }
+
+            if (RestartCheck != null) { StartCoroutine(CheckRestart(RestartCheck, gm)); return; }
             string capture = CaptureDir();
             if (capture != null)
             {
@@ -145,6 +149,24 @@ namespace Stralau.Core
 
         // ------------------------------------------------------------------ automated screenshots
         // Run a player build with:  -capture /some/dir   to render a set of views and quit.
+        static string Arg(string name)
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == name) return args[i + 1];
+            return null;
+        }
+
+        /// <summary>-voicelines file.tsv: writes every spoken line (key, voice profile, text) for Tools/voices.py, then quits.</summary>
+        IEnumerator DumpVoiceLines(string file, Cast cast)
+        {
+            yield return null;
+            cast.CollectVoiceLines();
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in Audio.Voice.Lines) sb.Append(kv.Key).Append('\t').Append(kv.Value.profile).Append('\t').Append(kv.Value.text).Append('\n');
+            System.IO.File.WriteAllText(file, sb.ToString());
+            Application.Quit();
+        }
+
         static string CaptureDir()
         {
             var args = System.Environment.GetCommandLineArgs();
@@ -224,6 +246,50 @@ namespace Stralau.Core
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
             yield return LiftTest(dir, gm);
             yield return StoryTest(dir, gm);
+            RestartCheck = dir;
+            gm.Restart();
+        }
+
+        static string RestartCheck;
+
+        /// <summary>After the capture restarts the game: is the new world complete and playable (now as Avgu)?</summary>
+        IEnumerator CheckRestart(string dir, GameManager gm)
+        {
+            RestartCheck = null;
+            yield return new WaitForSeconds(2f);
+            var log = new System.Text.StringBuilder();
+            log.AppendLine($"after restart: phase {gm.Phase}, elapsed {gm.Elapsed:0}, people {Npc.All.Count}, animals {Animal.All.Count}, lifts {FindObjectsByType<Elevator>(FindObjectsSortMode.None).Length}");
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "22_after_restart.png"));
+            yield return new WaitForSeconds(0.5f);
+            gm.StartGame(false);
+            yield return new WaitForSeconds(2f);
+            log.AppendLine($"started as {gm.PlayerName}, companion {gm.CompanionName}, phase {gm.Phase}");
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "23_playing_avgu.png"));
+            yield return new WaitForSeconds(0.5f);
+            // both protagonists side by side, front and back
+            var cam = gm.Player.Cam.transform;
+            gm.Player.enabled = false;
+            var m = gm.Companion.transform; var a = gm.Player.Model != null ? gm.Player.Model.transform : gm.Player.transform;
+            gm.Companion.Wait();
+            m.position = a.position + a.right * 0.9f;
+            gm.Companion.enabled = false;
+            m.rotation = a.rotation;
+            Physics.SyncTransforms();
+            Vector3 mid = (a.position + m.position) * 0.5f + Vector3.up * 1.1f;
+            cam.position = mid + a.forward * 2.6f + Vector3.up * 0.15f;
+            cam.rotation = Quaternion.LookRotation(mid - cam.position);
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "24_outfits_front.png"));
+            yield return new WaitForSeconds(0.4f);
+            gm.Companion.enabled = false;           // keep the partner from turning towards the player
+            var back = Quaternion.AngleAxis(180f, Vector3.up);
+            a.rotation = back * a.rotation;
+            m.rotation = a.rotation;
+            m.position = a.position - a.right * 0.9f;
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "25_outfits_back.png"));
+            yield return new WaitForSeconds(0.4f);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "restart_test.txt"), log.ToString());
             Application.Quit();
         }
 
@@ -260,20 +326,53 @@ namespace Stralau.Core
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "08b_lift_open_4OG.png"));
             yield return new WaitForSeconds(0.4f);
 
-            // step in and ride down
-            var cc = gm.Player.GetComponent<CharacterController>();
-            gm.Player.transform.position = h13.World(2.65f, Y4 + 0.05f, 9.9f);
+            // walk in, ride, walk out: EG, DG, Keller, back to 4.OG
+            var pc = gm.Player;
+            var cc = pc.GetComponent<CharacterController>();
+            pc.transform.position = h13.World(2.65f, Y4 + 0.05f, 12.0f);
+            Physics.SyncTransforms();
             cc.enabled = true;
-            yield return null;
-            cam.position = h13.World(2.65f, Y4 + 1.6f, 9.3f);
-            cam.rotation = Quaternion.LookRotation(h13.World(3.6f, Y4 + 1.1f, 10.4f) - cam.position);
-            yield return new WaitForSeconds(0.3f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "08c_lift_cabin.png"));
-            yield return new WaitForSeconds(0.3f);
-            Find("Lift button Alt-Stralau 13 E").Use();
-            yield return WaitFor(0);
-            float py = gm.Player.transform.position.y;
-            log.AppendLine($"rode to EG -> lift on {Site.FloorName(lift.CurrentLevel)}, player y {py:0.00} (EG floor {Y0:0.00}) -> {(Mathf.Abs(py - Y0) < 0.4f ? "OK" : "FAIL")}");
+            pc.enabled = true;
+            Vector3 Local() => h13.Root.InverseTransformPoint(pc.transform.position);
+            float YawLocal(float local) => Mathf.Atan2(h13.Root.TransformDirection(Mathf.Sin(local * Mathf.Deg2Rad), 0, Mathf.Cos(local * Mathf.Deg2Rad)).x,
+                                                        h13.Root.TransformDirection(Mathf.Sin(local * Mathf.Deg2Rad), 0, Mathf.Cos(local * Mathf.Deg2Rad)).z) * Mathf.Rad2Deg;
+            IEnumerator Walk(float localYaw, System.Func<bool> until, float max = 4f)
+            {
+                pc.Face(YawLocal(localYaw));
+                pc.TestInput = Vector3.forward;
+                float t = 0;
+                while (!until() && t < max) { t += Time.deltaTime; yield return null; }
+                pc.TestInput = null;
+                yield return new WaitForSeconds(0.2f);
+            }
+            bool first = true;
+            foreach (var (to, btn) in new[] { (0, "E"), (5, "DG"), (-1, "K"), (4, "4") })
+            {
+                yield return Walk(180f, () => Local().z < 9.8f);
+                var inside = Local();
+                bool ok = inside.z < 10.5f && inside.x > 1.8f && inside.x < 3.5f;
+                log.AppendLine($"walked into the cabin on {Site.FloorName(lift.CurrentLevel)}: local ({inside.x:0.00}, {inside.y - Site.LevelY(lift.CurrentLevel):0.00}, {inside.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
+                if (first)
+                {
+                    first = false;
+                    cam.position = h13.World(2.65f, Y4 + 1.6f, 9.3f);
+                    pc.enabled = false;
+                    cam.rotation = Quaternion.LookRotation(h13.World(3.6f, Y4 + 1.1f, 10.4f) - cam.position);
+                    yield return new WaitForSeconds(0.3f);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "08c_lift_cabin.png"));
+                    yield return new WaitForSeconds(0.3f);
+                    pc.enabled = true;
+                }
+                Find($"Lift button Alt-Stralau 13 {btn}").Use();
+                yield return new WaitForSeconds(0.5f);
+                yield return WaitFor(to);
+                float ly = Local().y - Site.LevelY(to);
+                yield return Walk(0f, () => Local().z > 11.6f);
+                var outside = Local();
+                bool out_ = outside.z > 11.3f && Mathf.Abs(outside.y - Site.LevelY(to)) < 0.3f;
+                log.AppendLine($"rode to {Site.FloorName(to)} (feet {ly:+0.00;-0.00} above floor), walked out: local z {outside.z:0.00}, y {outside.y:0.00} -> {(out_ ? "OK" : "FAIL: locked in")}");
+            }
+            pc.enabled = false;
             SetElapsed(gm, 27f * 60f);   // Keller flooded by now
             yield return new WaitForSeconds(0.2f);
             Find("Lift button Alt-Stralau 13 K").Use();
@@ -351,6 +450,7 @@ namespace Stralau.Core
             log.AppendLine($"items: {string.Join(", ", gm.ItemNames)}");
             log.AppendLine($"player in boat: {gm.Player.InBoat}, partner saved: {gm.PartnerSaved}, neighbours saved: {gm.SavedNeighbours}/{gm.TotalNeighbours}, dogs: {gm.SavedDogs}, phase: {gm.Phase}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "story_test.txt"), log.ToString());
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "voice_missing.txt"), string.Join("\n", Audio.Voice.Missing));
         }
     }
 }

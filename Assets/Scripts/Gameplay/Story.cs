@@ -14,9 +14,20 @@ namespace Stralau.Gameplay
             "Marcus and Avgu are at home. The power is out. There are boats at the jetties along the shore, but a boat is no use without its key. " +
             "And the house is full of neighbours: families, kids, dogs, old people who won't leave on their own.";
 
+        /// <summary>The emergency broadcast on the radio while you choose your character: (voice profile, text).</summary>
+        public static readonly (string voice, string text)[] IntroBroadcast =
+        {
+            ("radio_de", "Achtung, Achtung! Hier spricht die Berliner Feuerwehr. Dies ist eine amtliche Gefahrenmeldung."),
+            ("radio", "This is an official emergency warning for Berlin. A storm surge is moving up the Spree from Spandau. " +
+                      "The land link to Stralau at Markgrafendamm has been washed away. " +
+                      "In about thirty minutes a flood wave will reach Friedrichshain, Treptow and the Stralau peninsula. " +
+                      "Leave cellars and underground car parks now. Do not try to cross to the mainland. " +
+                      "If you have access to a boat, go to the water, and take your neighbours with you."),
+            ("radio", "I repeat: in about thirty minutes, a flood wave will reach Stralau. This is not a drill."),
+        };
+
         public static readonly (float time, string text)[] Radio =
         {
-            (3f,   "RADIO: \"...Emergency broadcast for Berlin. A tidal surge is moving up the Spree from Spandau. Expected arrival in Friedrichshain-Kreuzberg and Treptow: in about thirty minutes.\""),
             (16f,  "RADIO: \"The land link to Stralau at Markgrafendamm has been washed away. Residents of Stralau: do NOT try to cross. The current is deadly.\""),
             (30f,  "RADIO: \"THW rescue vessels are gathering on the Spree east of Insel der Jugend. Anyone with access to a boat should head there, and take your neighbours.\""),
             (300f, "RADIO: \"...water has entered the U-Bahn at Schlesisches Tor. Elsenbrücke is closed...\""),
@@ -39,7 +50,7 @@ namespace Stralau.Gameplay
             "\"Thanks for watering the plants! Whenever you want to take the SPREEPERLE out on the Rummelsburger Bucht, just say. — J., DG 128\"";
 
         public const string CouplePhoto =
-            "A framed photo of the two of you: Marcus in a red jersey on Copacabana, Avgu laughing next to him, sunglasses pushed up into her hair. " +
+            "A framed photo of the two of you: Marcus in his yellow Brazil shirt on Copacabana, Avgu laughing next to him in an oversized Kanye tee, sunglasses pushed up into her hair. " +
             "Next to it, a second one from the beach in Tel Aviv.\n\nYou are taking these with you.";
 
         public const string KruegerLetter =

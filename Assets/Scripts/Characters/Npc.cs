@@ -64,6 +64,19 @@ namespace Stralau.Characters
         public static readonly List<Npc> All = new List<Npc>();
 
         public string Name;
+        string voice;
+        /// <summary>Voice profile for the spoken lines (Tools/voices.py): "Frau Schulz" → "schulz", "Opa Günter" → "guenter".</summary>
+        public string Voice
+        {
+            get
+            {
+                if (voice != null) return voice;
+                string n = Name ?? "";
+                foreach (var t in new[] { "Frau ", "Herr ", "Opa ", "Oma " }) if (n.StartsWith(t)) n = n.Substring(t.Length);
+                return voice = n.ToLowerInvariant().Replace("ü", "ue").Replace("ö", "oe").Replace("ä", "ae").Replace(" ", "");
+            }
+            set => voice = value;
+        }
         public string Title;                  // shown in the dialogue header
         public Humanoid Body;
         public Func<string> Greeting = () => "...";

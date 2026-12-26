@@ -80,6 +80,10 @@ namespace Stralau.Player
         void Awake() => cc = GetComponent<CharacterController>();
 
         /// <summary>Moved by a lift cabin the player is standing in.</summary>
+        /// <summary>Automated tests: walk as if these keys were held (x = strafe, z = forward).</summary>
+        public Vector3? TestInput;
+        public void Face(float yawDeg) { yaw = yawDeg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
+
         public void Carry(Vector3 delta)
         {
             if (InBoat) return;
@@ -127,6 +131,7 @@ namespace Stralau.Player
             {
                 input = new Vector3((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0,
                                     (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
+                if (TestInput.HasValue) input = TestInput.Value;
                 input = Vector3.ClampMagnitude(input, 1f);
                 if (Input.GetKeyDown(KeyCode.F)) Flashlight.enabled = !Flashlight.enabled;
                 if (Input.GetKeyDown(KeyCode.V)) FirstPerson = !FirstPerson;

@@ -50,6 +50,7 @@ namespace Stralau.World
             var holes = new List<Rect>();
             foreach (var r in Site.Ramps) holes.Add(r.lane);
             foreach (var h in Site.Houses) holes.Add(Site.Offset(Site.StairHole, h.origin));
+            foreach (var h in Site.Houses) holes.Add(Site.Offset(House.ShaftHole, h.origin));
             foreach (var r in Subtract(Site.Slab, holes.ToArray()))
             {
                 shell.Box(Mats.Concrete, new Vector3(r.xMin, G - 0.35f, r.yMin), new Vector3(r.xMax, G - 0.06f, r.yMax), 0.5f);

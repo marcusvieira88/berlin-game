@@ -75,6 +75,13 @@ namespace Stralau.Gameplay
             I = this;
         }
 
+        void Start()
+        {
+            // the radio in flat 303 is already on: alert tone and the emergency broadcast over the intro screen
+            Audio.Voice.RadioClip(Audio.Sfx.Alert);
+            foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Radio(text, voice);
+        }
+
         public bool Modal => NoteText != null || KeypadOpen || Talking != null || Paused || Phase != Phase.Playing;
 
         void Update()
@@ -90,7 +97,7 @@ namespace Stralau.Gameplay
             }
             if (Phase != Phase.Playing)
             {
-                if (Input.GetKeyDown(KeyCode.R)) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                if (Input.GetKeyDown(KeyCode.R)) Restart();
                 return;
             }
 
@@ -104,17 +111,28 @@ namespace Stralau.Gameplay
             if (Talking != null) DialogueInput();
             else if (Input.GetKeyDown(KeyCode.Escape)) Paused = !Paused;
             if (Input.GetKeyDown(KeyCode.F9)) TimeScale = TimeScale > 1f ? 1f : 15f;
-            if (Paused) return;
+            if (Paused) { if (Input.GetKeyDown(KeyCode.R)) Restart(); return; }
 
             Elapsed += Time.deltaTime * TimeScale;
 
             while (radioIndex < Story.Radio.Length && Elapsed >= Story.Radio[radioIndex].time)
             {
                 Say(Story.Radio[radioIndex].text, 11f);
+                Audio.Voice.Radio(Story.Radio[radioIndex].text);
                 radioIndex++;
             }
             if (Time.time > subtitleUntil) Subtitle = null;
             toasts.RemoveAll(t => Time.time > t.until);
+        }
+
+        /// <summary>Back to the character choice with a fresh world.</summary>
+        public void Restart()
+        {
+            Audio.Voice.StopTalking();
+            Audio.Voice.StopRadio();
+            Characters.Trail.Clear();
+            Paused = false;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         /// <summary>Only for automated captures/tests.</summary>
@@ -138,9 +156,8 @@ namespace Stralau.Gameplay
             if (Phase != Phase.Playing) return;
             Talking = npc;
             DialogueText = npc.Greeting();
-            speakUntil = Time.time + 2.5f;
+            Speak(DialogueText);
             RefreshOptions();
-            Audio.Sfx.Play(Audio.Sfx.Beep, npc.transform.position, 0.15f);
         }
 
         void RefreshOptions()
@@ -161,7 +178,7 @@ namespace Stralau.Gameplay
             o.Used = true;
             o.Do?.Invoke();
             string reply = o.Reply?.Invoke();
-            if (!string.IsNullOrEmpty(reply)) { DialogueText = reply; speakUntil = Time.time + Mathf.Clamp(reply.Length * 0.03f, 1.5f, 5f); }
+            if (!string.IsNullOrEmpty(reply)) { DialogueText = reply; Speak(reply); }
             if (o.End) EndDialogue(); else RefreshOptions();
         }
 
@@ -174,6 +191,13 @@ namespace Stralau.Gameplay
         }
 
         public void EndDialogue() { Talking = null; visibleOptions.Clear(); }
+
+        /// <summary>The person you are talking to says the line out loud; the head nods for as long as the clip lasts.</summary>
+        void Speak(string line)
+        {
+            float len = Talking != null ? Audio.Voice.Say(Talking.Voice, line, Talking.transform) : 0f;
+            speakUntil = Time.time + (len > 0 ? len : Mathf.Clamp(line.Length * 0.03f, 1.5f, 5f));
+        }
 
         void DialogueInput()
         {
@@ -249,6 +273,7 @@ namespace Stralau.Gameplay
 
         public bool Has(string id) => items.Contains(id);
         public void Flag(string f) => flags.Add(f);
+        public void Unflag(string f) => flags.Remove(f);
         public bool Is(string f) => flags.Contains(f);
 
         public void OpenKeypad(Action<string> onSubmit)

@@ -6,7 +6,7 @@ namespace Stralau.Audio
     public static class Sfx
     {
         const int Rate = 44100;
-        static AudioClip door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
+        static AudioClip alert, door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
         static System.Random rng = new System.Random(4);
 
         public static AudioClip Door => door ??= Make("door", 0.45f, (t, i) => Noise() * Mathf.Exp(-t * 9) * 0.35f + Mathf.Sin(t * 2 * Mathf.PI * (180 - 90 * t)) * Mathf.Exp(-t * 5) * 0.25f);
@@ -22,6 +22,8 @@ namespace Stralau.Audio
         public static AudioClip Rumble => rumble ??= Make("rumble", 6f, (t, i) => Brown(0.02f) * 1.6f);
         public static AudioClip Rain => rain ??= Make("rain", 5f, (t, i) => (Noise() * 0.5f + Brown(0.2f)) * 0.25f);
         public static AudioClip Engine => engine ??= Make("engine", 2f, (t, i) => (Saw(t * 55) * 0.5f + Saw(t * 110.5f) * 0.25f + Noise() * 0.1f) * 0.3f);
+        /// <summary>Two-tone broadcast alert (853 + 960 Hz), like the emergency alert on the radio.</summary>
+        public static AudioClip Alert => alert ??= Make("alert", 3f, (t, i) => (t % 1f < 0.85f ? (Mathf.Sin(t * 2 * Mathf.PI * 853) + Mathf.Sin(t * 2 * Mathf.PI * 960)) * 0.18f : 0f));
         public static AudioClip WaveRoar => wave ??= Make("wave", 6f, (t, i) => (Brown(0.05f) * 1.2f + Noise() * 0.25f) * 0.8f);
 
         static float sirenPhase, brown;

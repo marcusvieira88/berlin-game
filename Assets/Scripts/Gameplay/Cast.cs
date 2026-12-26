@@ -186,6 +186,7 @@ namespace Stralau.Gameplay
                 string last = "RADIO: static...";
                 foreach (var r in Story.Radio) if (GM.Elapsed >= r.time) last = r.text;
                 GM.Say(last, 9f);
+                if (!Audio.Voice.RadioBusy) Audio.Voice.Radio(last);
             });
             Prop(h13, "Fridge", new Vector3(5.1f, y4, -8.35f), new Vector3(5.8f, y4 + 1.9f, -7.7f), Mats.PaintWhite, "Read the note on the fridge", () => GM.ShowNote(Story.FridgeNote));
             Prop(h13, "Couple photo", new Vector3(5.7f, y4 + 1.25f, -4.6f), new Vector3(5.74f, y4 + 1.55f, -4.0f), Mats.Colored(new Color(0.85f, 0.7f, 0.4f)), "Look at the photos", () =>
@@ -518,8 +519,66 @@ namespace Stralau.Gameplay
                 return a + b;
             }
             if (!gm.Has("boatkey")) return "Seven, one, eight, seven. Cage 128, down in the Keller of our house. Take the stairs all the way down.";
-            int f = gm.FollowerCount;
-            return $"We have the key! The SPREEPERLE is at the jetty east of number 15. {f} people are with us. Who else can we get on that boat?";
+            return $"We have the key! The SPREEPERLE is at the jetty east of number 15. {PeopleWithUs(gm.FollowerCount - 1)} Who else can we get on that boat?";
+        }
+
+        static string PeopleWithUs(int f) => f <= 0 ? "Nobody else is with us yet." : f == 1 ? "One more person is with us." : $"{f} more people are with us.";
+
+        // ===================================================================================== voice lines
+        /// <summary>
+        /// Collects every line anyone can say, for Tools/voices.py (-voicelines mode; the game quits afterwards,
+        /// because this changes flags, items and states).
+        /// </summary>
+        public void CollectVoiceLines()
+        {
+            foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Want(voice, text);
+            foreach (var r in Story.Radio) Audio.Voice.Want("radio", r.text);
+
+            void Everyone()
+            {
+                foreach (var schulzState in new[] { NpcState.Idle, NpcState.Follow })
+                    foreach (var n in Npc.All)
+                    {
+                        if (n.Companion) continue;
+                        var keep = n.State;
+                        foreach (var st in new[] { NpcState.Idle, NpcState.Follow, NpcState.Wait })
+                        {
+                            Schulz.State = schulzState;
+                            n.State = st;
+                            Audio.Voice.Want(n.Voice, n.Greeting());
+                            foreach (var o in n.Options) Audio.Voice.Want(n.Voice, o.Reply?.Invoke());
+                        }
+                        n.State = keep;
+                    }
+                Schulz.State = NpcState.Idle;
+            }
+            Everyone();
+            GM.Flag("becker_tip"); GM.Flag("swans");
+            Everyone();
+
+            // the partner: fixed answers, then the hints in the order the story unlocks them
+            var cm = MakeCompanion(MarcusFig, true, "Avgu");
+            var ca = MakeCompanion(AvguFig, false, "Marcus");
+            foreach (var c in new[] { cm, ca })
+                foreach (var st in new[] { NpcState.Idle, NpcState.Follow })
+                {
+                    c.State = st;
+                    foreach (var o in c.Options) if (o.Text != "What do we do now?") Audio.Voice.Want(c.Voice, o.Reply?.Invoke());
+                }
+            void Hints() { Audio.Voice.Want("marcus", CompanionHint(true), true); Audio.Voice.Want("avgu", CompanionHint(false), true); }
+            Audio.Voice.Want("marcus", CompanionHint(true), true);   // the plan (sets "plan")
+            GM.Unflag("plan");
+            Audio.Voice.Want("avgu", CompanionHint(false), true);
+            Hints();                                   // Frau Schulz first
+            GM.Flag("gordon"); Hints();
+            GM.Give("key128", "key"); Hints();
+            GM.Flag("letter"); Hints();
+            GM.Learn("space"); GM.Learn("year"); Hints();
+            GM.Give("boatkey", "key"); Hints();
+            for (int f = 0; f < 16; f++) { Audio.Voice.Want("marcus", PeopleWithUs(f)); Audio.Voice.Want("avgu", PeopleWithUs(f)); }
+
+            // everyone again, now that keys and clues are known (Gordon's greeting changes)
+            Everyone();
         }
     }
 }

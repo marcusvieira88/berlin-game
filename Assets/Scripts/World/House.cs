@@ -74,9 +74,12 @@ namespace Stralau.World
             return Rect.MinMaxRect(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
         }
 
-        void Slab(MeshBuilder mb, Material top, float y, bool hole, bool ceiling = true)
+        /// <summary>The lift shaft is open through every floor slab (not the roof), or the cabin would carry people into the concrete.</summary>
+        public static readonly Rect ShaftHole = Rect.MinMaxRect(Lift.xMin, Lift.yMin, Lift.xMax, Lift.yMax + 0.05f);
+
+        void Slab(MeshBuilder mb, Material top, float y, bool hole, bool ceiling = true, bool shaft = true)
         {
-            var cells = hole ? Subtract(Bounds(), Site.StairHole) : new List<Rect> { Bounds() };
+            var cells = hole ? (shaft ? Subtract(Bounds(), Site.StairHole, ShaftHole) : Subtract(Bounds(), Site.StairHole)) : new List<Rect> { Bounds() };
             foreach (var c in cells)
             {
                 var piece = Clip(P, c);
@@ -219,7 +222,7 @@ namespace Stralau.World
         void RoofLevel()
         {
             float top = Y(Site.Roof);
-            Slab(shell, Mats.Roof, top, true, true);
+            Slab(shell, Mats.Roof, top, true, true, false);
             for (int i = 0; i < P.Count; i++)
                 shell.Wall(Mats.Plaster, P[i], P[(i + 1) % P.Count], top, top + 1.0f, 0.3f);
             // stair housing on the roof

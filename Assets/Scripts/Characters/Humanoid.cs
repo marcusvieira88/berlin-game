@@ -27,6 +27,16 @@ namespace Stralau.Characters
         public Color? Bag;
         public Color BeardColor = new Color(0.3f, 0.25f, 0.2f);
         public Color ApronColor = new Color(0.25f, 0.2f, 0.15f);
+        // street / football clothes
+        public Color? Collar, SleeveTrim;  // contrasting collar and sleeve cuffs (football shirt)
+        public bool Oversized;             // wide, long T-shirt
+        public bool Baggy;                 // wide trousers
+        public bool ChunkyShoes;           // big sneakers with a light sole
+        public Color? Chain;               // neck chain with a pendant
+        public bool Earrings;
+        public string FrontText, BackText, BackName;   // prints on the shirt
+        public float FrontTextSize = 0.008f, BackTextSize = 0.024f;
+        public Color PrintColor = Color.white;
     }
 
     /// <summary>
@@ -110,12 +120,17 @@ namespace Stralau.Characters
             LegR = Pivot(Body, new Vector3(0.1f, 0, 0), "LegR");
             foreach (var leg in new[] { LegL, LegR })
             {
-                if (!L.Skirt) Part(leg, PrimitiveType.Capsule, new Vector3(0, -0.44f, 0), new Vector3(0.15f, 0.45f, 0.15f), pants, "leg");
+                if (!L.Skirt) Part(leg, PrimitiveType.Capsule, new Vector3(0, -0.44f, 0), L.Baggy ? new Vector3(0.19f, 0.45f, 0.19f) : new Vector3(0.15f, 0.45f, 0.15f), pants, "leg");
                 else
                 {
                     Part(leg, PrimitiveType.Capsule, new Vector3(0, -0.6f, 0), new Vector3(0.1f, 0.3f, 0.1f), skin, "leg");
                 }
-                Part(leg, PrimitiveType.Cube, new Vector3(0, -0.88f, 0.05f), new Vector3(0.12f, 0.08f, 0.27f), shoes, "shoe");
+                if (L.ChunkyShoes)
+                {
+                    Part(leg, PrimitiveType.Cube, new Vector3(0, -0.86f, 0.05f), new Vector3(0.15f, 0.1f, 0.3f), shoes, "shoe");
+                    Part(leg, PrimitiveType.Cube, new Vector3(0, -0.905f, 0.05f), new Vector3(0.16f, 0.035f, 0.31f), Mats.Colored(new Color(0.86f, 0.84f, 0.78f), 0.2f), "sole");
+                }
+                else Part(leg, PrimitiveType.Cube, new Vector3(0, -0.88f, 0.05f), new Vector3(0.12f, 0.08f, 0.27f), shoes, "shoe");
             }
             if (L.Skirt) Part(Body, PrimitiveType.Cylinder, new Vector3(0, -0.2f, 0), new Vector3(0.42f, 0.22f, 0.3f), pants, "skirt");
 
@@ -129,7 +144,27 @@ namespace Stralau.Characters
                 Part(Body, PrimitiveType.Cube, new Vector3(0.12f, 0.3f, 0.06f), new Vector3(0.13f, 0.52f, 0.14f), top, "shirtR");
                 Part(Body, PrimitiveType.Cube, new Vector3(0, 0.3f, -0.05f), new Vector3(0.38f, 0.54f, 0.15f), top, "shirtB");
             }
-            else Part(Body, PrimitiveType.Capsule, new Vector3(0, 0.3f, 0), new Vector3(0.38f, 0.32f, 0.24f), top, "chest");
+            else
+            {
+                var chest = L.Oversized ? new Vector3(0.43f, 0.34f, 0.28f) : new Vector3(0.38f, 0.32f, 0.24f);
+                Part(Body, PrimitiveType.Capsule, new Vector3(0, 0.3f, 0), chest, top, "chest");
+                if (L.Oversized) Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0), new Vector3(0.41f, 0.09f, 0.28f), top, "hem");
+                float fz = chest.z * 0.5f + 0.006f;
+                if (!string.IsNullOrEmpty(L.FrontText))
+                    Gameplay.Boat.AddLabel(Body, L.FrontText, new Vector3(0, L.Oversized ? 0.33f : 0.4f, fz), Quaternion.Euler(0, 180, 0), L.FrontTextSize, L.PrintColor);
+                if (!string.IsNullOrEmpty(L.BackName))
+                    Gameplay.Boat.AddLabel(Body, L.BackName, new Vector3(0, 0.45f, -fz), Quaternion.identity, L.BackTextSize * 0.3f, L.PrintColor);
+                if (!string.IsNullOrEmpty(L.BackText))
+                    Gameplay.Boat.AddLabel(Body, L.BackText, new Vector3(0, string.IsNullOrEmpty(L.BackName) ? 0.36f : 0.3f, -fz), Quaternion.identity, L.BackTextSize, L.PrintColor);
+            }
+            if (L.Collar.HasValue)
+                Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.6f, 0), new Vector3(0.17f, 0.02f, 0.15f), Mats.Colored(L.Collar.Value, 0.15f), "collar");
+            if (L.Chain.HasValue)
+            {
+                var gold = Mats.Colored(L.Chain.Value, 0.75f);
+                Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.575f, 0.015f), new Vector3(0.2f, 0.006f, 0.19f), gold, "chain", new Vector3(18f, 0, 0));
+                Part(Body, PrimitiveType.Cube, new Vector3(0, 0.49f, L.Oversized ? 0.145f : 0.125f), new Vector3(0.035f, 0.045f, 0.012f), gold, "pendant");
+            }
             if (L.Belly > 0)
                 Part(Body, PrimitiveType.Sphere, new Vector3(0, 0.17f, 0.05f + 0.04f * L.Belly), new Vector3(0.38f + 0.12f * L.Belly, 0.36f + 0.06f * L.Belly, 0.3f + 0.14f * L.Belly), L.Plaid.HasValue ? under : top, "belly");
             if (L.Apron) Part(Body, PrimitiveType.Cube, new Vector3(0, 0.08f, 0.13f + 0.06f * L.Belly), new Vector3(0.32f, 0.55f, 0.02f), Mats.Colored(L.ApronColor, 0.1f), "apron");
@@ -187,6 +222,9 @@ namespace Stralau.Characters
             {
                 Part(hp, PrimitiveType.Cube, new Vector3(0, 0.14f, 0.115f), new Vector3(0.16f, 0.035f, 0.01f), black, "glasses");
             }
+            if (L.Earrings && L.Chain.HasValue)
+                foreach (float ex in new[] { -0.105f, 0.105f })
+                    Part(hp, PrimitiveType.Sphere, new Vector3(ex, 0.07f, 0.0f), new Vector3(0.012f, 0.035f, 0.035f), Mats.Colored(L.Chain.Value, 0.75f), "earring");
             if (L.Beard) Part(hp, PrimitiveType.Sphere, new Vector3(0, 0.04f, 0.06f), new Vector3(0.19f, 0.13f, 0.15f), Mats.Colored(L.BeardColor, 0.1f), "beard");
 
             // arms
@@ -196,7 +234,10 @@ namespace Stralau.Characters
             foreach (var arm in new[] { ArmL, ArmR })
             {
                 float side = arm == ArmL ? -1 : 1;
-                Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.02f, -0.15f, 0), new Vector3(0.11f, 0.16f, 0.11f), top, "upper");
+                float sleeve = L.Oversized ? 0.135f : 0.11f;
+                Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.02f, -0.15f, 0), new Vector3(sleeve, 0.16f, sleeve), top, "upper");
+                if (L.SleeveTrim.HasValue)
+                    Part(arm, PrimitiveType.Cylinder, new Vector3(side * 0.02f, -0.27f, 0), new Vector3(0.118f, 0.02f, 0.118f), Mats.Colored(L.SleeveTrim.Value, 0.15f), "cuff");
                 Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.03f, -0.43f, 0), new Vector3(0.09f, 0.16f, 0.09f), L.ShortSleeves ? skin : top, "lower");
                 Part(arm, PrimitiveType.Sphere, new Vector3(side * 0.03f, -0.62f, 0), new Vector3(0.085f, 0.1f, 0.06f), skin, "hand");
             }
@@ -277,22 +318,27 @@ namespace Stralau.Characters
             Height = 1.80f, Build = 1.05f,
             Skin = new Color(0.47f, 0.31f, 0.21f),
             Hair = Hair.Afro, HairColor = new Color(0.07f, 0.05f, 0.04f),
-            Top = new Color(0.72f, 0.08f, 0.1f), ShortSleeves = true,       // plain red jersey
+            // the yellow shirt of the Brazilian national team: green collar and cuffs, number 10 on the back
+            Top = new Color(0.99f, 0.84f, 0.08f), ShortSleeves = true,
+            Collar = new Color(0.0f, 0.52f, 0.24f), SleeveTrim = new Color(0.0f, 0.52f, 0.24f),
+            FrontText = "BRASIL", BackName = "MARCUS", BackText = "10", PrintColor = new Color(0.0f, 0.45f, 0.22f),
             Pants = new Color(0.12f, 0.12f, 0.14f),
-            Shoes = new Color(0.86f, 0.72f, 0.32f),
+            Shoes = new Color(0.94f, 0.94f, 0.92f),
         };
 
         public static Look Avgu => new Look
         {
-            Height = 1.68f, Build = 0.92f,
+            Height = 1.80f, Build = 0.92f,              // as tall as Marcus
             Skin = new Color(0.94f, 0.8f, 0.7f),
             Hair = Hair.Ponytail, HairColor = new Color(0.36f, 0.22f, 0.12f),
             SunglassesOnHead = true,
-            Top = new Color(0.45f, 0.3f, 0.6f), Plaid = new Color(0.95f, 0.93f, 0.97f),
-            Under = new Color(0.86f, 0.78f, 0.64f),
-            Pants = new Color(0.26f, 0.37f, 0.58f),
-            Shoes = new Color(0.95f, 0.95f, 0.94f),
-            Bag = new Color(0.76f, 0.66f, 0.86f),
+            // hip-hop: oversized black Kanye West tee, baggy olive cargos, chunky white sneakers, gold chain
+            Top = new Color(0.07f, 0.07f, 0.08f), ShortSleeves = true, Oversized = true,
+            FrontText = "YE", FrontTextSize = 0.02f, BackText = "KANYE\nWEST", BackTextSize = 0.014f, PrintColor = new Color(0.93f, 0.93f, 0.9f),
+            Pants = new Color(0.33f, 0.35f, 0.24f), Baggy = true,
+            Shoes = new Color(0.96f, 0.96f, 0.95f), ChunkyShoes = true,
+            Chain = new Color(0.93f, 0.75f, 0.3f), Earrings = true,
+            Bag = new Color(0.1f, 0.1f, 0.11f),
         };
     }
 }

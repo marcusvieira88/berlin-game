@@ -70,7 +70,7 @@ namespace Stralau.UI
                 var ba = new Rect(W * 0.5f + 20, H * 0.72f, 310, 70);
                 if (GUI.Button(bm, "[1]  MARCUS\n38 · from Brazil", choice)) gm.StartGame(true);
                 if (GUI.Button(ba, "[2]  AVGU\n34 · from Israel", choice)) gm.StartGame(false);
-                Shadow(new Rect(0, H * 0.86f, W, 30), "WASD move · Mouse look · Shift sprint · Space jump/swim up · Ctrl dive · E use/talk · 1-9 answer · F flashlight · V first/third person · Esc pause", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
+                Shadow(new Rect(0, H * 0.86f, W, 30), "WASD move · Mouse look · Shift sprint · Space jump/swim up · Ctrl dive · E use/talk · 1-9 answer · F flashlight · V first/third person · Esc pause / restart", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
                 return;
             }
 
@@ -157,8 +157,9 @@ namespace Stralau.UI
             if (gm.Paused && gm.Phase == Phase.Playing)
             {
                 Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
-                Shadow(new Rect(0, H * 0.4f, W, 60), "PAUSED", title, Color.white);
-                Shadow(new Rect(0, H * 0.52f, W, 30), "Esc to resume", prompt, Color.white);
+                Shadow(new Rect(0, H * 0.34f, W, 60), "PAUSED", title, Color.white);
+                if (GUI.Button(new Rect(W * 0.5f - 330, H * 0.47f, 310, 70), "RESUME\nEsc", choice)) gm.Paused = false;
+                if (GUI.Button(new Rect(W * 0.5f + 20, H * 0.47f, 310, 70), "RESTART\nR · back to the start", choice)) gm.Restart();
             }
 
             if (gm.Phase == Phase.Dead || gm.Phase == Phase.Won)
@@ -170,7 +171,7 @@ namespace Stralau.UI
                 Shadow(r, won ? Story.Win(gm.SavedNeighbours, gm.TotalNeighbours, gm.SavedDogs, gm.PartnerSaved, gm.CompanionName) : gm.DeathReason, center, Color.white);
                 int sec = (int)gm.Elapsed;
                 Shadow(new Rect(0, H * 0.74f, W, 30), $"Time: {sec / 60:00}:{sec % 60:00}", prompt, new Color(0.85f, 0.85f, 0.85f));
-                Shadow(new Rect(0, H * 0.8f, W, 30), "Press R to try again", prompt, new Color(1f, 0.85f, 0.4f));
+                if (GUI.Button(new Rect(W * 0.5f - 155, H * 0.8f, 310, 60), "PLAY AGAIN  [R]", choice)) gm.Restart();
             }
         }
 
