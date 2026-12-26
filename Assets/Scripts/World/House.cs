@@ -61,6 +61,7 @@ namespace Stralau.World
             for (int l = 0; l < Site.TopFloor; l++) Floor(l);
             DachGeschoss();
             Finish();
+            Gameplay.Elevator.Build(root, "Alt-Stralau " + Number);
         }
 
         // =====================================================================================
@@ -233,6 +234,8 @@ namespace Stralau.World
             var d = AddDoor(new Vector2(x1, 11.2f), Vector2.up, top, 1.0f, "roof door", Mats.Metal, 2.15f, 95f);
             d.transform.parent.name = $"Door roof H{Number}";
             _ = t;
+            // lift overrun on the roof
+            shell.Box(Mats.Plaster, new Vector3(Lift.xMin - 0.1f, top, Lift.yMin - 0.1f), new Vector3(Lift.xMax + 0.1f, top + 1.3f, Lift.yMax + 0.1f));
             // plant and solar panels
             shell.Box(Mats.Metal, new Vector3(5f, top, -6f), new Vector3(7.5f, top + 1.4f, -3.5f));
             for (int k = 0; k < 4; k++)
@@ -252,17 +255,21 @@ namespace Stralau.World
             {
                 // south wall of the tower (towards the flats) left and right of the corridor
                 inner.Wall(wm, new Vector2(-2.66f, 10.8f), new Vector2(-CX, 10.8f), y0, y1 - 0.25f, 0.16f);
-                inner.Wall(wm, new Vector2(CX, 10.8f), new Vector2(3.91f, 10.8f), y0, y1 - 0.25f, 0.16f);
-                if (level < Site.Roof)
-                {
-                    // lift shaft (power is out) with steel doors facing the landing
-                    inner.Wall(wm, new Vector2(Lift.xMin, Lift.yMin), new Vector2(Lift.xMax, Lift.yMin), y0, y1, 0.15f);
-                    inner.Wall(wm, new Vector2(Lift.xMin, Lift.yMin), new Vector2(Lift.xMin, Lift.yMax), y0, y1, 0.15f);
-                    inner.Wall(wm, new Vector2(Lift.xMax, Lift.yMin), new Vector2(Lift.xMax, Lift.yMax), y0, y1, 0.15f);
-                    deco.Box(Mats.Metal, new Vector3(2.0f, y0, 10.88f), new Vector3(3.3f, y0 + 2.1f, 10.92f));
-                    deco.Box(Mats.Black, new Vector3(3.45f, y0 + 1.0f, 10.88f), new Vector3(3.6f, y0 + 1.25f, 10.93f));
-                }
+                WallX(inner, wm, 10.8f, CX, 3.91f, y0, y1 - 0.25f, 0.16f, (2.65f, 1.3f, 2.1f));   // lift doors (Elevator.cs)
+                // steel frame around the lift doors
+                deco.Box(Mats.Metal, new Vector3(1.92f, y0, 10.86f), new Vector3(2.0f, y0 + 2.18f, 10.91f));
+                deco.Box(Mats.Metal, new Vector3(3.3f, y0, 10.86f), new Vector3(3.38f, y0 + 2.18f, 10.91f));
+                deco.Box(Mats.Metal, new Vector3(1.92f, y0 + 2.1f, 10.86f), new Vector3(3.38f, y0 + 2.18f, 10.91f));
                 Text(Site.FloorName(level), new Vector3(-1.9f, y0 + 2.2f, 10.9f), 180f, 0.03f, new Color(0.1f, 0.1f, 0.1f));
+            }
+
+            if (level < Site.Roof)
+            {
+                // lift shaft, Keller to DG
+                inner.Wall(wm, new Vector2(Lift.xMin, Lift.yMin), new Vector2(Lift.xMax, Lift.yMin), y0, y1, 0.15f);
+                inner.Wall(wm, new Vector2(Lift.xMin, Lift.yMin), new Vector2(Lift.xMin, Lift.yMax), y0, y1, 0.15f);
+                inner.Wall(wm, new Vector2(Lift.xMax, Lift.yMin), new Vector2(Lift.xMax, Lift.yMax), y0, y1, 0.15f);
+                if (level == -1) inner.Box(Mats.Concrete, new Vector3(Lift.xMin, y0 - 0.6f, Lift.yMin), new Vector3(Lift.xMax, y0 - 0.3f, Lift.yMax));
             }
 
             // emergency light per landing

@@ -40,7 +40,7 @@ namespace Stralau.World
         // Every house has its own stair tower down to -1 and a "Schleuse" (fire lock) into the shared car park.
         // Cars drive in down the ramp next to Alt-Stralau 13 and leave up the ramp next to Alt-Stralau 15.
         public static readonly Rect Cellar = Rect.MinMaxRect(-14.3f, -16.3f, 14.8f, 16.6f);         // full cellar under house 13
-        public static Rect TowerCellar(int house) => Offset(Rect.MinMaxRect(-2.9f, 10.4f, 4.7f, 16.6f), Houses[house].origin);
+        public static Rect TowerCellar(int house) => Offset(Rect.MinMaxRect(-2.9f, 8.4f, 4.7f, 16.6f), Houses[house].origin);
         public static Rect Schleuse(int house)
         {
             var o = Houses[house].origin;

@@ -64,7 +64,8 @@ namespace Stralau.Gameplay
         public const string OwnCage =
             "Your own cage, 121. Bikes, the Christmas decorations, a box marked \"Avgu - books\" and a box marked \"Marcus - futebol\". None of it matters now.";
 
-        public const string ElevatorSign = "\"Aufzug außer Betrieb\": the lift is out of order. With the power gone the doors won't even move.";
+        public const string ElevatorSign = "\"NOTSTROMBETRIEB · emergency power\": the lift runs on the building's battery while the power is out. " +
+            "Below it, in marker: \"NOT in case of flooding!!\" It won't go down into a flooded Keller.";
 
         public const string ObjectiveStart = "Listen to the radio, then talk to {0} about what to do.";
         public const string ObjectiveSchulz = "Ask Frau Schulz in flat 301 (same floor, by the stairs) about Jonas Krüger and his boat.";

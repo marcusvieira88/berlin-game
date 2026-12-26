@@ -222,11 +222,69 @@ namespace Stralau.Core
             yield return Shot("19_rescue_ship", RescueShipPos + new Vector3(-120, 25, 60), RescueShipPos, 1500f);
             yield return Shot("20_wave_over_the_roofs", h13.World(-10f, YR + 30f, 25f), new Vector3(-260, 10, -40), GameManager.Duration - 9f);
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
+            yield return LiftTest(dir, gm);
             yield return StoryTest(dir, gm);
             Application.Quit();
         }
 
         static void SetElapsed(GameManager gm, float t) => gm.DebugSetElapsed(t);
+
+        /// <summary>Calls the lift of no. 13 to the 4th floor, rides it down to the EG and checks the player came along.</summary>
+        IEnumerator LiftTest(string dir, GameManager gm)
+        {
+            var log = new System.Text.StringBuilder();
+            SetElapsed(gm, 120f);
+            var h13 = houses[0];
+            var lift = h13.Root.GetComponent<Elevator>();
+            var cam = gm.Player.Cam.transform;
+            float Y4 = Site.LevelY(4), Y0 = Site.LevelY(0);
+            Interactable Find(string n)
+            {
+                foreach (var it in FindObjectsByType<Interactable>(FindObjectsSortMode.None)) if (it.name == n) return it;
+                return null;
+            }
+            IEnumerator WaitFor(int level)
+            {
+                float t = 0;
+                while ((lift.CurrentLevel != level || lift.Moving) && t < 25f) { t += Time.deltaTime; yield return null; }
+                yield return new WaitForSeconds(1.6f);   // doors open
+            }
+            log.AppendLine($"lift starts on {Site.FloorName(lift.CurrentLevel)}");
+            Find("Lift call Alt-Stralau 13 4").Use();
+            yield return WaitFor(4);
+            log.AppendLine($"called to 4.OG -> lift on {Site.FloorName(lift.CurrentLevel)}");
+            gm.Player.transform.position = h13.World(1.2f, Y4 + 1.65f, 12.25f);
+            cam.position = gm.Player.transform.position;
+            cam.rotation = Quaternion.LookRotation(h13.World(2.75f, Y4 + 1.1f, 9.8f) - cam.position);
+            yield return new WaitForSeconds(0.3f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "08b_lift_open_4OG.png"));
+            yield return new WaitForSeconds(0.4f);
+
+            // step in and ride down
+            var cc = gm.Player.GetComponent<CharacterController>();
+            gm.Player.transform.position = h13.World(2.65f, Y4 + 0.05f, 9.9f);
+            cc.enabled = true;
+            yield return null;
+            cam.position = h13.World(2.65f, Y4 + 1.6f, 9.3f);
+            cam.rotation = Quaternion.LookRotation(h13.World(3.6f, Y4 + 1.1f, 10.4f) - cam.position);
+            yield return new WaitForSeconds(0.3f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "08c_lift_cabin.png"));
+            yield return new WaitForSeconds(0.3f);
+            Find("Lift button Alt-Stralau 13 E").Use();
+            yield return WaitFor(0);
+            float py = gm.Player.transform.position.y;
+            log.AppendLine($"rode to EG -> lift on {Site.FloorName(lift.CurrentLevel)}, player y {py:0.00} (EG floor {Y0:0.00}) -> {(Mathf.Abs(py - Y0) < 0.4f ? "OK" : "FAIL")}");
+            SetElapsed(gm, 27f * 60f);   // Keller flooded by now
+            yield return new WaitForSeconds(0.2f);
+            Find("Lift button Alt-Stralau 13 K").Use();
+            bool refused = false;
+            foreach (var t in gm.Toasts) if (t.text.Contains("won't go down")) refused = true;
+            yield return new WaitForSeconds(0.5f);
+            log.AppendLine($"flooded Keller (water {gm.Flood.Underground:0.00}) -> refused: {refused}, lift on {Site.FloorName(lift.CurrentLevel)}, moving {lift.Moving} -> {(refused && !lift.Moving ? "OK" : "FAIL")}");
+            SetElapsed(gm, 120f);
+            cc.enabled = false;
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "lift_test.txt"), log.ToString());
+        }
 
         /// <summary>Walks the whole clue chain through the real interactables and dialogue, and logs the state after each step.</summary>
         IEnumerator StoryTest(string dir, GameManager gm)

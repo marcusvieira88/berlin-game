@@ -210,7 +210,7 @@ namespace Stralau.Gameplay
                 GM.ShowNote(Story.BoatPhoto);
                 GM.Learn("year");
             });
-            Prop(h13, "Lift sign", new Vector3(2.2f, Y(0) + 1.3f, 10.92f), new Vector3(3.1f, Y(0) + 1.6f, 10.96f), Mats.Paper, "Read the sign on the lift", () => GM.ShowNote(Story.ElevatorSign));
+            Prop(h13, "Lift sign", new Vector3(1.45f, Y(0) + 1.2f, 10.92f), new Vector3(1.88f, Y(0) + 1.55f, 10.96f), Mats.Paper, "Read the sign on the lift", () => GM.ShowNote(Story.ElevatorSign));
         }
 
         // ===================================================================================== people

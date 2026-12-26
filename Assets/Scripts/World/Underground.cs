@@ -92,7 +92,7 @@ namespace Stralau.World
             SchleuseDoor(new Vector2(-1.65f, 15.9f), "Schleuse");
 
             // tower south wall with the cellar door
-            WallX(inner, m, 10.8f, -2.66f, 3.91f, y0, top, 0.2f, (0f, 1.2f, 2.1f));
+            WallX(inner, m, 10.8f, -2.66f, 3.91f, y0, top, 0.2f, (0f, 1.2f, 2.1f), (2.65f, 1.3f, 2.1f));
             var kd = AddDoor(new Vector2(-0.6f, 10.8f), Vector2.right, y0, 1.2f, "cellar door", Mats.Metal, 2.1f, -95f);
             kd.transform.parent.name = "Door cellar H13";
             kd.Toggle();
@@ -102,7 +102,7 @@ namespace Stralau.World
             // cage runs: (front start, front end, depth direction, count)
             var runs = new List<(Vector2 a, Vector2 b, Vector2 depth, int count)>
             {
-                (new Vector2(1.4f, 10.4f), new Vector2(1.4f, -0.7f), Vector2.right, 7),
+                (new Vector2(1.4f, 8.7f), new Vector2(1.4f, -0.7f), Vector2.right, 7),     // the lift shaft takes the first metres
                 (new Vector2(-1.4f, 10.4f), new Vector2(-1.4f, -0.7f), Vector2.left, 7),
                 (new Vector2(1.4f, -2.2f), new Vector2(1.4f, -12.6f), Vector2.right, 7),
                 (new Vector2(-1.4f, -2.2f), new Vector2(-1.4f, -12.6f), Vector2.left, 7),
@@ -233,7 +233,7 @@ namespace Stralau.World
             var m = Mats.Concrete;
             float x0 = o.x - 2.6f, x1 = o.x + 4.15f, z0 = o.y + 10.8f, z1 = o.y + 15.9f;
             inner.Box(m, new Vector3(x0, y0 - 0.25f, z0), new Vector3(x1, y0, z1));
-            WallX(inner, m, z0, x0, x1, y0, top, 0.25f, (o.x, 1.2f, 2.1f));
+            WallX(inner, m, z0, x0, x1, y0, top, 0.25f, (o.x, 1.2f, 2.1f), (o.x + 2.65f, 1.3f, 2.1f));
             WallX(inner, m, z1, x0, x1, y0, top, 0.25f, (o.x - 1.65f, 1.1f, 2.1f));
             WallZ(inner, m, x0, z0, z1, y0, top, 0.25f);
             WallZ(inner, m, x1, z0, z1, y0, top, 0.25f);

@@ -79,6 +79,16 @@ namespace Stralau.Player
 
         void Awake() => cc = GetComponent<CharacterController>();
 
+        /// <summary>Moved by a lift cabin the player is standing in.</summary>
+        public void Carry(Vector3 delta)
+        {
+            if (InBoat) return;
+            bool was = cc.enabled;
+            cc.enabled = false;
+            transform.position += delta;
+            cc.enabled = was;
+        }
+
         /// <summary>The chosen protagonist's body; shown in third person.</summary>
         public void AttachModel(Humanoid h, float yawDeg)
         {
