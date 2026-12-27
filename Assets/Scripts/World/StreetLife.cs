@@ -64,6 +64,7 @@ namespace Stralau.World
             BusStops();
             TerminusBus();
             ParkedCars();
+            StreetFurniture();
             solid.Build("Street life (solid)", parent, true);
             deco.Build("Street life (deco)", parent, false);
             Viaduct();
@@ -413,6 +414,128 @@ namespace Stralau.World
             Debug.Log($"[street] {count} parked cars, {stopsAt.Count} bus stops");
         }
 
+        // ------------------------------------------------------------------ lamps, bins, road markings
+        /// <summary>
+        /// The things every Berlin street has and the peninsula lacked: street lamps along the kerb (every ~30 m,
+        /// sides alternating), an orange BSR litter bin on every third one, and a dashed white centre line on the
+        /// wider streets.
+        /// </summary>
+        void StreetFurniture()
+        {
+            var data = world.Data;
+            float land = data.terrain.landY;
+            var pole = Mats.Colored(new Color(0.24f, 0.27f, 0.26f), 0.45f);
+            var head = Mats.Anthracite;
+            var bsr = Mats.Colored(new Color(0.96f, 0.42f, 0.05f), 0.35f);
+            var white = Mats.PaintWhite;
+            var lamps = new List<Vector2>();
+            int lampCount = 0, bins = 0, dashes = 0;
+            // junction nodes, to keep lamps out of the crossings
+            var nodeUse = new Dictionary<Vector2Int, int>();
+            foreach (var r in data.roads)
+            {
+                if (r.area != 0 || !(Drivable(r.hw) || r.hw == "service")) continue;
+                for (int i = 0; i + 1 < r.p.Length; i += 2)
+                {
+                    var k = new Vector2Int(Mathf.RoundToInt(r.p[i] * 2), Mathf.RoundToInt(r.p[i + 1] * 2));
+                    nodeUse[k] = nodeUse.TryGetValue(k, out var c) ? c + 1 : 1;
+                }
+            }
+            var junctions = new List<Vector2>();
+            foreach (var kv in nodeUse) if (kv.Value > 1) junctions.Add(new Vector2(kv.Key.x * 0.5f, kv.Key.y * 0.5f));
+            float RoadY(Vector2 p) => Site.InSlab(new Vector3(p.x, 0, p.y)) ? land + 0.06f : world.GroundAt(p.x, p.y);
+
+            foreach (var r in data.roads)
+            {
+                if (r.area != 0 || r.bridge != 0 || !Drivable(r.hw) || string.IsNullOrEmpty(r.name) || !ParkingStreets.Contains(r.name)) continue;
+                var pts = WorldBuilder.Poly(r.p);
+                float run = 0f, nextLamp = 8f, nextDash = 2f;
+                int sideFlip = (int)(Mathf.Abs(r.id) % 2);
+                bool centre = r.w >= 7.5f;
+                for (int i = 0; i + 1 < pts.Count; i++)
+                {
+                    Vector2 a = pts[i], b = pts[i + 1];
+                    float len = (b - a).magnitude;
+                    if (len < 0.5f) { run += len; continue; }
+                    Vector2 d = (b - a) / len, n = new Vector2(-d.y, d.x);
+                    float ya = RoadY(a), yb = RoadY(b);
+                    // dashed centre line: 3 m paint, 6 m gap, on the road surface (which runs straight from node to node)
+                    if (centre)
+                        while (nextDash < run + len)
+                        {
+                            float t0 = Mathf.Max(0f, nextDash - run), t1 = Mathf.Min(len, nextDash - run + 3f);
+                            Vector2 m0 = a + d * t0, m1 = a + d * t1;
+                            bool skip = false;
+                            foreach (var j in junctions) if ((j - (m0 + m1) * 0.5f).sqrMagnitude < 9f * 9f) { skip = true; break; }
+                            if (!skip && t1 - t0 > 0.5f && !Site.InRampOpening(new Vector3(m0.x, 0, m0.y)))
+                            {
+                                float y0 = Mathf.Lerp(ya, yb, t0 / len) + 0.1f, y1 = Mathf.Lerp(ya, yb, t1 / len) + 0.1f;
+                                Vector2 h = n * 0.06f;
+                                deco.Quad(white, V(m0 + h, y0), V(m1 + h, y1), V(m1 - h, y1), V(m0 - h, y0));
+                                dashes++;
+                            }
+                            nextDash += 9f;
+                        }
+                    // lamps on the pavement, 0.6 m behind the kerb
+                    while (nextLamp < run + len)
+                    {
+                        float t = nextLamp - run;
+                        nextLamp += 30f;
+                        float side = (sideFlip++ % 2 == 0) ? 1f : -1f;
+                        Vector2 c = a + d * t + n * side * (r.w / 2 + 0.6f);
+                        if (!LampFree(c, junctions, lamps)) continue;
+                        float g = Ground(c.x, c.y);
+                        Lamp(c, -n * side, g, pole, head);
+                        lamps.Add(c);
+                        lampCount++;
+                        if (lampCount % 3 == 0)
+                        {
+                            // the orange bin hangs on the pole, on the pavement side
+                            Vector2 bc = c + n * side * 0.28f;
+                            Vector2 bu = d * 0.2f, bn = n * side * 0.15f;
+                            solid.Box(bsr, V(bc - bu - bn, g + 0.55f) , V(bc + bu + bn, g + 1.15f));
+                            deco.Box(Mats.Anthracite, V(bc - bu * 0.7f - bn * 0.6f, g + 1.15f), V(bc + bu * 0.7f + bn * 0.6f, g + 1.18f));
+                            bins++;
+                        }
+                    }
+                    run += len;
+                }
+            }
+            Debug.Log($"[street] {lampCount} street lamps, {bins} BSR bins, {dashes} centre-line dashes");
+        }
+
+        bool LampFree(Vector2 c, List<Vector2> junctions, List<Vector2> lamps)
+        {
+            var w = new Vector3(c.x, 0, c.y);
+            if (Site.InSlab(w) || Site.HouseAt(w, 1.5f) >= 0 || Site.InRampOpening(w)) return false;
+            if (world.GroundAt(c.x, c.y) < world.Data.terrain.landY - 0.8f) return false;
+            foreach (var j in junctions) if ((j - c).sqrMagnitude < 7f * 7f) return false;
+            foreach (var s in stopsAt) if ((s - c).sqrMagnitude < 9f * 9f) return false;
+            foreach (var l in lamps) if ((l - c).sqrMagnitude < 14f * 14f) return false;
+            foreach (var t in WorldBuilder.Trees) if ((t.x - c.x) * (t.x - c.x) + (t.z - c.y) * (t.z - c.y) < 2f * 2f) return false;
+            foreach (var sh in Shops.All)
+            {
+                Vector2 rel = c - sh.c;
+                if (Mathf.Abs(Vector2.Dot(rel, sh.u)) < sh.width / 2 + 1f && Vector2.Dot(rel, sh.n) > -1f && Vector2.Dot(rel, sh.n) < 3f) return false;
+            }
+            return !InBuilding(c, 0.8f);
+        }
+
+        /// <summary>A Berlin street lamp: a slim anthracite-green mast, a short arm over the road and a flat LED head.</summary>
+        void Lamp(Vector2 c, Vector2 toRoad, float g, Material pole, Material head)
+        {
+            float top = g + 6.6f;
+            solid.Box(pole, V(c, g) - new Vector3(0.1f, 0, 0.1f), V(c, g + 0.5f) + new Vector3(0.1f, 0, 0.1f));         // foot
+            solid.Box(pole, V(c, g + 0.5f) - new Vector3(0.06f, 0, 0.06f), V(c, top) + new Vector3(0.06f, 0, 0.06f));    // mast
+            Vector2 tip = c + toRoad * 1.5f;
+            deco.Wall(pole, c, tip, top - 0.04f, top + 0.08f, 0.06f);
+            // the head: a flat box with a glowing underside
+            Vector2 h0 = tip - toRoad * 0.15f, h1 = tip + toRoad * 0.5f;
+            deco.Wall(head, h0, h1, top + 0.0f, top + 0.16f, 0.26f);
+            Vector2 s2 = new Vector2(-toRoad.y, toRoad.x) * 0.11f;
+            deco.Quad(Mats.LampOn, V(h0 - s2, top - 0.01f), V(h1 - s2, top - 0.01f), V(h1 + s2, top - 0.01f), V(h0 + s2, top - 0.01f));
+        }
+
         bool Free(Vector2 c, List<Vector2> junctions, List<Vector2> placed)
         {
             var w = new Vector3(c.x, 0, c.y);
@@ -420,6 +543,14 @@ namespace Stralau.World
             if (world.GroundAt(c.x, c.y) < world.Data.terrain.landY - 0.8f) return false;
             foreach (var j in junctions) if ((j - c).sqrMagnitude < 11f * 11f) return false;
             foreach (var s in stopsAt) if ((s - c).sqrMagnitude < 16f * 16f) return false;
+            // no parking in front of a shop window or door: the frontage plus 3 m either side, out to 14 m from the facade
+            foreach (var sh in Shops.All)
+            {
+                if (sh.kind == "nursing") continue;
+                Vector2 rel = c - sh.c;
+                float along = Vector2.Dot(rel, sh.u), outw = Vector2.Dot(rel, sh.n);
+                if (Mathf.Abs(along) < sh.width / 2 + 3f && outw > -1f && outw < 14f) return false;
+            }
             foreach (var p in placed) if ((p - c).sqrMagnitude < 4.6f * 4.6f) return false;
             foreach (var t in WorldBuilder.Trees) if ((t.x - c.x) * (t.x - c.x) + (t.z - c.y) * (t.z - c.y) < 1.6f * 1.6f) return false;
             return !InBuilding(c, 1.2f);

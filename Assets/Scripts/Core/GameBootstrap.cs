@@ -283,7 +283,7 @@ namespace Stralau.Core
             yield return Shot("10h_place_insel_cafe", L(-138.8f, G + 6f, 75f), L(-138.8f, G + 1f, 93f));
             yield return Shot("10i_place_linden_spielplatz", L(-44f, G + 7f, -1f), L(-58.6f, G, -8.9f));
             // Alt-Stralau as seen from the street (world coordinates: x east, z north)
-            yield return Shot("22_street_altbau_10_12", new Vector3(2f, G + 1.7f, 72f), new Vector3(-22f, G + 8f, 52f));
+            yield return Shot("22_street_altbau_10_12", new Vector3(2f, G + 1.7f, 77f), new Vector3(-22f, G + 8f, 52f));
             yield return Shot("23_street_tower_52_53", new Vector3(30f, G + 1.7f, 26f), new Vector3(68f, G + 16f, 56f));
             yield return Shot("24_street_townhouses_58_59", new Vector3(-24f, G + 1.7f, 84f), new Vector3(-44f, G + 7f, 110f));
             yield return Shot("25_street_brick_25_27", new Vector3(318f, G + 1.7f, -126f), new Vector3(330f, G + 7f, -160f));
@@ -292,7 +292,7 @@ namespace Stralau.Core
             yield return Shot("28_dorfkirche_stralau", new Vector3(625f, G + 1.7f, -306f), new Vector3(656f, G + 12f, -336f));
             yield return Shot("29_karl_marx_stele", new Vector3(122f, G + 1.8f, -62f), new Vector3(127.5f, G + 0.8f, -69.3f));
             SBahn.I?.Preview(new Vector3(-255f, 0, 305f), 45f);
-            yield return Shot("30_sbahn_viaduct_alt_stralau", new Vector3(-212f, G + 1.7f, 282f), new Vector3(-255f, G + 4.5f, 305f));
+            yield return Shot("30_sbahn_viaduct_alt_stralau", new Vector3(-206f, G + 3.8f, 278f), new Vector3(-255f, G + 4.5f, 305f));
             yield return Shot("31_sbahn_aerial", new Vector3(-170f, G + 45f, 230f), new Vector3(-260f, G + 5f, 320f));
             yield return Shot("32_bus_stop_alt_stralau", new Vector3(478f, G + 1.7f, -150f), new Vector3(493f, G + 1.2f, -168f));
             yield return Shot("33_parked_cars_alt_stralau", new Vector3(-62f, G + 1.6f, 142f), new Vector3(-20f, G + 0.6f, 100f));
@@ -304,7 +304,7 @@ namespace Stralau.Core
             yield return Shot("40_street_caroline-tuebbecke-ufer", new Vector3(-58f, G + 1.7f, 22f), new Vector3(-81.4f, G + 6f, 45.8f));
             yield return Shot("41_street_dora-benjamin-park", new Vector3(-233.5f, G + 1.7f, 188.3f), new Vector3(-215.9f, G + 6f, 175.9f));
             yield return Shot("42_street_palmkernzeile", new Vector3(301.8f, G + 1.7f, 106.6f), new Vector3(274.8f, G + 6f, 107.8f));
-            yield return Shot("43_street_fischzug", new Vector3(64.3f, G + 1.7f, 358.6f), new Vector3(24.1f, G + 6f, 368.8f));
+            yield return Shot("43_street_fischzug", new Vector3(64.9f, G + 1.7f, 361.0f), new Vector3(24.1f, G + 6f, 368.8f));
             yield return Shot("44_street_krachtstrasse", new Vector3(12.1f, G + 1.7f, 280.2f), new Vector3(24.5f, G + 6f, 244.4f));
             yield return Shot("45_street_jollenseglerstrasse", new Vector3(20.6f, G + 1.7f, 92.7f), new Vector3(-5.8f, G + 6f, 91.9f));
             yield return Shot("46_street_glasblaeserallee", new Vector3(-39.4f, G + 1.7f, 368.4f), new Vector3(-70.6f, G + 6f, 388.7f));
@@ -461,7 +461,7 @@ namespace Stralau.Core
                 yield return Shot("78_loft_factory_courtyard", Factories.At(LF, 52f, G + 1.7f, 44f), Factories.At(LF, 30f, G + 6f, 14f));
                 yield return Shot("78b_loft_factory_tower_gallery", Factories.At(LF, -9f, G + 2.5f, 30f), Factories.At(LF, 12f, G + 6f, 17f));
                 yield return Shot("78c_loft_factory_aerial", Factories.At(LF, 80f, G + 38f, 60f), Factories.At(LF, 30f, G + 6f, 12f));
-                yield return Shot("78d_loft_factory_west", Factories.At(LF, 10f, G + 1.8f, -18f), Factories.At(LF, 40f, G + 6f, 0f));
+                yield return Shot("78d_loft_factory_west", Factories.At(LF, 10f, G + 1.8f, -7f), Factories.At(LF, 40f, G + 6f, 0f));
                 yield return Shot("78e_loft_annex_wbr", Factories.At(LF, 37f, G + 1.7f, 27f), Factories.At(LF, 43f, G + 2.4f, 23.5f));
                 yield return Shot("78f_loft_stair_tower", Factories.At(LF, 1.3f, FG + 1.6f, 17.2f), Factories.At(LF, 1.3f, FG + 2.6f, 23f));
                 yield return Shot("78g_loft_corridor", Factories.At(LF, 2.2f, FG + 3.6f + 1.6f, 8.2f), Factories.At(LF, 40f, FG + 3.6f + 1.2f, 8.2f));
@@ -575,7 +575,7 @@ namespace Stralau.Core
             // the street families: a family on Fischzug, a dog walker, children playing, Lotte who lost her dog
             foreach (var sf in StreetFamilies.Shots.ToArray()) yield return Shot(sf.name, sf.pos(), sf.look());
             yield return Shot("14d_ramp_inside", L(6f, G - 1.2f, 31.5f), L(-12f, YG + 0.5f, 31.5f));
-            yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
+            yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 37f), L(42f, G + 0.6f, 24f));
             yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
             if (edeka != null && !float.IsNaN(edeka.floorY))
                 yield return Shot("62_edeka_entrance", edeka.P(1.5f, 1.7f, -10f), edeka.P(3.5f, 1.8f, -3.2f));

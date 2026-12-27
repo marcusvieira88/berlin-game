@@ -118,6 +118,7 @@ namespace Stralau.World
             if (f.style == "altbau" && hasPlinth) Band(mb, poly, ground + sh - 0.12f, ground + sh + 0.05f, Mats.Colored(Color.Lerp(wallC, Color.white, 0.6f), 0.1f), 0.08f);
 
             Balconies(mb, poly, ground, sh, storeys, bay, f);
+            if (!plainHut && !f.stilts && f.style != "chapel" && f.style != "clubhouse") Entrances(mb, poly, ground, sh, f, frameC);
             if (f.stairglass) StairGlass(mb, poly, ground, top, frameC);
 
             // roof
@@ -135,7 +136,7 @@ namespace Stralau.World
                     bool green = !string.IsNullOrEmpty(f.roofColour) && roofC.g > roofC.r * 1.1f && roofC.g > roofC.b * 1.1f;
                     foreach (var rp in SecretParties.RoofPieces(f.id, poly)) mb.Polygon(green ? Mats.Colored(roofC, 0.02f) : Mats.Roof, rp, top + 0.12f, true);   // a party stairwell comes up through it
                     if (f.penthouse) Penthouse(mb, box, top + 0.12f, sh, wallC, frameC);
-                    if (f.canopy) Canopy(mb, box, top + 0.12f + (f.penthouse && box.L >= 9f && box.W >= 8f ? sh - 0.2f : 0f));
+                    if (f.canopy) Canopy(mb, poly, box, top + 0.12f + (f.penthouse && box.L >= 9f && box.W >= 8f ? sh - 0.2f : 0f));
                     break;
             }
         }
@@ -144,9 +145,11 @@ namespace Stralau.World
         /// The steel louvre canopy of the late-1990s Stralau blocks: slim posts rising from the roof edge, a frame
         /// that overhangs the walls by a metre and thin slats across it, casting stripes on the roof terraces.
         /// </summary>
-        static void Canopy(MeshBuilder mb, (Vector2 c, Vector2 u, float L, float W) b, float roof)
+        static void Canopy(MeshBuilder mb, List<Vector2> poly, (Vector2 c, Vector2 u, float L, float W) b, float roof)
         {
             var steel = Mats.Metallic(new Color(0.5f, 0.52f, 0.55f), 0.5f, 0.6f);
+            // an L, U or bent block: the box would hang over the courtyard, so follow the outline instead
+            if (Mathf.Abs(Triangulator.SignedArea(poly)) < 0.9f * 4f * b.L * b.W) { CanopyFollow(mb, poly, b, roof, steel); return; }
             Vector2 v = new Vector2(-b.u.y, b.u.x);
             float yaw = Mathf.Atan2(b.u.x, b.u.y) * Mathf.Rad2Deg;
             var saved = mb.Transform;
@@ -165,6 +168,49 @@ namespace Stralau.World
             for (float z = -L + 0.6f; z < L - 0.4f; z += 0.7f)
                 mb.Box(steel, new Vector3(-W + 0.18f, top + 0.08f, z - 0.05f), new Vector3(W - 0.18f, top + 0.22f, z + 0.05f));
             mb.Transform = saved;
+        }
+
+        /// <summary>The louvre canopy over a footprint that is not a rectangle: posts at the corners, the frame along the
+        /// outline, and slats clipped to the inside of the outline.</summary>
+        static void CanopyFollow(MeshBuilder mb, List<Vector2> poly, (Vector2 c, Vector2 u, float L, float W) b, float roof, Material steel)
+        {
+            float top = roof + 3.3f;
+            int n = poly.Count;
+            for (int k = 0; k < n; k++)
+            {
+                Vector2 p = poly[k], prev = poly[(k + n - 1) % n], next = poly[(k + 1) % n];
+                if ((p - prev).magnitude < 2.5f && (next - p).magnitude < 2.5f) continue;
+                Vector2 cIn = Vector2.zero; // nudge the post 0.3 m inside the corner
+                Vector2 bis = ((prev - p).normalized + (next - p).normalized);
+                if (bis.sqrMagnitude > 0.01f) cIn = bis.normalized * 0.3f;
+                if (!Triangulator.PointInPolygon(p + cIn, poly)) cIn = -cIn;
+                Vector2 q = p + cIn;
+                mb.Box(steel, new Vector3(q.x - 0.09f, roof, q.y - 0.09f), new Vector3(q.x + 0.09f, top, q.y + 0.09f));
+            }
+            Band(mb, poly, top, top + 0.3f, steel, 0.18f);
+            // slats across the long axis, every 0.7 m, only where they lie over the roof
+            Vector2 u = b.u, v = new Vector2(-u.y, u.x);
+            var xs = new List<float>();
+            for (float z = -b.L + 0.5f; z < b.L - 0.3f; z += 0.7f)
+            {
+                xs.Clear();
+                Vector2 o = b.c + u * z;
+                for (int k = 0; k < n; k++)
+                {
+                    Vector2 p0 = poly[k] - o, p1 = poly[(k + 1) % n] - o;
+                    float z0 = Vector2.Dot(p0, u), z1 = Vector2.Dot(p1, u);
+                    if ((z0 > 0) == (z1 > 0)) continue;
+                    float t = z0 / (z0 - z1);
+                    xs.Add(Mathf.Lerp(Vector2.Dot(p0, v), Vector2.Dot(p1, v), t));
+                }
+                xs.Sort();
+                for (int i = 0; i + 1 < xs.Count; i += 2)
+                {
+                    if (xs[i + 1] - xs[i] < 0.5f) continue;
+                    Vector2 s0 = o + v * xs[i], s1 = o + v * xs[i + 1];
+                    mb.Wall(steel, s0, s1, top + 0.08f, top + 0.22f, 0.1f);
+                }
+            }
         }
 
         /// <summary>A glazed stair tower: a slim strip of glass and mullions standing out of the facade that faces the street, roof to ground.</summary>
@@ -528,6 +574,64 @@ namespace Stralau.World
             Walls(mb, r, y0, y0 + sh - 0.2f, _ => m, 2.4f, sh - 0.2f, y0, b, 1);
             mb.Polygon(Mats.Roof, r, y0 + sh - 0.2f, true);
             Band(mb, r, y0 + sh - 0.35f, y0 + sh - 0.1f, Mats.Colored(Color.Lerp(wallC, Color.white, 0.6f), 0.1f), 0.35f);
+        }
+
+        // ------------------------------------------------------------------ front doors
+        /// <summary>
+        /// Front doors on the walls that face a street: a recessed glazed door in a dark frame, a slim concrete
+        /// canopy, a lamp and a house-number plate. Long fronts get one door every ~24 m (at most four per building);
+        /// a wall with a shop or a party door in it is left to that.
+        /// </summary>
+        static void Entrances(MeshBuilder mb, List<Vector2> poly, float ground, float sh, FacadeData f, Color frameC)
+        {
+            bool ccw = Triangulator.SignedArea(poly) > 0;
+            int n = poly.Count, made = 0;
+            var cand = new List<(Vector2 a, Vector2 b, float len, float dist)>();
+            for (int k = 0; k < n; k++)
+            {
+                Vector2 a = ccw ? poly[k] : poly[n - 1 - k];
+                Vector2 b = ccw ? poly[(k + 1) % n] : poly[(n - 2 - k + n) % n];
+                float len = (b - a).magnitude;
+                if (len < 7f) continue;
+                Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x);
+                float dist = StreetDist((a + b) * 0.5f + o * 3f);
+                if (dist > 16f) continue;
+                if (Shops.Opening(f.id, a, b, out _, out _, out _) || SecretParties.Opening(f.id, a, b, out _, out _, out _)) continue;
+                cand.Add((a, b, len, dist));
+            }
+            cand.Sort((x, y) => x.dist.CompareTo(y.dist));
+            var frame = Mats.Colored(Color.Lerp(frameC, new Color(0.2f, 0.21f, 0.23f), 0.6f), 0.4f);
+            var glass = Mats.Metallic(new Color(0.12f, 0.15f, 0.18f), 0.9f, 0.3f);
+            var slab = Mats.Colored(new Color(0.78f, 0.78f, 0.76f), 0.1f);
+            var plate = Mats.Colored(new Color(0.1f, 0.25f, 0.55f), 0.3f);
+            foreach (var (a, b, len, _) in cand)
+            {
+                if (made >= 4) break;
+                Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x);
+                int doors = Mathf.Clamp(Mathf.RoundToInt(len / 24f), 1, 4 - made);
+                for (int i = 0; i < doors; i++)
+                {
+                    float t = len * (i + 0.5f) / doors;
+                    // land the door between two window bays, clear of the corners
+                    t = Mathf.Clamp(t, 2.5f, len - 2.5f);
+                    Vector2 c = a + d * t;
+                    float hw = 0.75f, top = ground + Mathf.Min(2.45f, sh - 0.35f);
+                    // frame and door leaf, standing just proud of the wall
+                    mb.Wall(frame, c - d * (hw + 0.12f) + o * 0.05f, c + d * (hw + 0.12f) + o * 0.05f, ground, top + 0.12f, 0.08f);
+                    mb.Wall(glass, c - d * hw + o * 0.1f, c + d * hw + o * 0.1f, ground + 0.05f, top, 0.02f);
+                    mb.Wall(frame, c - d * 0.04f + o * 0.12f, c + d * 0.04f + o * 0.12f, ground + 0.05f, top, 0.03f);      // the meeting stile
+                    mb.Wall(frame, c - d * hw + o * 0.12f, c + d * hw + o * 0.12f, ground + 0.95f, ground + 1.02f, 0.03f);   // push bar
+                    // a step and a canopy
+                    mb.Wall(slab, c - d * (hw + 0.4f) + o * 0.5f, c + d * (hw + 0.4f) + o * 0.5f, ground - 0.15f, ground + 0.02f, 1.0f);
+                    mb.Wall(slab, c - d * (hw + 0.5f) + o * 0.55f, c + d * (hw + 0.5f) + o * 0.55f, top + 0.3f, top + 0.42f, 1.1f);
+                    // lamp beside the door and the blue house-number plate
+                    Vector2 lp = c + d * (hw + 0.45f) + o * 0.08f;
+                    mb.Box(Mats.LampOn, V(lp, top - 0.2f) - new Vector3(0.07f, 0, 0.07f), V(lp, top + 0.05f) + new Vector3(0.07f, 0, 0.07f));
+                    Vector2 pp = c - d * (hw + 0.45f) + o * 0.06f;
+                    mb.Wall(plate, pp - d * 0.15f, pp + d * 0.15f, top - 0.35f, top - 0.1f, 0.02f);
+                    made++;
+                }
+            }
         }
 
         // ------------------------------------------------------------------ townhouses (Stadthäuser)

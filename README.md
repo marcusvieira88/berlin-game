@@ -133,6 +133,8 @@ arrives.
 | ![](Docs/screenshots/84f_party_techno_street_door.jpg) | ![](Docs/screenshots/84h_party_techno_keller_corridor.jpg) |
 | **Families on every street, all can be talked to** | **Dogs too** |
 | ![](Docs/screenshots/90_street_family_fischzug.jpg) | ![](Docs/screenshots/90b_dog_walker.jpg) |
+| **Street lamps, orange BSR bins and centre lines** | **Front doors with canopies on every block** |
+| ![](Docs/screenshots/87b_street_trees_tunnelstrasse.jpg) | ![](Docs/screenshots/25_street_brick_25_27.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -421,7 +423,7 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Parks are filled in around them.
 * **Street life** (`World/StreetLife.cs`): all the bus stops from OSM, on both sides of the street (each stop is paired with its partner across the road; a missing partner is added), 40 in all, in BVG colours (yellow pole with
   the green H, shelter with a lit advert), a yellow BVG bus, and about 300 parked cars (VW, Audi, BMW,
-  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops and trees. The **Ringbahn
+  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops, trees and shop fronts. About 100 street lamps stand on the pavements (sides alternating, every ~30 m), every third with an orange BSR litter bin, and the wider streets have a dashed centre line. Apartment and office blocks get front doors on their street sides (glazed door, canopy, lamp, house-number plate), and the steel louvre canopies on the 1990s blocks follow L- and U-shaped roofs instead of spanning the courtyard. The **Ringbahn
   viaduct** follows the OSM rails over the Spree and across the root of the peninsula; `Gameplay/SBahn.cs`
   runs the red and ochre trains. Where it crosses a street the viaduct becomes a low steel plate-girder
   span on concrete abutments, about 4.5 m clear. Over Alt-Stralau, just before Renate, it carries a red banner.
