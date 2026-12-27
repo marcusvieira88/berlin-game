@@ -23,6 +23,82 @@ namespace Stralau.Gameplay
         Vector3 lastPlayerPos;
         public static readonly string[] TeamName = { "Blau", "Rot" };
 
+        // ---- the challenge: you alone against all six kids, first to 3. You attack the +Along goal (where Ole keeps
+        // goal), they attack yours. Win and the kids (and their parents) come with you; lose and they stay.
+        public const int FirstTo = 3;
+        public bool Challenge { get; private set; }
+        public bool ChallengeDone { get; private set; }
+        public bool PlayerWon { get; private set; }
+        public readonly List<Npc> Parents = new List<Npc>();
+        /// <summary>Greetings that only appear after the challenge, for the voice export (who says it, what).</summary>
+        public readonly List<(Npc npc, string text)> AfterMatchLines = new List<(Npc, string)>();
+        public System.Action<bool> OnChallengeOver;
+        public bool TestKeeperAsleep;                   // capture test: the keeper stays put
+        Kid keeper;
+        public int KidCount => kids.Count;
+        public IEnumerable<Npc> Kids { get { foreach (var k in kids) yield return k.npc; } }
+
+        public void StartChallenge()
+        {
+            if (Challenge || ChallengeDone) return;
+            Challenge = true;
+            Score[0] = Score[1] = 0;
+            keeper = kids.Count > 2 ? kids[2] : null;   // Ole, the smallest, in goal
+            resetAt = -1f;
+            ResetBall();
+            var gm = GameManager.I;
+            if (gm != null)
+            {
+                if (gm.Player != null && gm.Player.Riding) gm.Player.DismountBike();
+                gm.Toast($"Kick-off! You against all six. First to {FirstTo}. You shoot at Ole's goal.", 4f);
+                gm.Toast("Run into the ball to dribble, [E] next to it to shoot where you look.", 5f);
+            }
+        }
+
+        void EndChallenge(bool won)
+        {
+            Challenge = false; ChallengeDone = true; PlayerWon = won;
+            var gm = GameManager.I;
+            foreach (var k in kids) k.npc.Body.Talking = false;
+            if (won)
+            {
+                gm.Toast($"YOU WIN {Score[0]} : {Score[1]}! The kids mob you. Finn: \"Okay, okay, you're good. We come with you!\"", 5f);
+                int joined = 0;
+                foreach (var k in kids) { k.npc.Rescuable = true; k.npc.Follow(); joined++; }
+                foreach (var p in Parents) { p.Rescuable = true; p.Body.Sitting = false; p.Follow(); joined++; }
+                gm.TotalNeighbours += joined;
+            }
+            else
+            {
+                gm.Toast($"The kids win {Score[1]} : {Score[0]}. Leonie: \"You're rubbish! We don't like you. We stay here.\"", 5f);
+                Score[0] = Score[1] = 0;            // back to their own Blau against Rot
+            }
+            OnChallengeOver?.Invoke(won);
+            ResetBall();
+        }
+
+        /// <summary>Capture test: count a goal for you (0) or the kids (1) as if the ball had crossed the line.</summary>
+        public void TestGoal(int side) => CountGoal(side, GameManager.I);
+
+        /// <summary>Capture test: lose the challenge state so a second match can be played.</summary>
+        public void TestResetChallenge() { Challenge = false; ChallengeDone = false; PlayerWon = false; Score[0] = Score[1] = 0; }
+
+        void CountGoal(int scorer, GameManager gm)
+        {
+            Score[scorer]++;
+            resetAt = Time.time + 3f;
+            if (Challenge)
+            {
+                gm.Toast(scorer == 0 ? $"TOOOR! You {Score[0]} : {Score[1]} Kids" : $"Goal for the kids. You {Score[0]} : {Score[1]} Kids", 2.5f);
+                foreach (var k in kids) k.npc.Body.Talking = scorer == 1;
+                if (Score[scorer] >= FirstTo) { resetAt = -1f; EndChallenge(scorer == 0); }
+                return;
+            }
+            var near = (gm.Player.transform.position - ball.position).sqrMagnitude < 900f;
+            if (near) gm.Toast($"TOOOR! {TeamName[0]} {Score[0]} : {Score[1]} {TeamName[1]}");
+            foreach (var k in kids) if (k.team == scorer) k.npc.Body.Talking = true;
+        }
+
         public static Football Create(Transform parent)
         {
             if (!Sportplatz.Built) return null;
@@ -80,6 +156,7 @@ namespace Stralau.Gameplay
         }
 
         public Vector3 BallPosition => ball.position;
+        public void TestPlaceBall(Vector3 p) { ball.linearVelocity = Vector3.zero; ball.angularVelocity = Vector3.zero; ball.position = p; ball.transform.position = p; resetAt = -1f; }
 
         public void TestShoot() => Shoot();
 
@@ -108,12 +185,8 @@ namespace Stralau.Gameplay
             {
                 if (Mathf.Abs(bl.x) > hl + 0.11f && Mathf.Abs(bl.y) < Sportplatz.GoalHalfWidth && ball.position.y < Sportplatz.Y + Sportplatz.GoalHeight)
                 {
-                    int scorer = bl.x > 0 ? 0 : 1;   // team 0 (Blau) attacks the +Along goal
-                    Score[scorer]++;
-                    resetAt = Time.time + 3f;
-                    var near = (gm.Player.transform.position - ball.position).sqrMagnitude < 900f;
-                    if (near) gm.Toast($"TOOOR! {TeamName[0]} {Score[0]} : {Score[1]} {TeamName[1]}");
-                    foreach (var k in kids) if (k.team == scorer) k.npc.Body.Talking = true;
+                    int scorer = bl.x > 0 ? 0 : 1;   // team 0 (Blau, or you in the challenge) attacks the +Along goal
+                    CountGoal(scorer, gm);
                 }
                 else if (Mathf.Abs(bl.x) > hl + 3f || Mathf.Abs(bl.y) > hw + 2.5f || ball.position.y < Sportplatz.Y - 3f)
                     resetAt = Time.time + 1.5f;
@@ -138,6 +211,7 @@ namespace Stralau.Gameplay
             }
 
             if (gm.Phase != Phase.Playing) return;
+            if (Challenge) { ChallengeAI(gm, bl, hl, hw); return; }
             // the kids: the nearest of each team chases the ball, the others drift with the play
             for (int team = 0; team < 2; team++)
             {
@@ -193,6 +267,95 @@ namespace Stralau.Gameplay
                         if (look.sqrMagnitude > 0.01f) k.npc.transform.rotation = Quaternion.Slerp(k.npc.transform.rotation, Quaternion.LookRotation(look), 4f * Time.deltaTime);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// All six against you: Ole keeps goal on the +Along line and slides along it after the ball (slowly enough that
+        /// a shot into a corner goes in), clearing it when it comes close. Of the other five the nearest two go for the
+        /// ball (the second a little slower), dribble towards your goal and shoot from about 18 m, not always on
+        /// target. The rest keep their places, shifted with the play.
+        /// </summary>
+        void ChallengeAI(GameManager gm, Vector2 bl, float hl, float hw)
+        {
+            Vector3 myGoal = Sportplatz.GoalCentre(-1);
+            Vector2 b2 = new Vector2(ball.position.x, ball.position.z);
+            Kid first = null, second = null; float d1 = float.MaxValue, d2 = float.MaxValue;
+            foreach (var k in kids)
+            {
+                if (k == keeper || k.npc.State != NpcState.Idle || gm.Talking == k.npc) continue;
+                float d = (Pos2(k.npc) - b2).sqrMagnitude;
+                if (d < d1) { second = first; d2 = d1; first = k; d1 = d; }
+                else if (d < d2) { second = k; d2 = d; }
+            }
+            foreach (var k in kids)
+            {
+                if (k.npc.State != NpcState.Idle || gm.Talking == k.npc) continue;
+                Vector3 target; float speed;
+                if (k == keeper)
+                {
+                    float y = Mathf.Clamp(bl.y * 0.8f, -GoalHalfWidthSafe, GoalHalfWidthSafe);
+                    target = Sportplatz.ToWorld(hl - 0.7f, TestKeeperAsleep ? 0f : y);
+                    speed = TestKeeperAsleep ? 0f : 2.4f;
+                    float dk = (Pos2(k.npc) - b2).magnitude;
+                    if (!TestKeeperAsleep && dk < 1.1f && resetAt < 0 && Time.time > k.nextKick)
+                    {
+                        // the save: a big clearance back up the pitch
+                        Vector3 aim = Sportplatz.ToWorld(-10f, Random.Range(-12f, 12f)) - ball.position; aim.y = 0;
+                        ball.linearVelocity = aim.normalized * Random.Range(9f, 12f) + Vector3.up * 3f;
+                        k.nextKick = Time.time + 1.2f;
+                        Audio.Sfx.Play(Audio.Sfx.Kick, ball.position, 0.6f);
+                    }
+                }
+                else if ((k == first || k == second) && resetAt < 0)
+                {
+                    Vector3 behind = ball.position - (myGoal - ball.position).normalized * 0.45f;
+                    target = behind;
+                    speed = k == first ? 4.1f : 3.3f;
+                    if ((Pos2(k.npc) - b2).magnitude < 0.75f && Time.time > k.nextKick)
+                    {
+                        Vector3 aim = myGoal - ball.position; aim.y = 0;
+                        float dist = aim.magnitude;
+                        if (dist < 18f)
+                        {
+                            // a shot, aimed somewhere across the goal mouth and sometimes past the post
+                            var spot = myGoal + (Sportplatz.ToWorld(0, Random.Range(-Sportplatz.GoalHalfWidth - 2f, Sportplatz.GoalHalfWidth + 2f)) - Sportplatz.ToWorld(0, 0));
+                            aim = spot - ball.position; aim.y = 0;
+                            ball.linearVelocity = aim.normalized * Random.Range(8.5f, 12.5f) + Vector3.up * Random.Range(0.3f, 1.8f);
+                        }
+                        else ball.linearVelocity = aim.normalized * Random.Range(5.5f, 7.5f) + Vector3.up * 0.5f;   // dribble on
+                        k.nextKick = Time.time + Random.Range(1.0f, 1.8f);
+                        Audio.Sfx.Play(Audio.Sfx.Kick, ball.position, 0.5f);
+                    }
+                }
+                else
+                {
+                    // everybody else: spread over the pitch, following the ball a little
+                    Vector2 h = new Vector2(k.home.x * 0.5f + bl.x * 0.5f, k.home.y + bl.y * 0.3f);
+                    target = Sportplatz.ToWorld(Mathf.Clamp(h.x, -hl + 4, hl - 4), Mathf.Clamp(h.y, -hw + 1, hw - 1));
+                    speed = 2.4f;
+                }
+                MoveKid(k, target, speed);
+            }
+        }
+
+        const float GoalHalfWidthSafe = Sportplatz.GoalHalfWidth - 0.6f;
+
+        void MoveKid(Kid k, Vector3 target, float speed)
+        {
+            Vector3 pos = k.npc.transform.position;
+            Vector3 to = target - pos; to.y = 0;
+            if (to.magnitude > 0.15f && speed > 0f)
+            {
+                Vector3 step = Vector3.MoveTowards(pos, new Vector3(target.x, pos.y, target.z), speed * Time.deltaTime);
+                step.y = Sportplatz.Y;
+                k.npc.transform.position = step;
+                k.npc.transform.rotation = Quaternion.Slerp(k.npc.transform.rotation, Quaternion.LookRotation(to), 10f * Time.deltaTime);
+            }
+            else
+            {
+                Vector3 look = ball.position - pos; look.y = 0;
+                if (look.sqrMagnitude > 0.01f) k.npc.transform.rotation = Quaternion.Slerp(k.npc.transform.rotation, Quaternion.LookRotation(look), 4f * Time.deltaTime);
             }
         }
 

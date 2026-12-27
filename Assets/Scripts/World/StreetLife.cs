@@ -383,6 +383,8 @@ namespace Stralau.World
             var junctions = new List<Vector2>();
             foreach (var kv in nodeUse) if (kv.Value > 1) junctions.Add(new Vector2(kv.Key.x * 0.5f, kv.Key.y * 0.5f));
             var placed = new List<Vector2>();
+            var placedDir = new List<(Vector2 c, Vector2 d)>();
+            ParkedSpots.Clear();
             int count = 0;
             foreach (var r in data.roads)
             {
@@ -394,18 +396,26 @@ namespace Stralau.World
                     float len = (b - a).magnitude;
                     if (len < 6f) continue;
                     Vector2 d = (b - a) / len, n = new Vector2(-d.y, d.x);
+                    float off = r.w / 2 - 1.05f;
+                    // a bus (2.55 m) has to get through: cars on both kerbs only if the lane between them stays 3.8 m wide,
+                    // otherwise the whole street parks on one side (the same side all along the street)
+                    bool bothSides = 2f * off - CarWidth >= BusLane;
+                    float oneSide = (Mathf.Abs(r.name.GetHashCode()) % 2 == 0) ? 1f : -1f;
                     foreach (var side in new[] { 1f, -1f })
                     {
-                        float off = r.w / 2 - 1.05f;
+                        if (!bothSides && side != oneSide) continue;
                         for (float s = 3f; s < len - 3f; s += 5.9f)
                         {
                             if (rng.NextDouble() < 0.3) continue;
                             Vector2 c = a + d * s + n * (off * side);
                             if (!Free(c, junctions, placed)) continue;
+                            if (!LaneClear(c, d, r, placedDir)) continue;
                             var model = Pick(out var make);
                             float yaw = Mathf.Atan2(d.x * side, d.y * side) * Mathf.Rad2Deg;     // parked in the driving direction of its lane
                             Car(V(c, Ground(c.x, c.y)), yaw, model, Paints[rng.Next(Paints.Length)], make);
                             placed.Add(c);
+                            placedDir.Add((c, d));
+                            ParkedSpots.Add((c, d));
                             count++;
                         }
                     }
@@ -534,6 +544,39 @@ namespace Stralau.World
             deco.Wall(head, h0, h1, top + 0.0f, top + 0.16f, 0.26f);
             Vector2 s2 = new Vector2(-toRoad.y, toRoad.x) * 0.11f;
             deco.Quad(Mats.LampOn, V(h0 - s2, top - 0.01f), V(h1 - s2, top - 0.01f), V(h1 + s2, top - 0.01f), V(h0 + s2, top - 0.01f));
+        }
+
+        public const float CarWidth = 1.95f, BusLane = 3.8f;
+        /// <summary>Every parked car: kerb position and the street direction (for the capture check of the bus lane).</summary>
+        public static readonly List<(Vector2 c, Vector2 d)> ParkedSpots = new List<(Vector2, Vector2)>();
+
+        /// <summary>
+        /// No second row: a car may not stand beside another one with less than a bus lane between them, and not inside
+        /// the carriageway of another street (streets mapped as two parallel roads would otherwise park four rows).
+        /// </summary>
+        bool LaneClear(Vector2 c, Vector2 d, RoadData own, List<(Vector2 c, Vector2 d)> placed)
+        {
+            foreach (var (pc, pd) in placed)
+            {
+                var rel = pc - c;
+                if (rel.sqrMagnitude > 9f * 9f) continue;
+                float along = Mathf.Abs(Vector2.Dot(rel, d)), across = Mathf.Abs(Vector2.Dot(rel, new Vector2(-d.y, d.x)));
+                if (along < 5.5f && across > 1.2f && across - CarWidth < BusLane) return false;   // side by side, not the next car along the kerb
+            }
+            foreach (var r in world.Data.roads)
+            {
+                if (r == own || r.area != 0 || r.bridge != 0 || !Drivable(r.hw)) continue;
+                float inner = r.w / 2 - 1.3f;               // the kerb lane of that street is fine, its middle is not
+                if (inner <= 0f) continue;
+                for (int i = 0; i + 3 < r.p.Length; i += 2)
+                {
+                    Vector2 a = new Vector2(r.p[i], r.p[i + 1]), b = new Vector2(r.p[i + 2], r.p[i + 3]);
+                    Vector2 ab = b - a;
+                    float t = Mathf.Clamp01(Vector2.Dot(c - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+                    if ((c - (a + ab * t)).sqrMagnitude < inner * inner) return false;
+                }
+            }
+            return true;
         }
 
         bool Free(Vector2 c, List<Vector2> junctions, List<Vector2> placed)

@@ -239,6 +239,37 @@ namespace Stralau.Gameplay
             }
         }
 
+        /// <summary>
+        /// You got off the boat at a shore or jetty: everyone you brought on board climbs out after you and follows
+        /// again (they are no longer counted as saved until a boat or a rescue really takes them).
+        /// </summary>
+        public void UnboardFollowers(Boat boat, Vector3 at, float yaw)
+        {
+            int k = 0;
+            foreach (var n in boat.GetComponentsInChildren<Npc>())
+            {
+                if (n.State != NpcState.Boarded) continue;
+                var off = Quaternion.Euler(0, yaw, 0) * new Vector3(((k % 3) - 1) * 0.8f, 0, -1.2f - (k / 3) * 0.9f);
+                k++;
+                n.transform.SetParent(null, true);
+                n.transform.position = at + off;
+                n.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                n.Body.Sitting = false;
+                n.Saved = false;
+                n.State = NpcState.Idle;
+                if (n.Companion) PartnerSaved = false;
+                else SavedNeighbours = Mathf.Max(0, SavedNeighbours - 1);
+                if (n.Pet != null)
+                {
+                    SavedDogs = Mathf.Max(0, SavedDogs - 1);
+                    n.Pet.Boarded = false;
+                    n.Pet.transform.SetParent(null, true);
+                    n.Pet.transform.position = at + off + new Vector3(0.5f, 0, 0);
+                }
+                n.Follow();
+            }
+        }
+
         /// <summary>Knowledge needed for the padlock code (parking space / build year), from any source.</summary>
         public void Learn(string what)
         {

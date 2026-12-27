@@ -304,17 +304,24 @@ namespace Stralau.World
             var oak = Mats.Wood;
             var black = Mats.Colored(new Color(0.12f, 0.12f, 0.13f), 0.4f);
             var green = Mats.Colored(new Color(0.16f, 0.3f, 0.28f), 0.3f);
-            // counter along the right wall: dark green front, oak top, cake display and the espresso machine
-            FixBox(solid, green, s, w - 1.0f, w - 0.35f, 0, 1.0f, 1.5f, D - 1.2f);
-            FixBox(solid, oak, s, w - 1.05f, w - 0.3f, 1.0f, 1.06f, 1.45f, D - 1.15f);
-            FixBox(solid, Mats.Glass, s, w - 1.0f, w - 0.4f, 1.06f, 1.45f, 1.6f, 3.0f);
+            // the counter stands out from the right wall, with room behind it for the barista: dark green front, oak top
+            // and the cake display; behind her the back counter with the espresso machine and the cup shelves
+            FixBox(solid, green, s, w - 2.2f, w - 1.55f, 0, 1.0f, 1.5f, D - 1.2f);
+            FixBox(solid, oak, s, w - 2.25f, w - 1.5f, 1.0f, 1.06f, 1.45f, D - 1.15f);
+            FixBox(solid, Mats.Glass, s, w - 2.2f, w - 1.6f, 1.06f, 1.45f, 1.6f, 3.0f);
             for (int i = 0; i < 6; i++)
             {
                 float cz = 1.75f + i * 0.22f;
                 var cake = Mats.Colored(i % 3 == 0 ? new Color(0.45f, 0.25f, 0.15f) : i % 3 == 1 ? new Color(0.95f, 0.88f, 0.75f) : new Color(0.85f, 0.3f, 0.35f), 0.3f);
-                FixBox(deco, cake, s, w - 0.85f, w - 0.6f, 1.1f, 1.22f, cz - 0.08f, cz + 0.08f);
+                FixBox(deco, cake, s, w - 2.05f, w - 1.8f, 1.1f, 1.22f, cz - 0.08f, cz + 0.08f);
             }
-            Coffee(deco, s, w - 0.7f, 1.06f, D - 2.0f);
+            // the till at the end of the counter
+            FixBox(deco, black, s, w - 2.0f, w - 1.7f, 1.06f, 1.2f, D - 1.9f, D - 1.55f);
+            FixBox(deco, Mats.Colored(new Color(0.3f, 0.55f, 0.75f), 0.6f), s, w - 1.98f, w - 1.72f, 1.2f, 1.38f, D - 1.75f, D - 1.72f);
+            FixBox(solid, black, s, w - 0.75f, w - 0.02f, 0, 0.95f, 1.5f, D - 1.2f);
+            FixBox(solid, oak, s, w - 0.78f, w - 0.02f, 0.95f, 1.0f, 1.45f, D - 1.15f);
+            Coffee(deco, s, w - 0.45f, 1.0f, D * 0.5f);
+            Coffee(deco, s, w - 0.45f, 1.0f, D * 0.5f - 1.6f);
             // shelves with cups behind the counter
             for (int k = 0; k < 3; k++)
             {
@@ -322,6 +329,9 @@ namespace Stralau.World
                 for (float z = 2.2f; z < D - 1.2f; z += 0.25f)
                     FixBox(deco, Mats.PaintWhite, s, w - 0.22f, w - 0.1f, 1.44f + k * 0.4f, 1.56f + k * 0.4f, z - 0.05f, z + 0.05f);
             }
+            // cups waiting on the counter
+            for (int k = 0; k < 3; k++)
+                FixBox(deco, Mats.PaintWhite, s, w - 1.98f, w - 1.88f, 1.06f, 1.16f, D * 0.5f + k * 0.3f, D * 0.5f + k * 0.3f + 0.1f);
             // tables: two by the window, three further in; a long bench with cushions on the back wall
             Table(solid, s, -w + 1.2f, 1.4f, 0.75f, oak, black, 2);
             Table(solid, s, -w + 3.2f, 1.4f, 0.75f, oak, black, 2);

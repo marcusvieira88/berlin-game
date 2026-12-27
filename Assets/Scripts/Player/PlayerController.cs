@@ -32,6 +32,11 @@ namespace Stralau.Player
         public float WaterDepth { get; private set; }
         public Transform HeadTransform { get; private set; }
         public Humanoid Model { get; private set; }
+        public bool Dancing;
+        public bool TestDance;                       // capture tests press [N]
+        public bool CanDance => danceVenue != null && !Dancing;
+        SecretParties.Venue danceVenue;
+        bool dancedOnce;
         public bool FirstPerson { get; private set; }
         /// <summary>The playground toy you are on (swing, slide, seesaw, spring rocker, climbing frame), or null.</summary>
         public Gameplay.PlayThing Playing { get; private set; }
@@ -150,6 +155,8 @@ namespace Stralau.Player
             Gameplay.Groceries.Tick(Time.deltaTime);
             if (canAct && Input.GetKeyDown(KeyCode.G)) Gameplay.Groceries.Consume();
             if (canAct && Input.GetKeyDown(KeyCode.X)) Gameplay.Groceries.Next();
+            // in a boat (the SPREEPERLE, the swan, a party boat, the paddle board): [B] gets off at a shore or jetty
+            if (InBoat && canAct && Input.GetKeyDown(KeyCode.B)) boat.Leave();
             if (InVehicle) { UpdateBreath(gm, false); lastSafeSet = false; return; }
             // on a swing, slide, seesaw...: the toy moves you; E, Space or B gets you off
             if (Playing != null)
@@ -177,6 +184,16 @@ namespace Stralau.Player
                 if (Input.GetKeyDown(KeyCode.F)) Flashlight.enabled = !Flashlight.enabled;
                 if (Input.GetKeyDown(KeyCode.V)) FirstPerson = !FirstPerson;
             }
+            // at a secret party: [N] to dance (and your partner joins in); walking off stops it
+            danceVenue = canAct && !Riding && !Swimming ? SecretParties.PartyAt(transform.position) : null;
+            if (danceVenue == null) Dancing = false;
+            else if (canAct && (Input.GetKeyDown(KeyCode.N) || TestDance))
+            {
+                TestDance = false;
+                Dancing = !Dancing;
+                if (Dancing && !dancedOnce) { dancedOnce = true; gm.Toast("You dance. For one song the water is very far away.", 3f); }
+            }
+            if (Dancing && input.sqrMagnitude > 0.01f) Dancing = false;
             // run: hold either Shift, or toggle with Tab
             if (canAct && Input.GetKeyDown(KeyCode.Tab)) RunToggle = !RunToggle;
             bool wantRun = RunToggle || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || TestRun;
@@ -383,7 +400,12 @@ namespace Stralau.Player
                 Model.Sitting = (InVehicle && !(InBoat && boat.Paddle)) || (Playing != null && PlaySeated);
                 Model.Riding = Riding && !InVehicle;
                 Model.SetVisible(!FirstPerson || InVehicle);
+                Model.DanceStyle = Dancing && !InVehicle ? danceVenue?.Key : null;
             }
+            // your partner dances with you when standing close by
+            var comp = gm.Companion;
+            if (comp != null && comp.Body != null)
+                comp.Body.DanceStyle = Dancing && comp.State == NpcState.Follow && (comp.transform.position - transform.position).sqrMagnitude < 64f ? danceVenue?.Key : null;
 
             // the wave is about to hit: the view turns to face it and looks up at the crest, and the ground shakes
             float shake = 0f;
@@ -481,6 +503,21 @@ namespace Stralau.Player
             Trail.Clear();
             lastPos = transform.position;
         }
+
+        public void ExitBoat(Vector3 at, float faceYaw)
+        {
+            if (boat == null) return;
+            boat = null;
+            transform.SetParent(null, true);
+            transform.position = at;
+            yaw = faceYaw; pitch = 0;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            cc.enabled = true;
+            Trail.Clear();
+            lastPos = transform.position;
+        }
+
+        public Boat Boat => boat;
 
         public void EnterBoat(Boat b)
         {

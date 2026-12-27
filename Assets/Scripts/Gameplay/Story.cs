@@ -118,9 +118,12 @@ namespace Stralau.Gameplay
         public const string ObjectiveFlat128 = "Search Jonas Krüger's flat 128 (Alt-Stralau 13, DG, top floor, end of the corridor).";
         public const string ObjectiveJetty = "Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you.";
 
+        /// <summary>How you got away, when it wasn't the SPREEPERLE (set by Gameplay/HideoutCast.cs); null: the boat story.</summary>
+        public static string EscapeText;
+
         public static string Win(int saved, int total, int dogs, bool partner, string partnerName) =>
-            "The SPREEPERLE pulls in alongside the THW ship. Hands reach down and haul everyone on board.\n\n" +
-            "Behind you a grey wall of water fills the Spree from bank to bank. It rolls over Stralau and over the Treptowers, and the ship rises with it.\n\n" +
+            (EscapeText ?? "The SPREEPERLE pulls in alongside the THW ship. Hands reach down and haul everyone on board.\n\n" +
+            "Behind you a grey wall of water fills the Spree from bank to bank. It rolls over Stralau and over the Treptowers, and the ship rises with it.\n\n") +
             (partner ? $"{partnerName} is next to you, soaked and shaking and alive. " : $"{partnerName} is not with you. You will look for that face on every rescue list for weeks. ") +
             $"Neighbours saved: {saved} of {total}" + (dogs > 0 ? $", plus {dogs} dog{(dogs > 1 ? "s" : "")}." : ".");
     }

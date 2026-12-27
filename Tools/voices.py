@@ -103,6 +103,14 @@ PROFILES = {
     "kid_3":    ("Sandy (English (US))", 160, 1.42, None),
     "teen_m":   ("Eddy (English (UK))", 190, 1.1, None),
     "teen_f":   ("Samantha", 192, 1.14, None),
+    # the five secret hideouts (Gameplay/HideoutCast.cs)
+    "ruediger": ("Grandpa (German (Germany))", 142, 0.96, None),
+    "jule":     ("Sandy (German (Germany))", 184, 1.08, None),
+    "kemal":    ("Rocko (German (Germany))", 166, 0.86, None),
+    "dittmar":  ("Grandpa (German (Germany))", 132, 0.8, None),
+    "paula":    ("Flo (German (Germany))", 190, 1.12, None),
+    "nele":     ("Sandy (German (Germany))", 182, 1.04, None),
+    "gerd":     ("Reed (German (Germany))", 152, 0.88, None),
 }
 
 KEEP_CAPS = {"THW", "DG", "OK"}

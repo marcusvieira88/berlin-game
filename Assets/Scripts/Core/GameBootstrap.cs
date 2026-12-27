@@ -78,6 +78,7 @@ namespace Stralau.Core
             gm.RescuePoint = RescueShipPos;
 
             cast.Build();
+            HideoutCast.Build(world, worldRoot);       // five secret places with a way off the peninsula
             gm.TotalNeighbours = cast.TotalRescuable;
 
             gm.Player = PlayerController.Spawn(cast.SpawnPos + Vector3.up * 0.05f, cast.SpawnYaw, world);
@@ -382,6 +383,13 @@ namespace Stralau.Core
             var insel = Shops.Find("Insel Cafe");
             if (insel != null && !float.IsNaN(insel.floorY))
                 yield return Shot("68_insel_cafe_people", insel.P(1.6f, 1.6f, 0.7f), insel.P(-0.8f, 1.1f, insel.depth - 1.6f));
+            var fridaS = Shops.Find("Kap Frida");
+            if (fridaS != null && !float.IsNaN(fridaS.floorY))
+            {
+                float fw2 = fridaS.width / 2;
+                yield return Shot("68b_kap_frida_barista", fridaS.P(-0.6f, 1.6f, 1.0f), fridaS.P(fw2 - 1.2f, 1.25f, fridaS.depth * 0.5f));
+                yield return Shot("68c_kap_frida_counter", fridaS.P(fw2 - 3.4f, 1.55f, fridaS.depth * 0.5f - 1.6f), fridaS.P(fw2 - 1.1f, 1.2f, fridaS.depth * 0.5f));
+            }
             if (edeka != null && !float.IsNaN(edeka.floorY))
                 yield return Shot("69_edeka_cashiers", edeka.P(0.6f, 1.7f, 5.2f), edeka.P(3.9f, 1.0f, 1.8f));
                 // the bigger market: the long aisles, and the drinks department with a fridge for every drink
@@ -520,6 +528,21 @@ namespace Stralau.Core
                 }
                 // the street doors, the stairwells, the Keller corridor, then one clue per party (84f = the BUNKER's street door)
                 char sl = 'f';
+                {
+                    // dancing at the disco: someone standing in your spot with [N] pressed (the player model is hidden in shots)
+                    var dv = SecretParties.Find("disco");
+                    if (dv != null && (only == null || "84z".StartsWith(only) || only.StartsWith("84z")))
+                    {
+                        var dpos = dv.ShotLook; dpos.y = dv.FloorY;
+                        var d1 = Humanoid.Create("Dancer you", Humanoid.Marcus); d1.transform.position = dpos; d1.DanceStyle = "disco";
+                        var d2 = Humanoid.Create("Dancer partner", Humanoid.Avgu); d2.transform.position = dpos + (dv.ShotPos - dpos).normalized * 0.2f + Vector3.Cross(Vector3.up, (dv.ShotPos - dpos).normalized) * 1.1f; d2.DanceStyle = "disco";
+                        var toCam = dv.ShotPos - dpos; toCam.y = 0;
+                        d1.transform.rotation = d2.transform.rotation = Quaternion.LookRotation(toCam);
+                        yield return new WaitForSeconds(0.3f);
+                        yield return Shot("84z_dance_disco", dpos + toCam.normalized * 5.2f + Vector3.up * 2.0f, dpos + Vector3.up * 1.0f);
+                        Destroy(d1.gameObject); Destroy(d2.gameObject);
+                    }
+                }
                 foreach (var (sn, sp, sk) in SecretParties.Shots) yield return Shot($"84{sl++}_{sn}", sp, sk);
                 foreach (var (sn, sp, sk) in PartyCast.ClueShots) yield return Shot($"84{sl++}_{sn}", sp, sk);
                 for (int k = 0; k < PartyCast.Vehicles.Count; k++)
@@ -595,16 +618,55 @@ namespace Stralau.Core
             yield return Shot("14c_ramp_from_below", L(-12, G - 2.2f, 31.5f), L(12, G + 1.2f, 31.5f), 420f);
             yield return Shot("15_shore_swans", L(44.6f, G + 1.7f, -23.5f), L(44.6f, G - 0.8f, -36f));
             yield return Shot("16_kim_mila_luna", L(93f, G + 1.6f, 11.5f), L(89.5f, G + 0.9f, 15.5f));
+            if (only == null || "16b".StartsWith(only) || only.StartsWith("16b"))
+            {
+                // the new shoes up close: two people standing on the shore path, seen from knee height
+                var fp = L(12f, G, -24.5f);
+                var a = Humanoid.Create("Feet A", Humanoid.Marcus); a.transform.position = fp; a.transform.rotation = Quaternion.Euler(0, 200f, 0);
+                var b = Humanoid.Create("Feet B", Humanoid.Avgu); b.transform.position = fp + new Vector3(0.9f, 0, 0.3f); b.transform.rotation = Quaternion.Euler(0, 160f, 0);
+                var fwd = a.transform.forward;
+                yield return Shot("16b_feet_closeup", fp + fwd * 1.6f + new Vector3(0.6f, 0.55f, 0), fp + new Vector3(0.45f, 0.15f, 0.1f));
+                yield return Shot("16c_people_full", fp + fwd * 3.2f + new Vector3(0.5f, 1.2f, 0), fp + new Vector3(0.45f, 0.9f, 0.1f));
+                // drinking: a beer to the mouth (head back), a to-go cup held, a pretzel
+                a.Drink(Humanoid.Prop.Bottle, new Color(0.12f, 0.45f, 0.18f), 4f);
+                b.Hold(Humanoid.Prop.Cup, new Color(0.16f, 0.3f, 0.28f), 999f);
+                yield return new WaitForSeconds(1.4f);
+                yield return Shot("16d_drinking", fp + fwd * 2.2f + new Vector3(0.9f, 1.5f, 0), fp + new Vector3(0.45f, 1.35f, 0.1f));
+                Destroy(a.gameObject); Destroy(b.gameObject);
+            }
             yield return Shot("17_jetty_boat", gm.BoatPoint + new Vector3(-12, 4, 10), gm.BoatPoint);
             yield return Shot("18_breach", new Vector3(-60, 30, 320), new Vector3(-150, 0, 300));
+            if (Landmarks.BarrierSegments > 0)
+            {
+                // the police barrier across the Spree just below the Elsenbrücke, the Molecule Man beyond it, the Fernsehturm on the horizon
+                var bm = Landmarks.BarrierMid;
+                yield return Shot("18b_elsen_barrier", bm - Landmarks.BarrierNormal * 32f - Landmarks.BarrierDir * 28f + Vector3.up * 9f, bm + Landmarks.BarrierDir * 8f);
+                yield return Shot("18c_molecule_man", Landmarks.MoleculeManPos + new Vector3(55f, 6f, -40f), Landmarks.MoleculeManPos + new Vector3(0, 14f, 0));
+                yield return Shot("18d_fernsehturm_from_stralau", bm + Landmarks.BarrierNormal * 92f - Landmarks.BarrierDir * 70f + Vector3.up * 24f, new Vector3(-4069f, 200f, 2958f));
+            }
             yield return Shot("19_rescue_ship", RescueShipPos + new Vector3(-120, 25, 60), RescueShipPos, 1500f);
+            {
+                // the rescue ship up close, and the banks around it: Kraftwerk Klingenberg, the cement works, the Spreepark wheel
+                var rq = Quaternion.Euler(0, 125f, 0);
+                Vector3 RS(float x, float y, float z) => RescueShipPos + rq * new Vector3(x, y, z);
+                yield return Shot("19b_rescue_ship_stern", RS(-16f, 7f, -62f), RS(0f, 5f, -12f), 1500f);
+                yield return Shot("19c_rescue_ship_bow", RS(22f, 12f, 58f), RS(0f, 6f, 0f), 1500f);
+                yield return Shot("19d_klingenberg_tanks", new Vector3(1420f, G + 6f, -560f), new Vector3(1640f, G + 22f, -560f), 1500f);
+                yield return Shot("19e_klingenberg_chimney_cement", new Vector3(1560f, G + 14f, -700f), new Vector3(1830f, G + 45f, -600f), 1500f);
+                yield return Shot("19f_spreepark_wheel", new Vector3(1262f, G + 4f, -842f), new Vector3(1330f, G + 22f, -952f), 1500f);
+                yield return Shot("19g_riverside_aerial", new Vector3(1060f, G + 120f, -380f), new Vector3(1520f, G, -720f), 1500f);
+            }
             yield return Shot("20_wave_over_the_roofs", h13.World(-10f, YR + 30f, 25f), new Vector3(-260, 10, -40), GameManager.Duration - 9f);
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
-            if (only != null) { if (only == "move") yield return MoveTest(dir, gm); Application.Quit(); yield break; }
+            yield return HideoutCast.Shots(Shot);      // the five secret hideouts (93a…)
+            if (only == null || only.StartsWith("92")) yield return FootballMatch.Shots(Shot);   // the football challenge (92a…)
+            if (only != null) { if (only == "move") yield return MoveTest(dir, gm); if (only == "hideout") yield return HideoutCast.Test(dir, gm); if (only == "football") yield return FootballMatch.Test(dir, gm); Application.Quit(); yield break; }
             yield return LiftTest(dir, gm);
             yield return MoveTest(dir, gm);
             yield return PartyTest(dir, gm);
             yield return StoryTest(dir, gm);
+            yield return HideoutCast.Test(dir, gm);
+            yield return FootballMatch.Test(dir, gm);   // you against the kids, first to 3
             // the end: stand on Alt-Stralau as the wave comes, let it hit (the view turns to it), then the flood screen
             {
                 var pc = gm.Player;
@@ -1084,6 +1146,113 @@ namespace Stralau.Core
                     why = $"river pier {atPier}, jetty {atJetty}, open water free {open}";
                 }
                 log.AppendLine($"boat collisions: {why}, {WorldBuilder.RiverPiers.Count} river piers -> {(okB ? "OK" : "FAIL")}");
+            }
+            // 3i) getting off a boat like off the bike: a paddle board at the shore lets you step onto land, then back on;
+            //     out on open water it refuses
+            {
+                bool okX = false; string whyX = "no paddle board";
+                if (Boat.Sups.Count > 0)
+                {
+                    var b = Boat.Sups[0];
+                    var useB = b.GetComponentInChildren<Interactable>();
+                    pc.enabled = false; cc.enabled = false; pc.transform.position = b.transform.position + Vector3.up * 1f; Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                    useB.OnUse();
+                    yield return new WaitForSeconds(0.3f);
+                    bool boarded = pc.InBoat;
+                    bool spot = b.LandingSpot(out var landAt, out _);
+                    b.Leave();
+                    yield return new WaitForSeconds(0.4f);
+                    float wLvl = gm.Flood.LevelAt(pc.transform.position);
+                    bool off = !pc.InBoat && cc.enabled && pc.transform.position.y > wLvl - 0.2f && !b.Driving;
+                    var offAt = pc.transform.position;
+                    useB.OnUse();
+                    yield return new WaitForSeconds(0.3f);
+                    bool again = pc.InBoat;
+                    b.Leave();
+                    yield return new WaitForSeconds(0.3f);
+                    if (pc.InBoat) { b.Leave(); }
+                    if (pc.InBoat) { pc.ExitBoat(Site.ToWorld(20f, Site.GroundY + 0.1f, 50f), 0f); }     // never leave the next tests on the water
+                    okX = boarded && spot && off && again && !b.Driving;
+                    whyX = $"boarded {boarded}, landing spot {spot} ({Vector3.Distance(landAt, b.transform.position):0.0} m), off on land {off} at y {offAt.y:0.00} (water {wLvl:0.00}), boarded again {again}{(spot ? "" : ", " + Boat.LastLandingWhy)}";
+                }
+                log.AppendLine($"boat exit: {whyX} -> {(okX ? "OK" : "FAIL")}");
+            }
+            // 3l) parked cars never stand two side by side with less than a bus lane between them
+            {
+                int pairs = 0; float narrowest = 99f;
+                var spots = StreetLife.ParkedSpots;
+                for (int i = 0; i < spots.Count; i++)
+                    for (int j = i + 1; j < spots.Count; j++)
+                    {
+                        var rel = spots[j].c - spots[i].c;
+                        if (rel.sqrMagnitude > 81f) continue;
+                        var d = spots[i].d;
+                        float along = Mathf.Abs(Vector2.Dot(rel, d)), across = Mathf.Abs(Vector2.Dot(rel, new Vector2(-d.y, d.x)));
+                        if (along < 4.5f && across > 1.2f) { pairs++; narrowest = Mathf.Min(narrowest, across - StreetLife.CarWidth); }
+                    }
+                bool okP = spots.Count > 60 && (pairs == 0 || narrowest >= StreetLife.BusLane - 0.05f);
+                log.AppendLine($"parked cars: {spots.Count}, {pairs} side-by-side pairs, narrowest lane between them {(pairs == 0 ? "-" : narrowest.ToString("0.00"))} m (bus needs {StreetLife.BusLane}) -> {(okP ? "OK" : "FAIL")}");
+            }
+            // 3m) drinking: buy a Flat White over the counter, [G]: the cup goes to the mouth, then it is gone
+            {
+                Groceries.Buy("flatwhite");
+                while (Groceries.Selected != null && Groceries.Selected.Id != "flatwhite") Groceries.Next();
+                bool bought = Groceries.InBag("flatwhite") > 0;
+                bool drank = Groceries.Consume();
+                yield return new WaitForSeconds(0.9f);
+                bool inHand = pc.Model != null && pc.Model.HoldingSomething;
+                yield return new WaitForSeconds(2.5f);
+                bool gone = pc.Model != null && !pc.Model.HoldingSomething;
+                bool okDr = bought && drank && inHand && gone;
+                log.AppendLine($"drinking: bought {bought}, drank {drank}, cup in hand {inHand}, put away after {gone} -> {(okDr ? "OK" : "FAIL")}");
+            }
+            // 3n) the barrier below the Elsenbrücke stops boats, and the Molecule Man stands in the river below it
+            {
+                bool okL = false; string whyL = "no barrier";
+                if (Landmarks.BarrierSegments > 0 && Boat.Sups.Count > 0)
+                {
+                    var b = Boat.Sups[0];
+                    bool blocks = b.WouldHit(Landmarks.BarrierMid, 0.3f);
+                    bool mm = Landmarks.MoleculeManPos != Vector3.zero && world.GroundAt(Landmarks.MoleculeManPos.x, Landmarks.MoleculeManPos.z) < Site.GroundY - 1f;
+                    okL = blocks && mm && Landmarks.BarrierSegments > 20;
+                    whyL = $"{Landmarks.BarrierSegments} floats, a boat at the barrier hits it {blocks}, Molecule Man in the river {mm}";
+                }
+                log.AppendLine($"river barrier: {whyL} -> {(okL ? "OK" : "FAIL")}");
+            }
+            // 3j) the rain stops under any roof: in flat 407, in the loft factory, not out on the street
+            {
+                bool flat = Atmosphere.RoofAbove(h13.World(-4.6f, Site.LevelY(4) + 1.6f, 5.2f), pc.transform);
+                bool loft = Factories.Points.TryGetValue("loft corridor 1", out var lc) && Atmosphere.RoofAbove(lc + Vector3.up * 1.6f, pc.transform);
+                bool street = Atmosphere.RoofAbove(Site.ToWorld(20f, Site.GroundY + 1.7f, 50f), pc.transform);
+                bool loftOut = Factories.Points.TryGetValue("loft street", out var ls) && Atmosphere.RoofAbove(ls + Vector3.up * 1.7f, pc.transform);
+                bool okR = flat && loft && !street && !loftOut;
+                log.AppendLine($"rain shelter: flat 407 {flat}, loft corridor {loft}, street {street}, outside the loft {loftOut} -> {(okR ? "OK" : "FAIL")}");
+            }
+            // 3k) dancing at a party: [N] on the disco floor starts it, walking stops it, and outside a party it does nothing
+            {
+                var dv = SecretParties.Find("disco");
+                bool okD = false; string whyD = "no disco";
+                if (dv != null)
+                {
+                    pc.enabled = false; cc.enabled = false; pc.transform.position = dv.Centre + Vector3.up * 0.1f; Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    pc.TestDance = true;
+                    yield return new WaitForSeconds(0.5f);
+                    bool dancing = pc.Dancing && pc.Model != null && pc.Model.DanceStyle == "disco";
+                    pc.TestInput = Vector3.forward;
+                    yield return new WaitForSeconds(0.3f);
+                    pc.TestInput = null;
+                    bool stopped = !pc.Dancing;
+                    pc.enabled = false; cc.enabled = false; pc.transform.position = Site.ToWorld(20f, Site.GroundY + 0.1f, 50f); Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.2f);
+                    pc.TestDance = true;
+                    yield return new WaitForSeconds(0.3f);
+                    bool outside = !pc.Dancing;
+                    pc.TestDance = false;
+                    okD = dancing && stopped && outside;
+                    whyD = $"dancing on the disco floor {dancing}, walking stops it {stopped}, nothing outside a party {outside}";
+                }
+                log.AppendLine($"dance: {whyD} -> {(okD ? "OK" : "FAIL")}");
             }
             // 3h) the factory lofts: every floor, four people at home, and the corten stair tower can be climbed
             {

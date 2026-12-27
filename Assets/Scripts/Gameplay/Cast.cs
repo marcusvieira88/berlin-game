@@ -216,11 +216,17 @@ namespace Stralau.Gameplay
                 all.Add(n);
             }
             string score() => $"{Football.TeamName[0]} {match.Score[0]} : {match.Score[1]} {Football.TeamName[1]}";
-            all[0].Greeting = () => "Hey! You want to play? Come on Blau, we need somebody, we are losing!";
+            const string finnLost = "Go away! You lost. We don't like you. We stay here with Mama and Papa.";
+            const string leonieLost = "Loser, loser! We don't like you. Go away.";
+            const string brandtWon = "You beat all six of them? ...Then they chose. We go where the children go. Lead the way.";
+            all[0].Greeting = () => match.ChallengeDone && !match.PlayerWon ? finnLost : "Hey! You want to play? Come on Blau, we need somebody, we are losing!";
+            all[0].Options.Add(new DialogueOption("A match: me against all of you, first to 3. If I win, you all come with me to the boat.", () =>
+                "You against ALL of us? Haha, okay! Ole goes in goal. But if you lose, we stay here and you go away! Kick-off!",
+                () => match.StartChallenge(), () => !match.Challenge && !match.ChallengeDone, false, true));
             all[0].Options.Add(new DialogueOption("Shouldn't you get away from the water?", () =>
                 "Mama says the water won't come up to the Sportplatz. And the game isn't finished! Next goal wins.", null, null, true));
             all[0].Options.Add(new DialogueOption("What's the score?", () => "It's " + score() + ". But Leonie cheats.", null, null, false));
-            all[3].Greeting = () => "You're on Blau? Then you lose! Haha. Rot is the best!";
+            all[3].Greeting = () => match.ChallengeDone && !match.PlayerWon ? leonieLost : "You're on Blau? Then you lose! Haha. Rot is the best!";
             all[3].Options.Add(new DialogueOption("Your parents should take you somewhere safe.", () =>
                 "They said we stay together, all of us, and that it's okay. Papa is sitting over there. Can we play now?", null, null, true));
             for (int i = 0; i < all.Count; i++)
@@ -245,12 +251,17 @@ namespace Stralau.Gameplay
                 BeardColor = new Color(0.1f, 0.08f, 0.06f), Top = new Color(0.15f, 0.16f, 0.2f), Pants = new Color(0.25f, 0.27f, 0.3f),
             }, bench + new Vector3(Sportplatz.Along.x, 0, Sportplatz.Along.y) * 1.2f, faceYaw, false);
             brandt.Rescuable = demir.Rescuable = false;
+            match.Parents.Add(brandt); match.Parents.Add(demir);
             SitOnBench(brandt); SitOnBench(demir);
-            brandt.Greeting = () => "Look at them. They haven't been this happy in weeks. Let them play.";
+            match.AfterMatchLines.Add((all[0], finnLost)); match.AfterMatchLines.Add((all[3], leonieLost)); match.AfterMatchLines.Add((brandt, brandtWon));
+            brandt.Greeting = () => match.ChallengeDone && match.PlayerWon ? brandtWon
+                : "Look at them. They haven't been this happy in weeks. Let them play.";
             brandt.Options.Add(new DialogueOption("There's a boat. The children could come with us.", () =>
                 "No. We talked about it this morning, all the parents. We stay together. I won't have them terrified in a little boat in that storm. Let them finish their game.", null, null, true));
             brandt.Options.Add(new DialogueOption("The wave will reach the Sportplatz too.", () =>
                 "I know. They don't. That's how I want it. Go, please. And thank you for asking.", null, null, true));
+            demir.Options.Add(new DialogueOption("They beat... no, I beat them. They want to come with me.", () =>
+                "Then we come too. A promise to a child is a promise. Murat Demir doesn't break promises. Katrin, get up, we're going.", null, () => match.ChallengeDone && match.PlayerWon && demir.State != NpcState.Follow, true));
             demir.Greeting = () => "Emir! Pass the ball, Finn is free! ... Ah, hello. Sit, if you want. The best seat on Stralau.";
             demir.Options.Add(new DialogueOption("Please, Herr Demir, take Emir and come with us.", () =>
                 "My father came to Berlin in 1971 with one suitcase. Stralau is our home. We stay, together. Whatever happens.", null, null, true));
@@ -292,6 +303,8 @@ namespace Stralau.Gameplay
             var ingrid = PersonW("Ingrid", "Ingrid, 66 · staying", Old(true, new Color(0.75f, 0.55f, 0.3f), new Color(0.85f, 0.8f, 0.7f), 1.64f),
                 fp + (frida != null ? new Vector3(frida.u.x, 0, frida.u.y) * -2.6f : Vector3.right * 2.6f), fyaw - 90f, false);
             klaus.Body.Sitting = ingrid.Body.Sitting = true;
+            klaus.Body.Hold(Humanoid.Prop.WineGlass, new Color(0.95f, 0.88f, 0.5f), 11f);
+            ingrid.Body.Hold(Humanoid.Prop.WineGlass, new Color(0.95f, 0.88f, 0.5f), 13f);
             klaus.Group = ingrid.Group = new List<Npc> { klaus, ingrid };
             klaus.Greeting = () => "Prost! The waiter has gone, so it is self-service now. Want a glass? It's a good Riesling.";
             klaus.Options.Add(new DialogueOption("You have to leave, right now. The wave is coming.", () =>
@@ -483,6 +496,38 @@ namespace Stralau.Gameplay
         {
             var grey = new Color(0.82f, 0.82f, 0.8f);
 
+            // ---- Kap Frida: Nele at the espresso machine, still serving, and a regular waiting for his cup
+            var frida = Shops.Find("Kap Frida");
+            if (frida != null && !float.IsNaN(frida.floorY))
+            {
+                float fw = frida.width / 2, FD = frida.depth;
+                var intoRoom = -frida.u;
+                var nele = Npc.Create("Nele", "Nele, 27 · barista at Kap Frida · staying", new Look
+                {
+                    Height = 1.66f, Build = 0.9f, Woman = true, Skin = new Color(0.94f, 0.82f, 0.72f), Hair = Hair.Bun, HairColor = new Color(0.75f, 0.45f, 0.25f),
+                    Top = new Color(0.15f, 0.15f, 0.16f), ShortSleeves = true, Pants = new Color(0.22f, 0.22f, 0.25f), Apron = true, ApronColor = new Color(0.16f, 0.3f, 0.28f),
+                    Earrings = true, Shoes = new Color(0.9f, 0.9f, 0.88f),
+                }, frida.P(fw - 1.12f, 0f, FD * 0.5f - 0.3f), Mathf.Atan2(intoRoom.x, intoRoom.y) * Mathf.Rad2Deg, people);
+                nele.Rescuable = false;
+                nele.gameObject.AddComponent<Barista>().Init(Mathf.Atan2(frida.u.x, frida.u.y) * Mathf.Rad2Deg);
+                nele.Greeting = () => "Hi! Yes, we're open. The boss went home, but the machine is warm and somebody has to make the coffee. What can I get you?";
+                nele.Options.Add(new DialogueOption("A Flat White, please. (3,90 €)", () => "One Flat White. Oat or normal? Doesn't matter today. There you go, careful, it's hot.", () => Groceries.Buy("flatwhite")));
+                nele.Options.Add(new DialogueOption("A Cappuccino. (3,60 €)", () => "Cappuccino with a heart on top. Because why not, on a day like this.", () => Groceries.Buy("cappuccino")));
+                nele.Options.Add(new DialogueOption("A slice of cake. (4,20 €)", () => "Take the chocolate one. Frida baked it this morning. It shouldn't go to the fish.", () => Groceries.Buy("kuchen")));
+                nele.Options.Add(new DialogueOption("Why are you still working?", () =>
+                    "Because people keep coming in. Everybody wants one last normal thing. A coffee is a normal thing. When the water's at the door, I'll go up on the roof.", null, null, true));
+                var gerd = Npc.Create("Gerd", "Gerd, 58 · a regular at Kap Frida · staying", new Look
+                {
+                    Height = 1.8f, Build = 1.05f, Belly = 0.4f, Skin = new Color(0.88f, 0.72f, 0.62f), Hair = Hair.Short, HairColor = grey, Glasses = true,
+                    Top = new Color(0.35f, 0.38f, 0.45f), Pants = new Color(0.2f, 0.2f, 0.22f),
+                }, frida.P(fw - 2.85f, 0f, FD * 0.5f), Mathf.Atan2(frida.u.x, frida.u.y) * Mathf.Rad2Deg, people);
+                gerd.Rescuable = false;
+                gerd.Body.Hold(Humanoid.Prop.Cup, new Color(0.16f, 0.3f, 0.28f), 7f);
+                gerd.Greeting = () => "Morning. Every day at this counter since 2009, a Flat White, extra hot. Not stopping now.";
+                gerd.Options.Add(new DialogueOption("The flood is coming. Come with us.", () =>
+                    "After this cup. ...And maybe after the next one. Nele makes them too good. Go, go, I'll find my way.", null, null, true));
+            }
+
             // ---- Insel Cafe: the old Turkish couple who have run it for decades, and their oldest regular
             var cafe = Shops.Find("Insel Cafe");
             if (cafe != null && !float.IsNaN(cafe.floorY))
@@ -505,6 +550,9 @@ namespace Stralau.Gameplay
                 huseyin.Options.Add(new DialogueOption("Why won't you come to the boat?", () =>
                     "Look at him, Herr Albrecht, by the window. Ninety years. Every morning one Kaffee, one Schrippe, the newspaper. Who sits with him if we go?", null, null, true));
                 ayse.Greeting = () => "Otur, evladım, sit. Eat something. Nobody saves anybody on an empty stomach.";
+                huseyin.Options.Add(new DialogueOption("A Kaffee, please. (2,20 €)", () => "Filterkaffee, fresh pot. Two euro twenty. Put your money away, today it's on the house. No? Okay, okay.", () => Groceries.Buy("kaffee")));
+                ayse.Options.Add(new DialogueOption("A çay, please. (1,20 €)", () => "Çay, in a proper glass, two sugar. Drink while it's hot, canım.", () => Groceries.Buy("cay")));
+                ayse.Options.Add(new DialogueOption("A Pfannkuchen. (1,60 €)", () => "With plum jam, the last tray. Take it. Sugar is good for running.", () => Groceries.Buy("pfannkuchen")));
                 ayse.Options.Add(new DialogueOption("Please, come with us. There's still time.", () =>
                     "Our children are in Antalya, safe, thank God. We are old, canım. Take a Pfannkuchen for the road, and go. Go! Allah korusun.", null, null, true));
 
@@ -1275,6 +1323,7 @@ namespace Stralau.Gameplay
             foreach (var t in Passerby.RunnerLinesM) Audio.Voice.Want("runner_m", t);
             foreach (var t in Passerby.RunnerLinesF) Audio.Voice.Want("runner_f", t);
             StreetFamilies.WantVoiceLines();
+            if (Football.I != null) foreach (var (fn, ft) in Football.I.AfterMatchLines) Audio.Voice.Want(fn.Voice, ft);
 
             void Everyone()
             {

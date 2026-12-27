@@ -120,11 +120,31 @@ namespace Stralau.Gameplay
             // rain follows the camera and stops under a roof
             rain.transform.position = pp + Vector3.up * 14f;
             var em = rain.emission;
-            bool sheltered = underground || indoors;
+            // any roof over your head (factory halls, shops, the church, cellars, a boat cabin) keeps the rain off,
+            // not only the flats of Alt-Stralau 13
+            if (player && Time.frameCount % 4 == 0) roofOver = RoofAbove(pp, player.transform);
+            bool sheltered = underground || indoors || roofOver;
             float rate = sheltered ? 0f : Mathf.Lerp(300f, 4500f, storm);
             em.rateOverTime = rate;
             if (sheltered && rain.particleCount > 0) rain.Clear();
-            rainAudio.volume = Mathf.Lerp(0.06f, 0.3f, storm) * (underground ? 0.15f : indoors ? 0.4f : 1f);
+            rainAudio.volume = Mathf.Lerp(0.06f, 0.3f, storm) * (underground ? 0.15f : indoors || roofOver ? 0.4f : 1f);
+        }
+
+        bool roofOver;
+        static readonly RaycastHit[] roofHits = new RaycastHit[8];
+        /// <summary>Is there something solid (not a tree, not you) between the camera and the sky?</summary>
+        public static bool RoofAbove(Vector3 from, Transform self)
+        {
+            // cast down from the sky: roofs face up and mesh colliders are only hit from the front
+            int n = Physics.RaycastNonAlloc(from + Vector3.up * 80f, Vector3.down, roofHits, 79.7f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = roofHits[i].collider;
+                if (c == null || c.transform.IsChildOf(self)) continue;
+                if (c is TerrainCollider) continue;
+                return true;
+            }
+            return false;
         }
     }
 }

@@ -17,6 +17,8 @@ namespace Stralau.Gameplay
             public float Price, Beer, Stamina;
             public Color Color;
             public bool Bottle = true;
+            public Characters.Humanoid.Prop Prop = Characters.Humanoid.Prop.Bottle;   // what your character holds while having it
+            public bool Cafe;                                                           // sold over a café counter, not on the EDEKA shelves
         }
 
         public static readonly Product[] Products =
@@ -35,11 +37,35 @@ namespace Stralau.Gameplay
                           Line = "Cola. Sugar, bubbles, a burp. Better." },
             new Product { Id = "wasser", Name = "Wasser", Verb = "drink", Price = 0.39f, Stamina = 100f, Color = new Color(0.4f, 0.65f, 0.95f),
                           Line = "Still water. You were thirstier than you thought." },
-            new Product { Id = "brezel", Name = "Brezel", Verb = "eat", Price = 0.79f, Stamina = 25f, Color = new Color(0.62f, 0.36f, 0.14f), Bottle = false,
+            new Product { Id = "brezel", Name = "Brezel", Verb = "eat", Price = 0.79f, Stamina = 25f, Color = new Color(0.62f, 0.36f, 0.14f), Bottle = false, Prop = Characters.Humanoid.Prop.Food,
                           Line = "A warm Brezel from Schäfer's. Salt on your fingers." },
-            new Product { Id = "chips", Name = "Chips", Verb = "eat", Price = 1.49f, Stamina = 15f, Color = new Color(0.95f, 0.75f, 0.15f), Bottle = false,
+            new Product { Id = "chips", Name = "Chips", Verb = "eat", Price = 1.49f, Stamina = 15f, Color = new Color(0.95f, 0.75f, 0.15f), Bottle = false, Prop = Characters.Humanoid.Prop.Food,
                           Line = "Paprika chips. Loud crunching while the world ends." },
+            // over the counter at Kap Frida and the Insel Cafe
+            new Product { Id = "flatwhite", Name = "Flat White", Verb = "drink", Price = 3.90f, Stamina = 45f, Color = new Color(0.16f, 0.3f, 0.28f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.Cup, Line = "Flat White from Kap Frida. Velvet milk, strong coffee. Your hands stop shaking." },
+            new Product { Id = "cappuccino", Name = "Cappuccino", Verb = "drink", Price = 3.60f, Stamina = 40f, Color = new Color(0.16f, 0.3f, 0.28f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.Cup, Line = "Cappuccino, cocoa on the foam. Warm, for a minute." },
+            new Product { Id = "kuchen", Name = "Kuchen", Verb = "eat", Price = 4.20f, Stamina = 30f, Color = new Color(0.45f, 0.25f, 0.15f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.Food, Line = "A slice of chocolate cake. If this is the last cake, it was a good one." },
+            new Product { Id = "kaffee", Name = "Kaffee", Verb = "drink", Price = 2.20f, Stamina = 35f, Color = new Color(0.85f, 0.55f, 0.35f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.Cup, Line = "Filterkaffee from the Insel Cafe. Hot, black, honest." },
+            new Product { Id = "cay", Name = "Çay", Verb = "drink", Price = 1.20f, Stamina = 30f, Color = new Color(0.6f, 0.2f, 0.08f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.TeaGlass, Line = "Ayşe's çay in a tulip glass, two sugar cubes. Afiyet olsun." },
+            new Product { Id = "pfannkuchen", Name = "Pfannkuchen", Verb = "eat", Price = 1.60f, Stamina = 30f, Color = new Color(0.85f, 0.6f, 0.3f), Bottle = false, Cafe = true,
+                          Prop = Characters.Humanoid.Prop.Food, Line = "A Pfannkuchen with plum jam. Sugar all down your front." },
         };
+
+        /// <summary>Bought over a café counter: straight into your bag, paid on the spot.</summary>
+        public static void Buy(string id)
+        {
+            var p = Find(id); var gm = GameManager.I;
+            if (p == null) return;
+            if (BasketCount + BagCount >= 12) { gm?.Toast("Your hands are full. Drink something first."); return; }
+            bag[p.Id] = InBag(p.Id) + 1;
+            if (gm && gm.Player) Audio.Sfx.Play(Audio.Sfx.Beep, gm.Player.transform.position, 0.6f);
+            gm?.Toast($"{p.Name}, {Euro(p.Price)}, paid. [G] to {p.Verb} it, here or on the way.", 4f);
+        }
 
         public static Product Find(string id) => Products.FirstOrDefault(p => p.Id == id);
 
@@ -141,7 +167,13 @@ namespace Stralau.Gameplay
             gm?.Toast(p.Line + extra, 3.5f);
             if (pc)
             {
-                Audio.Sfx.Play(p.Bottle ? Gulp : Crunch, pc.transform.position, 0.8f);
+                // your character really has it: the bottle, cup or snack goes up to the mouth; with a beer your partner
+                // raises one too if standing close by
+                if (pc.Model != null) pc.Model.Drink(p.Prop, p.Color);
+                var comp = gm.Companion;
+                if (p.Beer > 0 && comp != null && comp.Body != null && (comp.transform.position - pc.transform.position).sqrMagnitude < 25f)
+                    comp.Body.Drink(Characters.Humanoid.Prop.Bottle, p.Color, 3f);
+                Audio.Sfx.Play(p.Bottle || p.Prop != Characters.Humanoid.Prop.Food ? Gulp : Crunch, pc.transform.position, 0.8f);
                 if (p.Bottle) DropBottle(pc.transform, p);
             }
             return true;

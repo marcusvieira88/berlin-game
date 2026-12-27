@@ -48,11 +48,12 @@ namespace Stralau.Characters
     /// </summary>
     public class Humanoid : MonoBehaviour
     {
-        public Transform Body, Head, ArmL, ArmR, LegL, LegR, KneeL, KneeR;
+        public Transform Body, Head, ArmL, ArmR, LegL, LegR, KneeL, KneeR, ElbowL, ElbowR;
         public Look Look;
         public float Speed;                 // set by the owner (m/s), drives the walk cycle
         public bool Talking, Sitting, Swimming, Riding;
-        public bool Reading;                // seated, holding a newspaper open in front of the chest with both hands
+        public bool Reading;
+        public string DanceStyle;           // set while dancing at a party (techno, jazz, disco, samba, gala); null otherwise                // seated, holding a newspaper open in front of the chest with both hands
         public Transform LookTarget;
         float phase, nod;
         Vector3 lastPos;
@@ -140,16 +141,7 @@ namespace Stralau.Characters
                     Part(leg, PrimitiveType.Capsule, new Vector3(0, -0.25f, 0), new Vector3(0.12f, 0.24f, 0.12f), skin, "thigh");
                     Part(knee, PrimitiveType.Capsule, new Vector3(0, -0.2f, -0.01f), new Vector3(0.085f, 0.22f, 0.095f), skin, "calf");
                 }
-                if (L.ChunkyShoes)
-                {
-                    Part(knee, PrimitiveType.Capsule, new Vector3(0, -0.395f, 0.05f), new Vector3(0.15f, 0.17f, 0.11f), shoes, "shoe", new Vector3(90, 0, 0));
-                    Part(knee, PrimitiveType.Cube, new Vector3(0, -0.445f, 0.05f), new Vector3(0.16f, 0.035f, 0.31f), Mats.Colored(new Color(0.86f, 0.84f, 0.78f), 0.2f), "sole");
-                }
-                else
-                {
-                    Part(knee, PrimitiveType.Capsule, new Vector3(0, -0.41f, 0.05f), new Vector3(0.11f, 0.15f, 0.08f), shoes, "shoe", new Vector3(90, 0, 0));
-                    Part(knee, PrimitiveType.Cube, new Vector3(0, -0.445f, 0.05f), new Vector3(0.11f, 0.02f, 0.27f), Mats.Colored(L.Shoes * 0.6f, 0.2f), "sole");
-                }
+                Foot(knee, shoes, L.ChunkyShoes ? Mats.Colored(new Color(0.86f, 0.84f, 0.78f), 0.2f) : Mats.Colored(L.Shoes * 0.55f, 0.2f), L.ChunkyShoes, L.Skirt ? skin : pants);
             }
             if (L.Skirt) Part(Body, PrimitiveType.Cylinder, new Vector3(0, -0.2f, 0), new Vector3(0.42f, 0.22f, 0.3f), pants, "skirt");
 
@@ -312,14 +304,18 @@ namespace Stralau.Characters
                 if (L.SleeveTrim.HasValue)
                     Part(arm, PrimitiveType.Cylinder, new Vector3(side * 0.02f, -0.27f, 0), new Vector3(0.118f, 0.02f, 0.118f), Mats.Colored(L.SleeveTrim.Value, 0.15f), "cuff");
                 float fore = woman ? 0.075f : 0.085f;
-                Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.03f, -0.43f, 0.01f), new Vector3(fore, 0.165f, fore), L.ShortSleeves ? skin : top, "lower", new Vector3(-4f, 0, 0));
-                Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.03f, -0.63f, 0.012f), new Vector3(0.07f, 0.07f, 0.035f), skin, "hand");
-                Part(arm, PrimitiveType.Capsule, new Vector3(side * 0.03f, -0.6f, 0.035f), new Vector3(0.022f, 0.035f, 0.022f), skin, "thumb", new Vector3(-30f, 0, 0));
+                // the elbow: forearm, hand and thumb turn on their own pivot (drinking, holding a cup)
+                var elbow = Pivot(arm, new Vector3(side * 0.025f, -0.29f, 0), "Elbow");
+                if (arm == ArmL) ElbowL = elbow; else ElbowR = elbow;
+                Part(elbow, PrimitiveType.Sphere, new Vector3(side * 0.003f, 0f, 0.003f), new Vector3(fore * 1.05f, fore * 1.05f, fore * 1.05f), L.ShortSleeves ? skin : top, "elbow");
+                Part(elbow, PrimitiveType.Capsule, new Vector3(side * 0.005f, -0.14f, 0.01f), new Vector3(fore, 0.165f, fore), L.ShortSleeves ? skin : top, "lower", new Vector3(-4f, 0, 0));
+                Part(elbow, PrimitiveType.Capsule, new Vector3(side * 0.005f, -0.34f, 0.012f), new Vector3(0.07f, 0.07f, 0.035f), skin, "hand");
+                Part(elbow, PrimitiveType.Capsule, new Vector3(side * 0.005f, -0.31f, 0.035f), new Vector3(0.022f, 0.035f, 0.022f), skin, "thumb", new Vector3(-30f, 0, 0));
             }
-            if (L.Cane) Part(ArmR, PrimitiveType.Cylinder, new Vector3(0.05f, -0.98f, 0.08f), new Vector3(0.025f, 0.36f, 0.025f), Mats.Wood, "cane");
+            if (L.Cane) Part(ElbowR, PrimitiveType.Cylinder, new Vector3(0.025f, -0.69f, 0.08f), new Vector3(0.025f, 0.36f, 0.025f), Mats.Wood, "cane");
 
             // one mesh per moving part instead of dozens of primitives: far fewer draw calls
-            foreach (var pivot in new[] { Body, hp, ArmL, ArmR, LegL, LegR, KneeL, KneeR }) Merge(pivot);
+            foreach (var pivot in new[] { Body, hp, ArmL, ArmR, ElbowL, ElbowR, LegL, LegR, KneeL, KneeR }) Merge(pivot);
 
             foreach (var mr in GetComponentsInChildren<MeshRenderer>())
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -417,6 +413,9 @@ namespace Stralau.Characters
             float swing = Mathf.Clamp(Speed * 14f, 0f, 38f);
             float s = Mathf.Sin(phase);
 
+            // a relaxed elbow by default; sitting rests the forearms on the lap, riding reaches for the bars
+            float elbowBend = Riding ? -25f : Sitting ? -40f : Swimming ? -5f : -8f - Mathf.Clamp01(Speed / 3f) * 12f;
+            if (ElbowL) ElbowL.localRotation = ElbowR.localRotation = Quaternion.Euler(elbowBend, 0, 0);
             if (Riding)
             {
                 // on a bike: hips on the saddle, leaning to the handlebar, pedalling with the speed
@@ -452,6 +451,7 @@ namespace Stralau.Characters
                 ArmL.localRotation = Quaternion.Euler(-150f + s * 40f, 0, 0);
                 ArmR.localRotation = Quaternion.Euler(-150f - s * 40f, 0, 0);
             }
+            else if (DanceStyle != null && Speed < 0.4f) Dance(DanceStyle);
             else
             {
                 Body.localRotation = Quaternion.identity;
@@ -468,6 +468,7 @@ namespace Stralau.Characters
                 ArmR.localRotation = Quaternion.Euler(s * swing * 0.8f, 0, armOut);
             }
 
+            float headTilt = DrinkPose();
             // head: nod while talking, otherwise look towards the target
             nod = Talking ? Mathf.Sin(Time.time * 7f) * 4f : Mathf.MoveTowards(nod, 0, 30f * dt);
             Quaternion headRot = Quaternion.Euler(nod, 0, 0);
@@ -479,7 +480,177 @@ namespace Stralau.Characters
                 float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -25f, 25f);
                 headRot = Quaternion.Euler(pitch + nod, yaw, 0);
             }
+            if (headTilt != 0f) headRot = Quaternion.Euler(headTilt, 0, 0);
             Head.localRotation = Quaternion.Slerp(Head.localRotation, headRot, 6f * dt);
+        }
+
+        // ------------------------------------------------------------------ drinking and eating
+        public enum Prop { Bottle, Cup, TeaGlass, WineGlass, Food }
+        GameObject prop;
+        Prop propKind;
+        float sipStart = -99f, sipDur = 2.6f, sipEvery, nextSip;
+        bool keepProp;
+        public bool HoldingSomething => prop != null;
+
+        /// <summary>
+        /// Drink (or eat) once: the bottle, cup or snack appears in the right hand, goes up to the mouth (the head tips
+        /// back for a bottle or a glass), comes down again and is gone.
+        /// </summary>
+        public void Drink(Prop kind, Color colour, float seconds = 2.6f)
+        {
+            SetProp(kind, colour);
+            keepProp = false; sipEvery = 0f;
+            sipDur = seconds; sipStart = Time.time;
+        }
+
+        /// <summary>Keep a drink in hand (at the café table, at a party) and take a sip every few seconds.</summary>
+        public void Hold(Prop kind, Color colour, float everySeconds = 9f)
+        {
+            SetProp(kind, colour);
+            keepProp = true; sipEvery = everySeconds; sipDur = 2.2f;
+            nextSip = Time.time + Random.Range(1f, everySeconds);
+        }
+
+        public void PutDown() { if (prop) Destroy(prop); prop = null; keepProp = false; }
+
+        void SetProp(Prop kind, Color colour)
+        {
+            if (prop) Destroy(prop);
+            propKind = kind;
+            var mb = new World.MeshBuilder();
+            var c = World.Mats.Colored(colour, 0.8f);
+            var white = World.Mats.Colored(new Color(0.95f, 0.94f, 0.9f), 0.4f);
+            // modelled along +z (the neck or the open top points away from the palm): upright when the forearm is level
+            switch (kind)
+            {
+                case Prop.Bottle:
+                    mb.Box(c, new Vector3(-0.033f, -0.033f, -0.07f), new Vector3(0.033f, 0.033f, 0.11f));
+                    mb.Box(c, new Vector3(-0.022f, -0.022f, 0.11f), new Vector3(0.022f, 0.022f, 0.15f));
+                    mb.Box(c, new Vector3(-0.014f, -0.014f, 0.15f), new Vector3(0.014f, 0.014f, 0.2f));
+                    mb.Box(World.Mats.Colored(new Color(0.9f, 0.85f, 0.7f), 0.3f), new Vector3(-0.034f, -0.034f, -0.02f), new Vector3(0.034f, 0.034f, 0.05f));   // label
+                    break;
+                case Prop.Cup:        // a to-go cup with a lid
+                    mb.Box(white, new Vector3(-0.04f, -0.04f, -0.05f), new Vector3(0.04f, 0.04f, 0.08f));
+                    mb.Box(c, new Vector3(-0.041f, -0.041f, -0.01f), new Vector3(0.041f, 0.041f, 0.03f));               // sleeve
+                    mb.Box(World.Mats.Colored(new Color(0.15f, 0.15f, 0.15f), 0.3f), new Vector3(-0.044f, -0.044f, 0.08f), new Vector3(0.044f, 0.044f, 0.095f));
+                    break;
+                case Prop.TeaGlass:   // a tulip glass of çay
+                    mb.Box(c, new Vector3(-0.025f, -0.025f, -0.03f), new Vector3(0.025f, 0.025f, 0.05f));
+                    mb.Box(World.Mats.Glass, new Vector3(-0.03f, -0.03f, 0.05f), new Vector3(0.03f, 0.03f, 0.07f));
+                    break;
+                case Prop.WineGlass:
+                    mb.Box(World.Mats.Glass, new Vector3(-0.006f, -0.006f, -0.06f), new Vector3(0.006f, 0.006f, 0.03f));
+                    mb.Box(c, new Vector3(-0.035f, -0.035f, 0.03f), new Vector3(0.035f, 0.035f, 0.08f));
+                    mb.Box(World.Mats.Glass, new Vector3(-0.036f, -0.036f, 0.08f), new Vector3(0.036f, 0.036f, 0.11f));
+                    break;
+                default:              // a pretzel, a bag of chips, a piece of cake: held flat
+                    mb.Box(c, new Vector3(-0.06f, -0.02f, -0.02f), new Vector3(0.06f, 0.02f, 0.09f));
+                    break;
+            }
+            prop = mb.Build("In hand", ElbowR != null ? ElbowR : ArmR, false);
+            prop.isStatic = false;
+            prop.transform.localPosition = ElbowR != null ? new Vector3(0.005f, -0.36f, 0.035f) : new Vector3(0.03f, -0.65f, 0.035f);
+            foreach (var mr in prop.GetComponentsInChildren<MeshRenderer>()) mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Applies the hold or sip pose to the right arm after the body pose; returns a head tilt (0 = none).</summary>
+        float DrinkPose()
+        {
+            if (prop == null || ArmR == null || ElbowR == null) return 0f;
+            float now = Time.time;
+            if (keepProp && sipEvery > 0f && now >= nextSip && now - sipStart > sipDur) { sipStart = now; nextSip = now + sipEvery * Random.Range(0.7f, 1.3f); }
+            float u = (now - sipStart) / sipDur;
+            if (!keepProp && u >= 1f) { PutDown(); return 0f; }
+            // 0 at rest (holding it in front of the chest), 1 at the mouth: up in the first quarter, down in the last fifth
+            float up = u < 0f || u >= 1f ? 0f : u < 0.25f ? Mathf.SmoothStep(0, 1, u / 0.25f) : u < 0.8f ? 1f : Mathf.SmoothStep(1, 0, (u - 0.8f) / 0.2f);
+            if (!keepProp && u < 0.25f) up = Mathf.SmoothStep(0, 1, u / 0.25f);
+            var restArm = Sitting ? Quaternion.Euler(-30f, 0, -6f) : Quaternion.Euler(-18f, 0, -4f);
+            var restElbow = Quaternion.Euler(-78f, 0, 0);
+            var mouthArm = Quaternion.Euler(-32f, 0, -24f);
+            var mouthElbow = Quaternion.Euler(-138f, 0, 0);
+            ArmR.localRotation = Quaternion.Slerp(restArm, mouthArm, up);
+            ElbowR.localRotation = Quaternion.Slerp(restElbow, mouthElbow, up);
+            bool tips = propKind == Prop.Bottle || propKind == Prop.WineGlass || propKind == Prop.TeaGlass || propKind == Prop.Cup;
+            return tips ? -16f * up : -4f * up;
+        }
+
+        /// <summary>
+        /// Dancing on the spot to the party's tempo: the weight goes from one foot to the other on the beat (that knee
+        /// bends, the hips sway over the other), the body twists, and the arms do what the music asks for.
+        /// </summary>
+        void Dance(string style)
+        {
+            float bpm = style switch { "techno" => 132f, "jazz" => 96f, "disco" => 118f, "samba" => 100f, _ => 104f };
+            float beat = Time.time * bpm / 60f + (GetInstanceID() % 7) * 0.13f;
+            float ph = beat * Mathf.PI * 2f;
+            float side = Mathf.Sin(ph * 0.5f);                    // -1..1: one step per beat
+            float pulse = Mathf.Abs(Mathf.Sin(ph * 0.5f));         // 0 on the beat change, 1 in between
+            float bendL = Mathf.Max(0f, side), bendR = Mathf.Max(0f, -side);
+            float sway = 0.05f, depth = 0.05f, twist = 12f, knee = 28f;
+            Quaternion armL, armR;
+            switch (style)
+            {
+                case "techno":   // stomping, one fist pumping on every beat, the other arm bent
+                {
+                    float pump = Mathf.Pow(Mathf.Abs(Mathf.Sin(ph)), 3f);
+                    armR = Quaternion.Euler(-120f - pump * 50f, 0, 10f);
+                    armL = Quaternion.Euler(-70f + pulse * 15f, 0, -20f);
+                    depth = 0.08f; twist = 8f; knee = 34f; break;
+                }
+                case "disco":    // point up to the ceiling, then down across the body, swapping sides every bar
+                {
+                    bool up = Mathf.FloorToInt(beat) % 2 == 0, swap = Mathf.FloorToInt(beat / 4f) % 2 == 0;
+                    var hi = Quaternion.Euler(-165f, 0, swap ? -15f : 15f);
+                    var lo = Quaternion.Euler(-35f, 0, swap ? 35f : -35f);
+                    armR = swap ? (up ? hi : lo) : Quaternion.Euler(-30f, 0, 20f);
+                    armL = swap ? Quaternion.Euler(-30f, 0, -20f) : (up ? hi : lo);
+                    twist = 20f; break;
+                }
+                case "jazz":     // easy sway, finger snaps at hip height
+                    armL = Quaternion.Euler(-55f + pulse * 10f, 0, -18f - side * 12f);
+                    armR = Quaternion.Euler(-55f + (1f - pulse) * 10f, 0, 18f - side * 12f);
+                    sway = 0.035f; depth = 0.025f; twist = 8f; knee = 18f; break;
+                case "samba":    // quick hip shimmy, arms out and rolling
+                    armL = Quaternion.Euler(-80f + Mathf.Sin(ph) * 25f, 0, -45f);
+                    armR = Quaternion.Euler(-80f - Mathf.Sin(ph) * 25f, 0, 45f);
+                    sway = 0.07f; twist = 18f; break;
+                default:         // the twenties gala: a Charleston, arms swinging forward and back against the legs
+                    armL = Quaternion.Euler(side * 55f - 20f, 0, -15f);
+                    armR = Quaternion.Euler(-side * 55f - 20f, 0, 15f);
+                    depth = 0.06f; knee = 36f; break;
+            }
+            float drop = Mathf.Max(bendL, bendR) * depth;
+            Body.localPosition = new Vector3(side * sway, 0.92f - drop * 0.6f, 0);
+            Body.localRotation = Quaternion.Euler(0, Mathf.Sin(ph * 0.25f) * twist, -side * 4f);
+            // the bent leg's thigh comes forward by half the knee angle, so its foot stays under the body
+            LegL.localRotation = Quaternion.Euler(-bendL * knee * 0.55f, 0, -side * 3f);
+            LegR.localRotation = Quaternion.Euler(-bendR * knee * 0.55f, 0, -side * 3f);
+            SetKnees(4f + bendL * knee, 4f + bendR * knee);
+            ArmL.localRotation = Quaternion.Slerp(ArmL.localRotation, armL, 14f * Time.deltaTime);
+            ArmR.localRotation = Quaternion.Slerp(ArmR.localRotation, armR, 14f * Time.deltaTime);
+        }
+
+        /// <summary>
+        /// A shoe shaped like a foot: the ankle collar round the end of the calf, a rounded heel, the instep sloping
+        /// down to a lower toe box, a sole a little wider than the upper with a heel lift, about 27 cm long for a
+        /// 1.75 m adult. Chunky sneakers are wider and sit on a thick light sole.
+        /// </summary>
+        static void Foot(Transform knee, Material upper, Material sole, bool chunky, Material ankle)
+        {
+            float w = chunky ? 1.3f : 1f, t = chunky ? 0.025f : 0f;      // width factor, extra sole thickness
+            // the ankle: the calf's end disappears into the collar
+            Part(knee, PrimitiveType.Cylinder, new Vector3(0, -0.392f + t, -0.012f), new Vector3(0.088f * w, 0.028f, 0.094f), upper, "collar");
+            Part(knee, PrimitiveType.Sphere, new Vector3(0, -0.41f + t, -0.028f), new Vector3(0.092f * w, 0.075f, 0.105f), upper, "heel");
+            // the upper: one long smooth ellipsoid from heel to toe, tipped a little down at the front, and the instep
+            // rising towards the ankle
+            Part(knee, PrimitiveType.Sphere, new Vector3(0, -0.424f + t, 0.058f), new Vector3(0.094f * w, 0.07f, 0.27f), upper, "upper", new Vector3(3f, 0, 0));
+            Part(knee, PrimitiveType.Sphere, new Vector3(0, -0.402f + t, 0.012f), new Vector3(0.088f * w, 0.07f, 0.14f), upper, "instep", new Vector3(-12f, 0, 0));
+            // the sole follows the foot: rounded under the toes and the heel, straight under the arch
+            float sy = -0.449f + t * 0.5f, sh = 0.012f + t * 0.5f;
+            Part(knee, PrimitiveType.Cylinder, new Vector3(0, sy, 0.118f), new Vector3(0.1f * w, sh, 0.15f), sole, "sole toe");
+            Part(knee, PrimitiveType.Cylinder, new Vector3(0, sy, -0.035f), new Vector3(0.094f * w, sh, 0.1f), sole, "sole heel");
+            Part(knee, PrimitiveType.Cube, new Vector3(0, sy, 0.04f), new Vector3(0.096f * w, sh * 2f, 0.15f), sole, "sole arch");
+            if (chunky) Part(knee, PrimitiveType.Cube, new Vector3(0, -0.405f + t, 0.04f), new Vector3(0.03f, 0.012f, 0.1f), sole, "laces", new Vector3(18f, 0, 0));
         }
 
         void SetKnees(float l, float r)

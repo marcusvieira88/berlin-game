@@ -85,6 +85,16 @@ namespace Stralau.World
             }
             return false;
         }
+        /// <summary>The party whose floor you are standing on (in the room, at most a couple of metres above its floor), or null.</summary>
+        public static Venue PartyAt(Vector3 p)
+        {
+            foreach (var v in Venues)
+            {
+                if (p.y < v.FloorY - 0.6f || p.y > v.FloorY + 2.2f) continue;
+                if (Grow(v.Area, 0.5f).Contains(v.Local(p))) return v;
+            }
+            return null;
+        }
         static Rect Grow(Rect r, float m) => Rect.MinMaxRect(r.xMin - m, r.yMin - m, r.xMax + m, r.yMax + m);
 
         // ================================================================== street doors
@@ -1059,7 +1069,8 @@ namespace Stralau.World
             Sign(v, "KELLERJAZZ", new Vector3(0, ceil - 0.35f, r.yMin + 0.22f), 180f, new Color(1f, 0.75f, 0.35f), 0.05f);
             Sticker(v, "Kellerjazz\nknock twice", new Vector3(ShaftX0 + 0.7f, v.G + 0.7f, ShaftZ1 + 0.31f), 180f, new Color(1f, 0.7f, 0.3f));
             // the cloakroom by the door: a rail of old coats and hats (PartyCast makes the rail usable)
-            v.Clue["coats"] = (new Vector3(4.0f, F + 1.62f, 0.5f), new Vector3(6.0f, F + 1.68f, 0.62f));
+            // the whole rack is the clue (it was only the thin rail at shoulder height: hard to point at)
+            v.Clue["coats"] = (new Vector3(3.95f, F + 0.5f, 0.28f), new Vector3(6.05f, F + 1.72f, 0.84f));
             s.Box(Mats.Metal, new Vector3(3.95f, F, 0.53f), new Vector3(4.03f, F + 1.68f, 0.6f));
             s.Box(Mats.Metal, new Vector3(5.97f, F, 0.53f), new Vector3(6.05f, F + 1.68f, 0.6f));
             Color[] coatC = { Hex(0x2b2622), Hex(0x3b3a40), Hex(0x4a3524), Hex(0x1c1f2a), Hex(0x5b4a3a), Hex(0x2f3a2f) };
@@ -1068,7 +1079,10 @@ namespace Stralau.World
                 float x = 4.15f + k * 0.21f;
                 d.Box(Col(coatC[k % coatC.Length], 0.1f), new Vector3(x - 0.08f, F + 0.55f + (k % 3) * 0.08f, 0.3f), new Vector3(x + 0.08f, F + 1.6f, 0.82f));
             }
-            d.Box(Col(Hex(0xe8e2d0), 0.2f), new Vector3(5.0f, F + 1.32f, 0.29f), new Vector3(5.08f, F + 1.4f, 0.3f));     // the tag: 27
+            // coat no. 27: Otto's camel coat in the middle of the rail, with a big cloakroom tag on its collar
+            d.Box(Col(Hex(0xa8784a), 0.1f), new Vector3(4.92f - 0.08f, F + 0.6f, 0.29f), new Vector3(4.92f + 0.1f, F + 1.6f, 0.83f));
+            d.Box(Col(Hex(0xe8e2d0), 0.2f), new Vector3(4.83f, F + 1.3f, 0.255f), new Vector3(5.03f, F + 1.48f, 0.275f));
+            Sign(v, "27", new Vector3(4.93f, F + 1.39f, 0.25f), 0f, new Color(0.75f, 0.1f, 0.1f), 0.022f);
             // the band (bass, piano, drums), the audience at the tables, the barman
             Stool(s, chair, -2.85f, r.yMin + 1.5f, F + 0.3f, 0.46f);
             Stool(s, chair, -0.1f, r.yMin + 0.5f, F + 0.3f, 0.46f);

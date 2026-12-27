@@ -313,7 +313,7 @@ namespace Stralau.World
                 // a shop's door and windows cut into the ground floor
                 float o0 = 0, o1 = 0, openTop = 0;
                 // (or a secret party's street door)
-                bool shopEdge = (Shops.Opening(wallId, a, b, out o0, out o1, out openTop) || SecretParties.Opening(wallId, a, b, out o0, out o1, out openTop) || ChurchInterior.Opening(a, b, out o0, out o1, out openTop)) && y0 < openTop - 0.01f;
+                bool shopEdge = (Shops.Opening(wallId, a, b, out o0, out o1, out openTop) || SecretParties.Opening(wallId, a, b, out o0, out o1, out openTop) || ChurchInterior.Opening(a, b, out o0, out o1, out openTop) || Hideouts.Opening(wallId, a, b, out o0, out o1, out openTop)) && y0 < openTop - 0.01f;
                 if (shopEdge) { cuts.Add(o0); cuts.Add(o1); cuts.Sort(); }
                 int bays = Mathf.Max(1, Mathf.RoundToInt(len / bay));
                 for (int s = 0; s + 1 < cuts.Count; s++)

@@ -85,6 +85,16 @@ namespace Stralau.UI
             Box(new Rect(W / 2 - 110, 12, 220, 62), new Color(0, 0, 0, 0.45f));
             Shadow(new Rect(W / 2 - 110, 12, 220, 62), $"{m:00}:{s:00}", big, timeCol);
             Shadow(new Rect(W / 2 - 160, 72, 320, 22), gm.TimeScale > 1 ? "until the wave · FAST-FORWARD x15 (F9)" : "until the wave", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
+            // the football challenge on the Sportplatz: the scoreboard under the clock
+            var fb = Gameplay.Football.I;
+            if (fb != null && fb.Challenge)
+            {
+                GUI.color = new Color(0, 0, 0, 0.55f);
+                GUI.DrawTexture(new Rect(W / 2 - 150, 98, 300, 46), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                Shadow(new Rect(W / 2 - 150, 98, 300, 28), $"YOU  {fb.Score[0]} : {fb.Score[1]}  KIDS", small.Clone(TextAnchor.MiddleCenter), new Color(1f, 0.95f, 0.6f));
+                Shadow(new Rect(W / 2 - 150, 122, 300, 20), $"first to {Gameplay.Football.FirstTo} · [E] at the ball: shoot", small.Clone(TextAnchor.MiddleCenter), new Color(0.85f, 0.85f, 0.85f));
+            }
 
             // objective
             if (!string.IsNullOrEmpty(gm.Objective))
@@ -115,7 +125,8 @@ namespace Stralau.UI
                 string loc = LocationName(player.transform.position);
                 Shadow(new Rect(W - 330, 18, 310, 24), loc, small.Clone(TextAnchor.UpperRight), new Color(0.9f, 0.9f, 0.9f));
                 Shadow(new Rect(W - 330, 40, 310, 22), player.Flashlight.enabled ? "flashlight on (F)" : "flashlight off (F)", small.Clone(TextAnchor.UpperRight), new Color(0.7f, 0.7f, 0.7f));
-                string ride = player.Riding ? "on the bike · [B] get off, it stays here" : player.DrivingBus != null ? "driving · [E] or [B] get out anywhere" : "";
+                string ride = player.Riding ? "on the bike · [B] get off, it stays here" : player.DrivingBus != null ? "driving · [E] or [B] get out anywhere"
+                    : player.InBoat ? "on the water · [B] get off at a shore or jetty" : player.Dancing ? "dancing · [N] or move to stop" : player.CanDance ? "[N] dance" : "";
                 if (ride.Length > 0) Shadow(new Rect(W - 430, 84, 410, 22), ride, small.Clone(TextAnchor.UpperRight), new Color(1f, 0.85f, 0.4f));
                 int neighbours = 0; bool partner = false;
                 foreach (var f in gm.Followers) { if (f.Companion) partner = true; else neighbours++; }

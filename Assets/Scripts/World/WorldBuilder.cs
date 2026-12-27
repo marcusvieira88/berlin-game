@@ -38,6 +38,8 @@ namespace Stralau.World
             BuildSurroundings();
             SecretParties.Build(this, root);
             Cordon.Build(this, root);
+            Riverside.Extras(root, GroundAt);      // the Spreepark Ferris wheel
+            Landmarks.Build(this, root);           // Fernsehturm, Molecule Man, the barrier below the Elsenbrücke
         }
 
         public float GroundAt(float x, float z)
@@ -128,6 +130,8 @@ namespace Stralau.World
                 // Alt-Stralau: buildings described from the street (storeys, colours, windows, roofs, balconies)
                 // the loft factory on Glasbläserallee and the Palmkernölspeicher: built by hand, with every floor inside
                 if (Factories.Build(mb, bd, root, GroundAt)) continue;
+                // the banks by the rescue ship: Kraftwerk Klingenberg and the cement works
+                if (Riverside.Build(mb, bd, poly, baseY)) continue;
                 if (Facades.TryGet(bd.id, out var facade)) { Facades.Build(mb, poly, baseY, facade); continue; }
 
                 int variant = (int)(Mathf.Abs(bd.id) % 8);
@@ -583,12 +587,7 @@ namespace Stralau.World
                 AddExtrusion(mb, poly, land, land + h, Mats.Facade(rng.Next(8)), true);
             }
 
-            // Berliner Fernsehturm (Alexanderplatz) – real position relative to Stralau
-            var tv = new Vector3(-4069, land, 2958);
-            Prism(mb, Mats.Concrete, tv, 16f, 250f, 16, 0.5f);
-            Blob(mb, Mats.Metal, tv + Vector3.up * 207f, new Vector3(16, 16, 16));
-            Prism(mb, Mats.Concrete, tv + Vector3.up * 220f, 4f, 30f, 8, 0.6f);
-            Prism(mb, Mats.PaintWhite, tv + Vector3.up * 250f, 1.6f, 118f, 6, 0.3f);
+            // (the Fernsehturm is in Landmarks.cs: drawn without fog so it shows on the horizon)
             mb.Build("Berlin skyline", root, false);
         }
     }

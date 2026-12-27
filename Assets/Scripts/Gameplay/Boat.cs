@@ -145,6 +145,7 @@ namespace Stralau.Gameplay
             var paddle = pm.Build("Paddle", go.transform, false);
             paddle.transform.localPosition = new Vector3(0.12f, t + 0.03f, 0.1f);
             b.paddleTf = paddle.transform;
+            b.paddleRestPos = paddle.transform.localPosition; b.paddleRestRot = paddle.transform.localRotation;
 
             var seat = new GameObject("Stand");
             seat.transform.SetParent(go.transform, false);
@@ -292,6 +293,82 @@ namespace Stralau.Gameplay
             gm.Toast(n > 0 ? $"{n} neighbour{(n > 1 ? "s" : "")} on board" + (gm.PartnerSaved ? $", and {gm.CompanionName}." : ".") : (gm.PartnerSaved ? $"{gm.CompanionName} jumps in next to you." : "You are alone on the boat."), 5f);
         }
 
+        Vector3 paddleRestPos; Quaternion paddleRestRot;
+
+        /// <summary>
+        /// Get off, like the bike's [B]: only slow, and only where there is dry ground or a jetty within a few metres
+        /// of the hull. The boat stays where it is, bobbing; [E] on it gets you back in. Passengers climb out with you.
+        /// </summary>
+        public void Leave()
+        {
+            var gm = GameManager.I;
+            if (!Driving || gm == null) return;
+            if (Mathf.Abs(speed) > 3f) { gm.Toast("Slow down first (S), then [B].", 1.5f); return; }
+            if (!LandingSpot(out var at, out float faceYaw))
+            {
+                gm.Toast("No shore or jetty close enough to step onto. Steer up to land, then [B].", 2.5f);
+                return;
+            }
+            Driving = false;
+            speed = 0; yawVel = 0;
+            TestThrottle = null; TestSteer = null;
+            if (engine) { Destroy(engine); engine = null; }
+            transform.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+            if (Paddle && paddleTf) { paddleTf.localPosition = paddleRestPos; paddleTf.localRotation = paddleRestRot; }
+            gm.Player.ExitBoat(at, faceYaw);
+            gm.UnboardFollowers(this, at, faceYaw);
+            gm.Toast(Paddle ? "You step off the board and lay the paddle on it. [E] to paddle on." : $"You climb out of the {BoatName}. It stays here: [E] on it to get back in.", 3.5f);
+        }
+
+        static readonly Collider[] standHits = new Collider[16];
+        static readonly RaycastHit[] downHits = new RaycastHit[12];
+        public static string LastLandingWhy = "", LastBlocker = "";
+        /// <summary>The nearest place beside the hull where you can stand: dry ground or a jetty deck, with head room.</summary>
+        public bool LandingSpot(out Vector3 at, out float faceYaw)
+        {
+            var gm = GameManager.I;
+            Vector3 c = transform.position;
+            float water = gm && gm.Flood ? gm.Flood.LevelAt(c) : 0f;
+            float best = float.MaxValue; at = c; faceYaw = transform.eulerAngles.y;
+            int dry = 0, steep = 0, blocked = 0;
+            for (float r = 2f; r <= 11.01f; r += 1f)
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    float a = i * 15f * Mathf.Deg2Rad;
+                    var p = c + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r;
+                    // the highest surface under this point that isn't the boat (the hull may overhang it)
+                    // (from just above a step's height: roofs and canopies higher up are no place to land, the head-room check sees them)
+                    int nh = Physics.RaycastNonAlloc(new Vector3(p.x, water + 3.6f, p.z), Vector3.down, downHits, 5.6f, ~0, QueryTriggerInteraction.Ignore);
+                    RaycastHit hit = default; bool got = false;
+                    for (int h = 0; h < nh; h++)
+                    {
+                        var dh = downHits[h];
+                        if (dh.collider.transform.IsChildOf(transform) || dh.collider.GetComponentInParent<Npc>() || dh.collider.GetComponentInParent<CharacterController>()) continue;
+                        if (!got || dh.point.y > hit.point.y) { hit = dh; got = true; }
+                    }
+                    if (!got || hit.point.y < water + 0.05f) continue;
+                    dry++;
+                    if (hit.normal.y < 0.5f) { steep++; LastBlocker = $"slope {hit.normal.y:0.00} at +{hit.point.y - water:0.0} ({hit.collider.name})"; continue; }
+                    if (hit.point.y > water + 3.5f) { steep++; LastBlocker = $"high +{hit.point.y - water:0.0} ({hit.collider.name})"; continue; }   // a quay wall top far above you: not a step
+                    int n = Physics.OverlapCapsuleNonAlloc(hit.point + Vector3.up * 0.45f, hit.point + Vector3.up * 1.6f, 0.3f, standHits, ~0, QueryTriggerInteraction.Ignore);
+                    bool free = true;
+                    for (int k = 0; k < n && free; k++)
+                    {
+                        var col = standHits[k];
+                        if (col is TerrainCollider || col.transform.IsChildOf(transform) || col.GetComponentInParent<Npc>() || col.GetComponentInParent<CharacterController>()) continue;
+                        free = false; LastBlocker = col.name;
+                    }
+                    if (!free) { blocked++; continue; }
+                    float d = (hit.point - c).sqrMagnitude;
+                    if (d < best) { best = d; at = hit.point + Vector3.up * 0.08f; var dir = hit.point - c; faceYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; }
+                }
+                if (best < float.MaxValue) return true;
+            }
+            LastLandingWhy = $"{dry} dry points, {steep} too steep/high, {blocked} without room (last: {LastBlocker})";
+            return false;
+        }
+
         float lastBump;
         static readonly Collider[] hits = new Collider[24];
         Vector3 hullHalf;
@@ -394,7 +471,13 @@ namespace Stralau.Gameplay
             }
         }
 
-        /// <summary>The ship you need to reach. Big, bright and impossible to miss.</summary>
+        /// <summary>
+        /// The ship you need to reach: a 62 m rescue vessel of the fire brigade and THW, big, bright and impossible to
+        /// miss. A red hull with a pointed bow and a black boot-top, railings round the deck, a three-tier white
+        /// superstructure with window bands, the wheelhouse with its wrap-round windows, a funnel, a mast with a turning
+        /// radar and blue and orange beacons, orange lifeboats in davits, life rafts and rings on the rails, searchlights
+        /// sweeping the water, a boarding platform at the stern and the crew in orange vests waving you in.
+        /// </summary>
         public static GameObject CreateRescueShip(Transform parent, Vector3 pos, float yaw)
         {
             var go = new GameObject("Rescue ship");
@@ -402,33 +485,221 @@ namespace Stralau.Gameplay
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             var mb = new MeshBuilder();
-            var blue = Mats.Colored(new Color(0.08f, 0.2f, 0.55f), 0.5f);
-            mb.Box(blue, new Vector3(-6, -2, -30), new Vector3(6, 3, 26));
-            mb.Box(blue, new Vector3(-4, -2, 26), new Vector3(4, 3, 31));
-            mb.Box(Mats.HullWhite, new Vector3(-5, 3, -22), new Vector3(5, 9, 0));
-            mb.Box(Mats.HullWhite, new Vector3(-4, 9, -18), new Vector3(4, 12, -6));
-            mb.Box(Mats.Glass, new Vector3(-4.05f, 10, -6.5f), new Vector3(4.05f, 11.5f, -5.9f));
-            mb.Box(Mats.PaintYellow, new Vector3(-6.2f, 2.6f, -30.2f), new Vector3(6.2f, 3.2f, 31.2f));
-            mb.Box(Mats.Metal, new Vector3(-0.3f, 12, -13), new Vector3(0.3f, 20, -12.4f));
+            var red = Mats.Colored(new Color(0.72f, 0.1f, 0.08f), 0.45f);
+            var white = Mats.HullWhite;
+            var grey = Mats.Colored(new Color(0.5f, 0.52f, 0.54f), 0.35f);
+            var deck = Mats.Colored(new Color(0.36f, 0.42f, 0.36f), 0.2f);
+            var orange = Mats.Colored(new Color(1f, 0.45f, 0.05f), 0.4f);
+            var pane = Mats.Colored(new Color(0.09f, 0.13f, 0.17f), 0.9f);      // tinted window bands, opaque so they read from afar
+            const float deckY = 3.2f;
+            // hull outline (x, z), counter-clockwise from above: square stern, parallel sides, a tapering bow
+            var hullPoly = new List<Vector2>
+            {
+                new Vector2(-5.6f, -31f), new Vector2(5.6f, -31f), new Vector2(5.6f, 14f), new Vector2(5.1f, 21f),
+                new Vector2(3.8f, 26f), new Vector2(2f, 29.5f), new Vector2(0f, 31f), new Vector2(-2f, 29.5f),
+                new Vector2(-3.8f, 26f), new Vector2(-5.1f, 21f), new Vector2(-5.6f, 14f),
+            };
+            WorldBuilder.AddWalls(mb, hullPoly, -2.5f, -0.1f, Mats.Black, false);       // the boot-top at the waterline
+            WorldBuilder.AddWalls(mb, hullPoly, -0.1f, deckY - 0.6f, red, false);
+            WorldBuilder.AddWalls(mb, hullPoly, deckY - 0.6f, deckY + 1.0f, white, false); // white sheer strake and bulwark
+            mb.Polygon(deck, hullPoly, deckY, true);
+            mb.Polygon(Mats.Black, hullPoly, -2.5f, false);
+            // the bulwark's inside face and capping
+            for (int i = 0; i < hullPoly.Count; i++)
+                mb.Wall(white, hullPoly[i], hullPoly[(i + 1) % hullPoly.Count], deckY + 0.95f, deckY + 1.08f, 0.25f);
+            mb.Box(Mats.PaintYellow, new Vector3(-5.66f, deckY - 0.75f, -31.05f), new Vector3(5.66f, deckY - 0.6f, 14f));   // a thin yellow line under the sheer
+
+            // superstructure: three white tiers with dark window bands
+            void Tier(float x, float z0, float z1, float y0, float y1, bool windows)
+            {
+                mb.Box(white, new Vector3(-x, y0, z0), new Vector3(x, y1, z1));
+                if (!windows) return;
+                float w0 = y0 + (y1 - y0) * 0.35f, w1 = y1 - 0.45f;
+                mb.Box(pane, new Vector3(-x - 0.04f, w0, z0 + 0.8f), new Vector3(x + 0.04f, w1, z1 - 0.8f), 0.5f, false, false);
+                mb.Box(pane, new Vector3(-x + 0.6f, w0, z1 - 0.04f), new Vector3(x - 0.6f, w1, z1 + 0.04f), 0.5f, false, false);
+                mb.Box(white, new Vector3(-x - 0.25f, y1, z0 - 0.25f), new Vector3(x + 0.25f, y1 + 0.18f, z1 + 0.25f));   // deck edge
+            }
+            Tier(4.7f, -24f, 8f, deckY, deckY + 2.8f, true);
+            Tier(4.1f, -18f, 3f, deckY + 2.98f, deckY + 5.6f, true);
+            // the wheelhouse: wrap-round slanted windows, the roof overhanging, bridge wings
+            float wy = deckY + 5.78f;
+            mb.Box(white, new Vector3(-3.5f, wy, -6f), new Vector3(3.5f, wy + 1.1f, 1.2f));
+            mb.Quad(pane, new Vector3(-3.5f, wy + 1.1f, 1.2f), new Vector3(-3.5f, wy + 2.9f, 0.6f), new Vector3(3.5f, wy + 2.9f, 0.6f), new Vector3(3.5f, wy + 1.1f, 1.2f));
+            mb.Box(pane, new Vector3(-3.5f, wy + 1.1f, -6f), new Vector3(3.5f, wy + 2.9f, 0.6f), 0.5f, false, false);
+            mb.Box(white, new Vector3(-3.9f, wy + 2.9f, -6.4f), new Vector3(3.9f, wy + 3.2f, 1.7f));
+            mb.Box(white, new Vector3(-5.4f, wy - 0.05f, -2.6f), new Vector3(5.4f, wy + 0.12f, 0.6f));                  // bridge wings
+            foreach (float sx in new[] { -1f, 1f })
+                mb.Box(Mats.Metal, new Vector3(sx > 0 ? 5.3f : -5.4f, wy + 0.12f, -2.6f), new Vector3(sx > 0 ? 5.4f : -5.3f, wy + 1.1f, 0.6f));
+            // the funnel, red with a black top
+            mb.Box(white, new Vector3(-1.4f, deckY + 5.6f, -15.5f), new Vector3(1.4f, deckY + 9.5f, -12f));
+            mb.Box(red, new Vector3(-1.45f, deckY + 8f, -15.55f), new Vector3(1.45f, deckY + 9.2f, -11.95f));
+            mb.Box(Mats.Black, new Vector3(-1.45f, deckY + 9.2f, -15.55f), new Vector3(1.45f, deckY + 9.8f, -11.95f));
+            // the mast on the wheelhouse roof, with a yard for the lights
+            float my = wy + 3.2f;
+            mb.Box(white, new Vector3(-0.22f, my, -3.4f), new Vector3(0.22f, my + 7.5f, -3f));
+            mb.Box(white, new Vector3(-2.6f, my + 5f, -3.35f), new Vector3(2.6f, my + 5.25f, -3.05f));
+            mb.Box(Mats.Black, new Vector3(-0.5f, my + 7.5f, -3.5f), new Vector3(0.5f, my + 7.9f, -2.9f));
+            // searchlight housings on the roof
+            foreach (float sx in new[] { -2.8f, 2.8f })
+                mb.Box(Mats.Metal, new Vector3(sx - 0.35f, my, 0.3f), new Vector3(sx + 0.35f, my + 0.7f, 1.1f));
+            // railings on the tiers' roofs and the foredeck
+            void Rail(Vector2 a2, Vector2 b2, float y)
+            {
+                mb.Wall(Mats.Metal, a2, b2, y + 1.0f, y + 1.06f, 0.06f);
+                mb.Wall(Mats.Metal, a2, b2, y + 0.5f, y + 0.54f, 0.04f);
+                int n = Mathf.Max(1, Mathf.CeilToInt((b2 - a2).magnitude / 1.5f));
+                for (int k = 0; k <= n; k++) { var q = Vector2.Lerp(a2, b2, k / (float)n); mb.Box(Mats.Metal, new Vector3(q.x - 0.03f, y, q.y - 0.03f), new Vector3(q.x + 0.03f, y + 1.06f, q.y + 0.03f)); }
+            }
+            float t1 = deckY + 2.98f, t2 = deckY + 5.78f;
+            Rail(new Vector2(-4.9f, -24f), new Vector2(-4.9f, 8f), t1); Rail(new Vector2(4.9f, -24f), new Vector2(4.9f, 8f), t1);
+            Rail(new Vector2(-4.9f, 8f), new Vector2(4.9f, 8f), t1);
+            Rail(new Vector2(-4.3f, -18f), new Vector2(-4.3f, 3f), t2); Rail(new Vector2(4.3f, -18f), new Vector2(4.3f, 3f), t2);
+            // orange lifeboats in davits on the upper deck, life raft canisters on the main deck, life rings
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                foreach (float lz in new[] { -15f, -7f })
+                {
+                    float bx = sx * 5.9f, by = t1 + 1.4f;
+                    mb.Box(orange, new Vector3(bx - 0.9f, by, lz - 2.6f), new Vector3(bx + 0.9f, by + 1.0f, lz + 2.6f));
+                    mb.Box(orange, new Vector3(bx - 0.6f, by - 0.35f, lz - 2.1f), new Vector3(bx + 0.6f, by, lz + 2.1f));
+                    mb.Box(white, new Vector3(bx - 0.8f, by + 1.0f, lz - 1.6f), new Vector3(bx + 0.8f, by + 1.5f, lz + 1.6f));
+                    foreach (float dz in new[] { -2f, 2f })
+                    {
+                        mb.Box(Mats.Metal, new Vector3(sx * 4.6f - 0.1f, t1, lz + dz - 0.1f), new Vector3(sx * 4.6f + 0.1f, by + 2.4f, lz + dz + 0.1f));
+                        mb.Box(Mats.Metal, new Vector3(Mathf.Min(sx * 4.6f, bx) - 0.1f, by + 2.3f, lz + dz - 0.1f), new Vector3(Mathf.Max(sx * 4.6f, bx) + 0.1f, by + 2.5f, lz + dz + 0.1f));
+                    }
+                }
+                for (int k = 0; k < 4; k++)
+                {
+                    float rz = 10f + k * 1.4f;
+                    mb.Box(white, new Vector3(sx * 4.6f - 0.4f, deckY, rz - 0.5f), new Vector3(sx * 4.6f + 0.4f, deckY + 0.8f, rz + 0.5f));
+                }
+                foreach (float rz in new[] { -27f, 12f, 20f })
+                {
+                    float rx = sx * (rz > 15f ? 5.2f : 5.62f);
+                    mb.Box(orange, new Vector3(rx - 0.04f, deckY + 0.2f, rz - 0.38f), new Vector3(rx + 0.04f, deckY + 0.85f, rz + 0.38f));
+                    mb.Box(white, new Vector3(rx - 0.05f, deckY + 0.45f, rz - 0.38f), new Vector3(rx + 0.05f, deckY + 0.6f, rz + 0.38f));
+                }
+            }
+            // foredeck: anchor winch and bollards
+            mb.Box(grey, new Vector3(-1.2f, deckY, 22f), new Vector3(1.2f, deckY + 0.9f, 23.5f));
+            foreach (float sx in new[] { -3.2f, 3.2f }) mb.Box(Mats.Black, new Vector3(sx - 0.25f, deckY, 17f), new Vector3(sx + 0.25f, deckY + 0.6f, 17.5f));
+            // the boarding platform at the stern, just above the water, with a ladder up to the deck
+            mb.Box(grey, new Vector3(-4.5f, 0.3f, -34f), new Vector3(4.5f, 0.6f, -31f));
+            mb.Box(Mats.PaintYellow, new Vector3(-4.5f, 0.6f, -34f), new Vector3(4.5f, 0.62f, -33.8f));
+            for (float ly = 0.6f; ly < deckY + 1f; ly += 0.35f) mb.Box(Mats.Metal, new Vector3(-0.6f, ly, -31.15f), new Vector3(0.6f, ly + 0.05f, -31.05f));
+            foreach (float sx in new[] { -0.65f, 0.65f }) mb.Box(Mats.Metal, new Vector3(sx - 0.04f, 0.6f, -31.2f), new Vector3(sx + 0.04f, deckY + 1.9f, -31.05f));
+            // a flag at the stern
+            mb.Box(Mats.Metal, new Vector3(-0.05f, deckY + 1f, -30.5f), new Vector3(0.05f, deckY + 5f, -30.4f));
             var hull = mb.Build("Hull", go.transform, true);
             hull.isStatic = false;
-            AddLabel(go.transform, "RETTUNG · RESCUE", new Vector3(6.05f, 1.2f, 4), Quaternion.Euler(0, -90, 0), 0.25f, Color.white);
-            AddLabel(go.transform, "RETTUNG · RESCUE", new Vector3(-6.05f, 1.2f, 4), Quaternion.Euler(0, 90, 0), 0.25f, Color.white);
-            // flashing beacons
+            var flag = new MeshBuilder();
+            flag.Box(Mats.Black, new Vector3(0, deckY + 4.4f, -30.45f), new Vector3(0.02f, deckY + 4.9f, -32f));
+            flag.Box(Mats.RedLight, new Vector3(0, deckY + 3.9f, -30.45f), new Vector3(0.02f, deckY + 4.4f, -32f));
+            flag.Box(Mats.PaintYellow, new Vector3(0, deckY + 3.4f, -30.45f), new Vector3(0.02f, deckY + 3.9f, -32f));
+            flag.Build("Flag", go.transform, false);
+
+            AddLabel(go.transform, "RETTUNG · RESCUE", new Vector3(5.65f, 1.4f, -6f), Quaternion.Euler(0, -90, 0), 0.32f, Color.white);
+            AddLabel(go.transform, "RETTUNG · RESCUE", new Vector3(-5.65f, 1.4f, -6f), Quaternion.Euler(0, 90, 0), 0.32f, Color.white);
+            AddLabel(go.transform, "BERLIN", new Vector3(0, 1.6f, -31.05f), Quaternion.Euler(0, 0, 0), 0.22f, Color.white);
+            AddLabel(go.transform, "SPREE · 112", new Vector3(5.65f, deckY - 0.1f, 22f), Quaternion.Euler(0, -90, 0), 0.12f, Color.white);
+            AddLabel(go.transform, "SPREE · 112", new Vector3(-5.65f, deckY - 0.1f, 22f), Quaternion.Euler(0, 90, 0), 0.12f, Color.white);
+
+            // turning radar on the mast
+            var radar = new MeshBuilder();
+            radar.Box(Mats.HullWhite, new Vector3(-1.8f, 0f, -0.12f), new Vector3(1.8f, 0.3f, 0.12f));
+            var radarGo = radar.Build("Radar", go.transform, false);
+            radarGo.isStatic = false;
+            radarGo.transform.localPosition = new Vector3(0, my + 6f, -3.2f);
+            radarGo.AddComponent<Spinner>().DegPerSec = 90f;
+
+            // beacons: orange on the yard, blue on the wheelhouse corners; deck floodlights; two sweeping searchlights
             for (int i = 0; i < 2; i++)
             {
                 var l = new GameObject("Beacon").AddComponent<Light>();
                 l.transform.SetParent(go.transform, false);
-                l.transform.localPosition = new Vector3(i == 0 ? -3 : 3, 13, -12);
-                l.type = LightType.Point;
-                l.range = 60;
-                l.color = new Color(1f, 0.55f, 0.1f);
+                l.transform.localPosition = new Vector3(i == 0 ? -2.4f : 2.4f, my + 5.6f, -3.2f);
+                l.type = LightType.Point; l.range = 60; l.color = new Color(1f, 0.55f, 0.1f);
                 l.gameObject.AddComponent<Blinker>().Offset = i * 0.5f;
+                var b = new GameObject("Blue").AddComponent<Light>();
+                b.transform.SetParent(go.transform, false);
+                b.transform.localPosition = new Vector3(i == 0 ? -3.6f : 3.6f, wy + 3.4f, 1.4f);
+                b.type = LightType.Point; b.range = 40; b.color = new Color(0.15f, 0.35f, 1f);
+                var bb = b.gameObject.AddComponent<Blinker>(); bb.Offset = 0.25f + i * 0.5f; bb.Period = 0.6f; bb.Intensity = 5f;
+            }
+            var lamp = new MeshBuilder();
+            foreach (float sx in new[] { -3.6f, 3.6f }) lamp.Box(Mats.LampOn, new Vector3(sx - 0.15f, wy + 3.2f, 1.25f), new Vector3(sx + 0.15f, wy + 3.5f, 1.55f));
+            lamp.Box(Mats.LampOn, new Vector3(-0.3f, my + 5.3f, -3.4f), new Vector3(0.3f, my + 5.5f, -3f));
+            lamp.Build("Beacon lamps", go.transform, false);
+            var flood = new GameObject("Deck light").AddComponent<Light>();
+            flood.transform.SetParent(go.transform, false);
+            flood.transform.localPosition = new Vector3(0, deckY + 7f, 14f);
+            flood.type = LightType.Point; flood.range = 28f; flood.intensity = 1.6f; flood.color = new Color(1f, 0.92f, 0.8f);
+            var stern = new GameObject("Stern light").AddComponent<Light>();
+            stern.transform.SetParent(go.transform, false);
+            stern.transform.localPosition = new Vector3(0, deckY + 3f, -32f);
+            stern.type = LightType.Point; stern.range = 22f; stern.intensity = 1.8f; stern.color = new Color(1f, 0.92f, 0.8f);
+            foreach (float sx in new[] { -2.8f, 2.8f })
+            {
+                var s = new GameObject("Searchlight").AddComponent<Light>();
+                s.transform.SetParent(go.transform, false);
+                s.transform.localPosition = new Vector3(sx, my + 0.4f, 1.2f);
+                s.type = LightType.Spot; s.range = 160f; s.spotAngle = 14f; s.intensity = 7f; s.color = new Color(0.95f, 0.97f, 1f);
+                var sw = s.gameObject.AddComponent<Sweeper>(); sw.Phase = sx > 0 ? 0f : 3.1f;
+            }
+
+            // the crew in orange vests: two on the stern platform waving you in, one on a bridge wing, one at the bow
+            var vest = new Color(1f, 0.45f, 0.05f);
+            var crew = new[] { (new Vector3(-2.2f, 0.6f, -33f), 180f, true), (new Vector3(2.4f, 0.6f, -32.6f), 180f, true),
+                               (new Vector3(4.6f, wy + 0.12f, -1f), 90f, false), (new Vector3(-1.5f, deckY, 25f), 0f, true) };
+            for (int i = 0; i < crew.Length; i++)
+            {
+                var (cp, cy, wave) = crew[i];
+                var look = new Characters.Look
+                {
+                    Height = 1.72f + (i % 3) * 0.06f, Top = vest, Pants = new Color(0.12f, 0.14f, 0.22f), Cap = i % 2 == 0,
+                    Skin = i == 1 ? new Color(0.55f, 0.38f, 0.27f) : new Color(0.86f, 0.7f, 0.6f), Hair = i == 3 ? Characters.Hair.Ponytail : Characters.Hair.Short,
+                    Shoes = new Color(0.1f, 0.1f, 0.1f),
+                };
+                var h = Characters.Humanoid.Create("Crew " + (i + 1), look, go.transform);
+                h.transform.localPosition = cp;
+                h.transform.localRotation = Quaternion.Euler(0, cy, 0);
+                if (wave) h.gameObject.AddComponent<Waver>().Phase = i * 0.7f;
             }
             go.AddComponent<Bobber>();
             return go;
         }
     }
+
+    /// <summary>Turns a part (the ship's radar) at a steady rate.</summary>
+    public class Spinner : MonoBehaviour
+    {
+        public float DegPerSec = 90f;
+        void Update() => transform.Rotate(0, DegPerSec * Time.deltaTime, 0, Space.Self);
+    }
+
+    /// <summary>A searchlight sweeping slowly across the water ahead and to the side.</summary>
+    public class Sweeper : MonoBehaviour
+    {
+        public float Phase;
+        void Update() => transform.localRotation = Quaternion.Euler(9f + Mathf.Sin(Time.time * 0.31f + Phase) * 4f, Mathf.Sin(Time.time * 0.23f + Phase) * 70f, 0);
+    }
+
+    /// <summary>A crew member waving one arm over the head, big and slow, so you see them from far away.</summary>
+    [DefaultExecutionOrder(600)]
+    public class Waver : MonoBehaviour
+    {
+        public float Phase;
+        Characters.Humanoid h;
+        void Awake() => h = GetComponent<Characters.Humanoid>();
+        void LateUpdate()
+        {
+            if (h == null || h.ArmR == null) return;
+            float s = Mathf.Sin(Time.time * 3.2f + Phase);
+            h.ArmR.localRotation = Quaternion.Euler(-160f, 0, 25f + s * 30f);
+        }
+    }
+
 
     public class Blinker : MonoBehaviour
     {

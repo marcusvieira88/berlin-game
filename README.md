@@ -117,8 +117,8 @@ arrives.
 | ![](Docs/screenshots/84b_party_jazz.jpg) | ![](Docs/screenshots/84c_party_disco.jpg) |
 | **A bigger EDEKA: fill a basket, pay at Kasse 1** | **Cold beer in the fridges, drink it anywhere** |
 | ![](Docs/screenshots/88_edeka_aisles.jpg) | ![](Docs/screenshots/88b_edeka_drinks.jpg) |
-| **Police close the road out past the EDEKA** | **The cordon across the neck, from above** |
-| ![](Docs/screenshots/88c_police_cordon.jpg) | ![](Docs/screenshots/88d_cordon_aerial.jpg) |
+| **The cordon across the neck, from above** | |
+| ![](Docs/screenshots/88d_cordon_aerial.jpg) | |
 | **The iron Parkwegbrücke beside the Ringbahn** | **Its arch ribs and lattice parapets** |
 | ![](Docs/screenshots/91_parkwegbruecke.jpg) | ![](Docs/screenshots/91c_parkwegbruecke_arch.jpg) |
 | **Crossing the footbridge** | **The Dorfkirche's west door** |
@@ -135,6 +135,30 @@ arrives.
 | ![](Docs/screenshots/90_street_family_fischzug.jpg) | ![](Docs/screenshots/90b_dog_walker.jpg) |
 | **Street lamps, orange BSR bins and centre lines** | **Front doors with canopies on every block** |
 | ![](Docs/screenshots/87b_street_trees_tunnelstrasse.jpg) | ![](Docs/screenshots/25_street_brick_25_27.jpg) |
+| **The rescue ship: crew on the stern platform wave you in** | **From the bow: lifeboats, radar, searchlights** |
+| ![](Docs/screenshots/19b_rescue_ship_stern.jpg) | ![](Docs/screenshots/19c_rescue_ship_bow.jpg) |
+| **Kraftwerk Klingenberg across the Spree: tank farm and brick switch hall** | **Its chimney and the cement works' silos** |
+| ![](Docs/screenshots/19d_klingenberg_tanks.jpg) | ![](Docs/screenshots/19e_klingenberg_chimney_cement.jpg) |
+| **The abandoned Spreepark Ferris wheel turns in the storm** | **Dance at a party with [N]; your partner joins in** |
+| ![](Docs/screenshots/19f_spreepark_wheel.jpg) | ![](Docs/screenshots/84z_dance_disco.jpg) |
+| **Five more secret ways out: a radio station on the roof of Alt-Stralau 37-39** | **His radio calls a police helicopter to the Sportplatz** |
+| ![](Docs/screenshots/93b_hideout_radio_roof_station.jpg) | ![](Docs/screenshots/93p_hideout_radio_helicopter_side.jpg) |
+| **A paraglider pilot on the roof of Alt-Stralau 52-53** | **A zip line from the roof of Alt-Stralau 25 across the Spree** |
+| ![](Docs/screenshots/93f_hideout_glider_roof.jpg) | ![](Docs/screenshots/93j_hideout_zip_line.jpg) |
+| **A 1963 amphibious car behind a garage door in the Tunnelstraße yard** | **One flare from the Kap Stralau jetty brings the fire brigade boat** |
+| ![](Docs/screenshots/93t_hideout_amphi_libelle.jpg) | ![](Docs/screenshots/93u_hideout_rescue_fire_boat_bow.jpg) |
+| **Football: you against all six kids, first to 3** | **Past Ole into the corner** |
+| ![](Docs/screenshots/92a_football_match.jpg) | ![](Docs/screenshots/92b_football_goal.jpg) |
+| **Drinking what you bought: a flat white from Kap Frida** | **Nele behind the Kap Frida counter makes the coffee** |
+| ![](Docs/screenshots/16d_drinking.jpg) | ![](Docs/screenshots/68b_kap_frida_barista.jpg) |
+| **A police boom across the Spree just below the Elsenbrücke** | **The Molecule Man in the river beyond it** |
+| ![](Docs/screenshots/18b_elsen_barrier.jpg) | ![](Docs/screenshots/18c_molecule_man.jpg) |
+| **The Fernsehturm on the horizon, seen from the Spree** | **A new police van at the cordon** |
+| ![](Docs/screenshots/18d_fernsehturm_from_stralau.jpg) | ![](Docs/screenshots/88c_police_cordon.jpg) |
+| **Party boats with smooth hulls: the swan pedalo** | |
+| ![](Docs/screenshots/85c_party_boat_schwanette.jpg) | |
+| **Shoes shaped like feet: heel, instep, rounded sole** | **The river around the rescue ship from above** |
+| ![](Docs/screenshots/16b_feet_closeup.jpg) | ![](Docs/screenshots/19g_riverside_aerial.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -165,7 +189,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E | use / open / read / talk |
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
-| G / X | drink or eat what you bought at the EDEKA / switch to the next item |
+| G / X | drink or eat what you bought at the EDEKA or a café: your character lifts the bottle or cup and drinks, and your partner has a beer with you / switch to the next item |
 | Esc | pause: resume, **restart** (R), the **map** or change the graphics (G: Low / Medium / High) |
 | M | map of the peninsula: streets (with names), buildings, shops and places, you, your parked bike and bus. Arrows/WASD move, +/− or Q/E or scroll zoom (to 10×), C centres on you, drag with the mouse |
 | F9 | debug: fast-forward time ×15 |
@@ -173,7 +197,10 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | B | get off the bike: it stays where you leave it (and shows on the map). Kicking the ball or using a swing gets you off too; E on the bike to ride on |
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
+| Talk to Finn on the Sportplatz | play a match against all six kids, first to 3: run into the ball to dribble, E next to it to shoot where you look |
 | W/S, A/D (in the boat) | throttle, steer |
+| B (in a boat: the SPREEPERLE, the swan, a party boat, the church punt, a paddle board) | get off at a shore or jetty, like off the bike. Slow down first; the boat waits where you left it, E to get back in, and your passengers climb out with you |
+| N (at a secret party) | dance to the music; your partner dances with you. Walk to stop |
 | E at a bus's driver door | drive the bus: W/S throttle and reverse, A/D steer, Space handbrake, E or B to get out. Followers board with you |
 
 ## The story (spoilers)
@@ -212,6 +239,11 @@ Runners race down Alt-Stralau towards the mainland, shouting at you to get out.
 still playing. Their parents, Frau Brandt and Herr Demir, sit on the bench and will not leave. Run into
 the ball or press **E** to kick it; the kids chase it, pass and score, and every goal shows up as
 *TOOOR!* with the score.
+
+**The football challenge** (`Gameplay/FootballMatch.cs`): Finn offers a match, you against all six of them,
+first to three goals. Run into the ball to dribble it, press **E** next to it to shoot where you look; Ole keeps
+goal. Win, and the children come with you, Frau Brandt and Herr Demir following: "We go where the children go."
+Lose, and they stay, because they don't like you. No rematch.
 
 **Kleingartenanlage »Alfred Kowalke«:** next to the pitch, 44 small Lauben, each in its own garden behind a
 picket fence or a hedge. Two narrow lanes lead in from Alt-Stralau and out again to the Uferweg by the bay.
@@ -367,6 +399,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   back, and the empty bottle stays where you drank it. Walk out without paying and Frau Hoffmann lets it go: last day.
 * **The police cordon** (`World/Cordon.cs`): just past the EDEKA, across the neck from the Spree to the
   Rummelsburger See, red-and-white barriers, police vans with flashing blue lights at the streets and an officer.
+  The vans have a proper body: a sloped bonnet and windscreen, silver-and-blue livery, mirrors, bumpers, a light bar
+  and POLIZEI on every side.
   You cannot walk, cycle, swim or drive the bus further: the only way off Stralau is by boat.
 * **The Parkwegbrücke** (`World/IronBridge.cs`): the old riveted iron footbridge beside the Ringbahn bridge, with
   iron arch ribs on stone abutments, lattice parapets with crossed flat bars and little rings, rivet heads and
@@ -418,12 +452,26 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   slab of blue-grey reflective glass with a fine silver mullion grid and a glass rim round the roof.
   Around it are the 1990s office wings in light stone and blue glass, and red-brick wings of the old
   AEG works. Which of the lower wings are historic is an estimate.
+* **Around the rescue ship** (`World/Riverside.cs`): the east bank is the Heizkraftwerk Klingenberg. Its
+  oil tanks by the water are round steel shells with stiffening rings, cone roofs, stairs winding up the side
+  and bund walls. The maroon brick switch hall has tall window strips, and the grey boiler house has the
+  96 m chimney with red and white bands, platforms and aviation lights. Further south is the cement works,
+  with its silos, a concrete tower and the conveyor on legs. Every other shed on those two sites has plain
+  industrial walls with high window bands instead of a block of flats' window grid. On the west bank, the
+  Spreepark (closed since 2001) has its rusty 45 m Ferris wheel. It turns slowly in the storm and its
+  gondolas hang level. Footprints are from OSM; the heights and the wheel's exact position are estimates.
+* **The rescue ship** (`Gameplay/Boat.cs`): a 62 m vessel with a red hull, a pointed bow and a black
+  boot-top. It has railings round the deck, three white tiers with window bands and a wheelhouse with
+  wrap-round windows and bridge wings. On top are a red funnel, a mast with a turning radar and blue
+  and orange beacons, and two searchlights sweeping the water. Orange lifeboats hang in davits, with life
+  rafts and life rings on the rails. Crew in orange vests wave you in from the boarding platform at the stern.
 * **Trees:** 1810 real trees from OpenStreetMap (single trees and tree rows) at their mapped positions,
   as broadleaf, birch, conifer or young tree from the genus, with size from height and trunk girth.
   Parks are filled in around them.
 * **Street life** (`World/StreetLife.cs`): all the bus stops from OSM, on both sides of the street (each stop is paired with its partner across the road; a missing partner is added), 40 in all, in BVG colours (yellow pole with
   the green H, shelter with a lit advert), a yellow BVG bus, and about 300 parked cars (VW, Audi, BMW,
-  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops, trees and shop fronts. About 100 street lamps stand on the pavements (sides alternating, every ~30 m), every third with an orange BSR litter bin, and the wider streets have a dashed centre line. Apartment and office blocks get front doors on their street sides (glazed door, canopy, lamp, house-number plate), and the steel louvre canopies on the 1990s blocks follow L- and U-shaped roofs instead of spanning the courtyard. The **Ringbahn
+  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops, trees and shop fronts. Cars park on
+  both sides only where the street is wide enough for a bus to pass between them; on narrow streets they use one side. About 100 street lamps stand on the pavements (sides alternating, every ~30 m), every third with an orange BSR litter bin, and the wider streets have a dashed centre line. Apartment and office blocks get front doors on their street sides (glazed door, canopy, lamp, house-number plate), and the steel louvre canopies on the 1990s blocks follow L- and U-shaped roofs instead of spanning the courtyard. The **Ringbahn
   viaduct** follows the OSM rails over the Spree and across the root of the peninsula; `Gameplay/SBahn.cs`
   runs the red and ochre trains. Where it crosses a street the viaduct becomes a low steel plate-girder
   span on concrete abutments, about 4.5 m clear. Over Alt-Stralau, just before Renate, it carries a red banner.
@@ -452,8 +500,42 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Lifts** (`Gameplay/Elevator.cs`): every house has a working lift from the Keller (K) to the DG.
   Press **E** on the call button, then on a floor button in the cabin. The cabin is big enough for a group:
   everyone following you on that floor steps in with you (with their dogs) and rides along. When the water reaches the Keller, the lift refuses to go down there.
+* **Five secret ways out** (`World/Hideouts.cs`, `Gameplay/HideoutCast.cs`): five people on the peninsula have the
+  gear to get off it, hidden in places that were always there; nothing new is built in the streets.
+  - **Radio:** a retired radio amateur keeps his station on the roof of Alt-Stralau 37-39, up the fire ladder. Climb
+    his antenna mast and screw the torn-off cable back on, find the emergency relay's memory slot on the right QSL
+    card, and a police helicopter lands on the Sportplatz for everyone.
+  - **Paraglider:** a tandem pilot waits on the roof of the 11-storey Alt-Stralau 52-53. Her passenger harness is in
+    the key safe of her van in the street; the code is in her helmet. You fly over the Spree to Treptower Park, alone with her.
+  - **Zip line:** an industrial climber has run a steel rope from the penthouse roof of Alt-Stralau 25 to the Treptow
+    bank. His trolleys are in a padlocked tool chest, and the code is the date on the inspection tag at the foot of
+    the fire ladder. Everyone follows you across.
+  - **Amphibious car:** in the walled yard on Tunnelstraße the garage door facing the water stands open, and inside
+    is a 1963 amphibious car with an empty tank. The jerrycan is in a cabinet locked with the year on the old number
+    plate. Then out, down the bank, and you drive it across the water to the rescue ship.
+  - **Flare:** on the jetty at Kap Stralau a lifeguard with a twisted ankle gives you her flare pistol. The cartridges
+    are in the signal box at the jetty's end, locked with the highest mark on the gauge board. One red flare and the
+    fire brigade boat comes alongside for all of you.
+
+  Each has a clue and a wrong answer that looks right, and `hideout_test.txt` solves all five through the real
+  props. The helicopter, the amphibious car, the fire boat, the tandem wing and the zip trolley are modelled in
+  the same detail as the rescue ship.
+* **The Elsenbrücke, the Molecule Man and the Fernsehturm** (`World/Landmarks.cs`): the police have strung a boom of
+  orange floats across the Spree just below the Elsenbrücke, bank to bank, with POLIZEI signs; no boat gets past it
+  into the city. Beyond it Jonathan Borofsky's Molecule Man (three 30 m perforated aluminium figures) stands in the
+  river, and the Fernsehturm on Alexanderplatz shows on the horizon through the storm: it is drawn without fog and
+  tinted with the haze, so it stays visible 5 km away.
+* **Drinks and coffee:** your character lifts what you bought to their mouth and drinks: a bottle, a coffee cup,
+  a tea glass, a wine glass or a Pfannkuchen. At Kap Frida, Nele works behind the counter, turning to the machine
+  and back with each cup; buy a flat white, a cappuccino or cake from her. At the Insel Cafe, Hüseyin sells
+  coffee and Ayşe çay and Pfannkuchen. Guests at the parties and the regulars in the cafés hold their drinks and sip.
 * **People and animals** (`Characters/`) are built from primitives with a procedural walk cycle.
   Followers walk along the trail you leave, so they take the same stairs and doors you took.
+  Shoes are shaped like feet: an ankle collar, a rounded heel, the instep sloping down to the toes, and
+  a sole that is rounded under the toes and the heel. At a party, [N] makes you dance in that party's
+  style: techno fist pumps, disco pointing, a jazz sway, a samba shimmy or a Charleston at the gala.
+* **Rain** stops under any roof: factory halls, shops, the church, cellars, a bus shelter or a bridge.
+  A ray cast down from the sky checks for one.
 * **Voices** (`Gameplay/Voice.cs`, `Tools/voices.py`): the radio plays an emergency broadcast over the intro,
   and every neighbour speaks their lines. The old Stralau neighbours use German voices, so their broken
   English has a German accent. The game lists every line itself
@@ -518,7 +600,13 @@ Assets/Scripts/
   Gameplay/GameManager.cs    clock, objectives, items, notes, keypad, dialogue, followers, win/lose
   Gameplay/FloodController.cs river + underground water levels
   Gameplay/Wave.cs           the wave
-  Gameplay/Boat.cs           boats, driving, rescue ship
+  Gameplay/Boat.cs           boats, driving, getting off at a shore or jetty, the rescue ship
+  World/Hideouts.cs          five secret ways out on existing roofs, a garage and a jetty
+  Gameplay/HideoutCast.cs    their people, puzzles and escapes (helicopter, glider, zip line, amphibious car, fire boat)
+  World/Landmarks.cs         the Fernsehturm, the Molecule Man and the river barrier below the Elsenbrücke
+  Gameplay/FootballMatch.cs  the first-to-3 match against the kids
+  Gameplay/Barista.cs        Nele's coffee routine at Kap Frida
+  World/Riverside.cs         Kraftwerk Klingenberg, the cement works and the Spreepark Ferris wheel by the rescue ship
   Gameplay/Atmosphere.cs     afternoon storm, rain, lightning, underwater fog
   Gameplay/Story.cs          all narrative text
   Player/PlayerController.cs third/first person, wading, swimming, breath, stamina, flashlight
@@ -535,7 +623,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families and the care-home TV (`move_test.txt`). `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white and the river barrier (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

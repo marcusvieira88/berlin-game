@@ -61,7 +61,14 @@ namespace Stralau.Gameplay
                     n.Options.Add(new DialogueOption(g.q, () => g.a, null, null, true));
                     if (g.q2 != null) n.Options.Add(new DialogueOption(g.q2, () => g.a2, null, null, true));
                     n.Options.Add(new DialogueOption("Come with me, there's still time.", () => Stay(v.Key, idx), null, null, true));
-                    if (sit) n.Body.Sitting = true;
+                    if (sit)
+                    {
+                        // the ones sitting it out have a drink: Sekt at the gala and the disco, wine in the jazz cellar, beer elsewhere
+                        n.Body.Sitting = true;
+                        if (v.Key == "gala" || v.Key == "disco") n.Body.Hold(Humanoid.Prop.WineGlass, new Color(0.98f, 0.9f, 0.55f), 8f + i);
+                        else if (v.Key == "jazz") n.Body.Hold(Humanoid.Prop.WineGlass, new Color(0.45f, 0.05f, 0.1f), 8f + i);
+                        else n.Body.Hold(Humanoid.Prop.Bottle, i % 2 == 0 ? new Color(0.12f, 0.45f, 0.18f) : new Color(0.55f, 0.35f, 0.12f), 7f + i);
+                    }
                     else n.gameObject.AddComponent<Dancer>().Init(bpm, v.Key, i);
                     list.Add(n);
                 }
@@ -480,6 +487,8 @@ namespace Stralau.Gameplay
             mb.Box(m, min, max);
             var go = mb.Build($"Clue {v.Key} {name}", v.Root, true);
             go.isStatic = false;
+            // the cloakroom rail and its coats are modelled in SecretParties: the clue is only a touch zone
+            if (name == "coats" && go.TryGetComponent<MeshRenderer>(out var mr)) mr.enabled = false;
             var it = go.AddComponent<Interactable>();
             it.Prompt = prompt; it.OnUse = use;
             return go;
@@ -747,101 +756,181 @@ namespace Stralau.Gameplay
         }
 
         // ---------------------------------------------------------------- hulls (local: +z forward, waterline y = 0)
+        /// <summary>
+        /// A smooth hull: the plan outline is sampled along the length (a fine pointed bow, a transom or a pointed
+        /// stern), the sides flare out from a narrower bottom, and it is either decked over or open with a floor, inner
+        /// faces and a gunwale. Returns the top outline (for trim).
+        /// </summary>
+        static List<Vector2> SmoothHull(MeshBuilder mb, Material side, Material deck, float L, float B, float y0, float y1,
+                                       bool pointedStern, bool open, Material inner = null, float bowFull = 0.35f)
+        {
+            const int N = 14;
+            var right = new List<Vector2>();
+            for (int i = 0; i <= N; i++)
+            {
+                float t = -1f + 2f * i / N;                       // -1 stern .. +1 bow
+                float w;
+                if (t >= 0f) { float u = Mathf.Clamp01((t - bowFull) / (1f - bowFull)); w = Mathf.Sqrt(Mathf.Max(0f, 1f - u * u * (2f - u))); }
+                else { float u = -t; w = pointedStern ? Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Clamp01((u - 0.3f) / 0.7f), 2f))) : 1f - 0.18f * Mathf.Pow(u, 4f); }
+                right.Add(new Vector2(B * 0.5f * w, t * L * 0.5f));
+            }
+            var top = new List<Vector2>();
+            foreach (var p in right) top.Add(p);
+            for (int i = right.Count - 1; i >= 0; i--) { var p = right[i]; if (p.x > 0.001f) top.Add(new Vector2(-p.x, p.y)); }
+            // remove duplicate tips
+            var clean = new List<Vector2>();
+            foreach (var p in top) if (clean.Count == 0 || (clean[clean.Count - 1] - p).sqrMagnitude > 1e-6f) clean.Add(p);
+            if ((clean[0] - clean[clean.Count - 1]).sqrMagnitude < 1e-6f) clean.RemoveAt(clean.Count - 1);
+            top = clean;
+            var bottom = new List<Vector2>();
+            foreach (var p in top) bottom.Add(new Vector2(p.x * 0.66f, p.y * 0.94f));
+            Vector2 cen = Vector2.zero; foreach (var p in top) cen += p; cen /= top.Count;
+            int n = top.Count;
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n;
+                Vector3 t0 = new Vector3(top[i].x, y1, top[i].y), t1 = new Vector3(top[j].x, y1, top[j].y);
+                Vector3 b0 = new Vector3(bottom[i].x, y0, bottom[i].y), b1 = new Vector3(bottom[j].x, y0, bottom[j].y);
+                Vector2 mid = (top[i] + top[j]) * 0.5f - cen;
+                var outward = new Vector3(mid.x, 0, mid.y);
+                if (Vector3.Dot(Vector3.Cross(t0 - b0, t1 - b0), outward) > 0) { mb.Quad(side, b0, t0, t1, b1, 0.5f); if (open) mb.Quad(inner ?? side, b1, t1, t0, b0, 0.5f); }
+                else { mb.Quad(side, b1, t1, t0, b0, 0.5f); if (open) mb.Quad(inner ?? side, b0, t0, t1, b1, 0.5f); }
+            }
+            mb.Polygon(side, bottom, y0, false);
+            if (!open) mb.Polygon(deck, top, y1, true);
+            else
+            {
+                var floor = new List<Vector2>();
+                foreach (var p in bottom) floor.Add(p * 0.98f);
+                mb.Polygon(deck, floor, y0 + 0.06f, true);
+                for (int i = 0; i < n; i++) mb.Wall(inner ?? side, top[i], top[(i + 1) % n], y1 - 0.02f, y1 + 0.05f, 0.07f);
+            }
+            return top;
+        }
+
+        static void Band(MeshBuilder mb, Material m, List<Vector2> outline, float y0, float y1, float grow = 0.015f)
+        {
+            Vector2 cen = Vector2.zero; foreach (var p in outline) cen += p; cen /= outline.Count;
+            int n = outline.Count;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = outline[i], b = outline[(i + 1) % n];
+                Vector2 ga = a + (a - cen).normalized * grow, gb = b + (b - cen).normalized * grow;
+                Vector3 a0 = new Vector3(ga.x, y0, ga.y), a1 = new Vector3(ga.x, y1, ga.y), b1 = new Vector3(gb.x, y1, gb.y), b0 = new Vector3(gb.x, y0, gb.y);
+                var outward = new Vector3((a + b).x * 0.5f - cen.x, 0, (a + b).y * 0.5f - cen.y);
+                if (Vector3.Dot(Vector3.Cross(a1 - a0, b1 - a0), outward) > 0) mb.Quad(m, a0, a1, b1, b0, 0.5f); else mb.Quad(m, b0, b1, a1, a0, 0.5f);
+            }
+        }
+
         static void JetSki(MeshBuilder mb)
         {
             var neon = Mats.Colored(new Color(0.55f, 1f, 0.1f), 0.7f);
             var blk = Mats.Colored(new Color(0.05f, 0.05f, 0.06f), 0.6f);
-            mb.Box(blk, new Vector3(-0.55f, -0.25f, -1.5f), new Vector3(0.55f, 0.05f, 1.0f));
-            mb.Box(neon, new Vector3(-0.57f, 0.05f, -1.5f), new Vector3(0.57f, 0.35f, 1.0f));
-            for (int k = 1; k <= 4; k++)
-            {
-                float w = 0.55f * (1f - k * 0.2f), z0 = 1.0f + (k - 1) * 0.16f;
-                mb.Box(neon, new Vector3(-w, -0.15f + k * 0.04f, z0), new Vector3(w, 0.35f, z0 + 0.16f));
-            }
-            mb.Box(blk, new Vector3(-0.22f, 0.35f, -1.05f), new Vector3(0.22f, 0.75f, 0.3f));            // saddle
-            mb.Box(neon, new Vector3(-0.3f, 0.35f, 0.3f), new Vector3(0.3f, 0.9f, 0.75f));               // console
-            mb.Box(blk, new Vector3(-0.4f, 0.92f, 0.5f), new Vector3(0.4f, 0.97f, 0.56f));               // handlebar
-            mb.Box(Mats.Glass, new Vector3(-0.25f, 0.9f, 0.62f), new Vector3(0.25f, 1.05f, 0.7f));
+            var outline = SmoothHull(mb, blk, neon, 3.1f, 1.18f, -0.28f, 0.1f, false, false, null, 0.1f);
+            // the neon upper body: a second, smaller hull on top, a black rubbing strip between
+            Band(mb, Mats.Colored(new Color(0.15f, 0.15f, 0.16f), 0.4f), outline, 0.04f, 0.12f, 0.02f);
+            var mbTop = SmoothHull(mb, neon, neon, 2.7f, 1.0f, 0.1f, 0.36f, false, false, null, 0.05f);
+            mb.Box(blk, new Vector3(-0.22f, 0.36f, -1.1f), new Vector3(0.22f, 0.66f, 0.25f));             // saddle
+            mb.Box(Mats.Colored(new Color(0.3f, 0.3f, 0.32f), 0.4f), new Vector3(-0.24f, 0.36f, -1.12f), new Vector3(0.24f, 0.4f, 0.27f));
+            mb.Box(neon, new Vector3(-0.28f, 0.36f, 0.3f), new Vector3(0.28f, 0.8f, 0.75f));              // console
+            mb.Box(blk, new Vector3(-0.42f, 0.84f, 0.48f), new Vector3(0.42f, 0.88f, 0.54f));             // handlebar
+            foreach (float sx in new[] { -1f, 1f }) mb.Box(blk, new Vector3(sx * 0.42f - 0.04f, 0.8f, 0.46f), new Vector3(sx * 0.42f + 0.04f, 0.9f, 0.56f));
+            mb.Box(Mats.Colored(new Color(0.1f, 0.12f, 0.15f), 0.9f), new Vector3(-0.25f, 0.8f, 0.62f), new Vector3(0.25f, 0.98f, 0.7f));
+            mb.Box(Mats.Metal, new Vector3(-0.12f, -0.05f, -1.6f), new Vector3(0.12f, 0.08f, -1.5f));      // jet nozzle
         }
 
         static void RowingBoat(MeshBuilder mb)
         {
-            var plank = Mats.Wood; var dark = Mats.Colored(new Color(0.25f, 0.18f, 0.12f), 0.3f);
-            mb.Box(dark, new Vector3(-0.6f, -0.25f, -2.0f), new Vector3(0.6f, -0.15f, 1.2f));
-            mb.Box(dark, new Vector3(-0.35f, -0.22f, 1.2f), new Vector3(0.35f, -0.12f, 1.9f));
-            foreach (float s in new[] { -1f, 1f })
+            var plank = Mats.Wood; var dark = Mats.Colored(new Color(0.3f, 0.2f, 0.13f), 0.35f);
+            var blue = Mats.Colored(new Color(0.2f, 0.35f, 0.55f), 0.4f);
+            var outline = SmoothHull(mb, plank, dark, 4.3f, 1.45f, -0.25f, 0.5f, false, true, plank, 0.25f);
+            // clinker strakes: darker lines along the planks, a blue sheer strake under the gunwale
+            Band(mb, dark, outline, 0.08f, 0.11f, 0.01f);
+            Band(mb, dark, outline, -0.08f, -0.05f, -0.02f);
+            Band(mb, blue, outline, 0.36f, 0.46f, 0.012f);
+            foreach (float z in new[] { -1.3f, 0f, 0.95f }) mb.Box(plank, new Vector3(-0.62f, 0.32f, z - 0.12f), new Vector3(0.62f, 0.38f, z + 0.12f));   // thwarts
+            mb.Box(dark, new Vector3(-0.04f, -0.2f, -2.1f), new Vector3(0.04f, 0.55f, -2.05f));
+            // the oars lying in the boat, and the rowlocks
+            foreach (float sx in new[] { -1f, 1f })
             {
-                mb.Wall(plank, new Vector2(s * 0.68f, -2.0f), new Vector2(s * 0.68f, 0.9f), -0.22f, 0.45f, 0.05f);
-                mb.Wall(plank, new Vector2(s * 0.68f, 0.9f), new Vector2(0, 2.15f), -0.22f, 0.5f, 0.05f);
-                mb.Wall(Mats.Colored(new Color(0.2f, 0.35f, 0.55f), 0.4f), new Vector2(s * 0.7f, -2.0f), new Vector2(s * 0.7f, 0.9f), 0.3f, 0.38f, 0.02f);
-            }
-            mb.Wall(plank, new Vector2(-0.68f, -2.0f), new Vector2(0.68f, -2.0f), -0.22f, 0.45f, 0.06f);
-            foreach (float z in new[] { -1.3f, 0f, 0.95f }) mb.Box(plank, new Vector3(-0.65f, 0.38f, z - 0.12f), new Vector3(0.65f, 0.45f, z + 0.12f));
-            foreach (float s in new[] { -1f, 1f })
-            {
-                mb.Box(plank, new Vector3(s * 0.3f - 0.03f, 0.46f, -1.6f), new Vector3(s * 0.3f + 0.03f, 0.5f, 1.4f));
-                mb.Box(plank, new Vector3(s * 0.3f - 0.08f, 0.46f, 1.4f), new Vector3(s * 0.3f + 0.08f, 0.49f, 1.85f));
+                mb.Box(plank, new Vector3(sx * 0.3f - 0.03f, 0.4f, -1.6f), new Vector3(sx * 0.3f + 0.03f, 0.44f, 1.4f));
+                mb.Box(plank, new Vector3(sx * 0.3f - 0.08f, 0.4f, 1.4f), new Vector3(sx * 0.3f + 0.08f, 0.43f, 1.85f));
+                mb.Box(Mats.Metal, new Vector3(sx * 0.7f - 0.03f, 0.5f, -0.05f), new Vector3(sx * 0.7f + 0.03f, 0.62f, 0.05f));
             }
         }
 
         static void Swan(MeshBuilder mb)
         {
             var white = Mats.Colored(new Color(0.96f, 0.96f, 0.95f), 0.6f);
+            var feather = Mats.Colored(new Color(0.92f, 0.92f, 0.9f), 0.5f);
             var orange = Mats.Colored(new Color(1f, 0.5f, 0.1f), 0.5f);
-            mb.Box(white, new Vector3(-0.8f, -0.25f, -1.3f), new Vector3(0.8f, 0.42f, 1.0f));
-            mb.Box(white, new Vector3(-0.6f, -0.2f, 1.0f), new Vector3(0.6f, 0.4f, 1.3f));
-            foreach (float s in new[] { -1f, 1f })
-                mb.Box(white, new Vector3(s > 0 ? 0.78f : -0.92f, 0.15f, -1.1f), new Vector3(s > 0 ? 0.92f : -0.78f, 0.75f, 0.5f));      // wings
-            // the neck, curving up and forward, the head with an orange beak
-            for (int k = 0; k < 8; k++)
+            var blue = Mats.Fabric(new Color(0.15f, 0.3f, 0.6f));
+            // the pedal-boat tub: round at both ends, open cockpit
+            var outline = SmoothHull(mb, white, Mats.Colored(new Color(0.75f, 0.78f, 0.8f), 0.4f), 2.7f, 1.65f, -0.25f, 0.42f, true, true, white, 0.15f);
+            // the swan body round it: folded wings rising at the back, a full breast at the front
+            foreach (float sx in new[] { -1f, 1f })
             {
-                float t = k / 7f, z = 1.05f + Mathf.Sin(t * 1.2f) * 0.35f, y = 0.4f + t * 1.4f;
-                mb.Box(white, new Vector3(-0.1f, y, z - 0.1f), new Vector3(0.1f, y + 0.22f, z + 0.1f));
+                WorldBuilder.Blob(mb, feather, new Vector3(sx * 0.8f, 0.55f, -0.35f), new Vector3(0.2f, 0.36f, 1.05f));
+                WorldBuilder.Blob(mb, feather, new Vector3(sx * 0.66f, 0.85f, -1.0f), new Vector3(0.2f, 0.36f, 0.45f));
             }
-            mb.Box(white, new Vector3(-0.13f, 1.75f, 1.3f), new Vector3(0.13f, 2.0f, 1.65f));
-            mb.Box(orange, new Vector3(-0.05f, 1.8f, 1.65f), new Vector3(0.05f, 1.9f, 1.85f));
-            mb.Box(Mats.Black, new Vector3(-0.14f, 1.88f, 1.48f), new Vector3(0.14f, 1.93f, 1.53f));
-            // bench, back rest, pedals
-            mb.Box(Mats.Fabric(new Color(0.15f, 0.3f, 0.6f)), new Vector3(-0.72f, 0.42f, -0.62f), new Vector3(0.72f, 0.6f, -0.15f));
-            mb.Box(white, new Vector3(-0.75f, 0.42f, -0.9f), new Vector3(0.75f, 1.05f, -0.7f));
-            mb.Box(Mats.Metal, new Vector3(-0.55f, 0.2f, 0.25f), new Vector3(0.55f, 0.35f, 0.45f));
+            WorldBuilder.Blob(mb, white, new Vector3(0, 0.5f, 1.05f), new Vector3(0.62f, 0.42f, 0.42f));
+            WorldBuilder.Blob(mb, feather, new Vector3(0, 0.85f, -1.3f), new Vector3(0.5f, 0.42f, 0.25f));        // the tail
+            // the neck: an S-curve of overlapping blobs, the head with an orange beak and black knob, black eyes
+            for (int k = 0; k < 12; k++)
+            {
+                float t = k / 11f;
+                float z = 1.2f + Mathf.Sin(t * Mathf.PI * 0.9f) * 0.28f - t * 0.1f, y = 0.75f + t * 1.15f;
+                float r = Mathf.Lerp(0.2f, 0.12f, t);
+                WorldBuilder.Blob(mb, white, new Vector3(0, y, z), new Vector3(r, 0.16f, r));
+            }
+            WorldBuilder.Blob(mb, white, new Vector3(0, 1.95f, 1.2f), new Vector3(0.16f, 0.15f, 0.25f));
+            mb.Box(orange, new Vector3(-0.05f, 1.88f, 1.32f), new Vector3(0.05f, 1.96f, 1.56f));
+            mb.Box(Mats.Black, new Vector3(-0.06f, 1.93f, 1.3f), new Vector3(0.06f, 2.01f, 1.38f));
+            foreach (float sx in new[] { -1f, 1f }) mb.Box(Mats.Black, new Vector3(sx * 0.11f - 0.015f, 1.99f, 1.2f), new Vector3(sx * 0.11f + 0.015f, 2.03f, 1.25f));
+            // bench, back rest, pedals and the steering lever
+            mb.Box(blue, new Vector3(-0.62f, 0.15f, -0.62f), new Vector3(0.62f, 0.3f, -0.15f));
+            mb.Box(blue, new Vector3(-0.62f, 0.3f, -0.72f), new Vector3(0.62f, 0.75f, -0.6f));
+            mb.Box(Mats.Metal, new Vector3(-0.45f, -0.05f, 0.25f), new Vector3(0.45f, 0.1f, 0.45f));
+            mb.Box(Mats.Black, new Vector3(-0.03f, 0.2f, -0.05f), new Vector3(0.03f, 0.55f, 0.02f));
         }
 
         static void Kayak(MeshBuilder mb)
         {
             var yellow = Mats.Colored(new Color(1f, 0.82f, 0.05f), 0.7f);
-            mb.Box(yellow, new Vector3(-0.33f, -0.2f, -1.6f), new Vector3(0.33f, 0.12f, 1.6f));
-            for (int k = 1; k <= 4; k++)
-            {
-                float w = 0.33f * (1f - k * 0.21f);
-                mb.Box(yellow, new Vector3(-w, -0.18f + k * 0.02f, 1.6f + (k - 1) * 0.18f), new Vector3(w, 0.12f + k * 0.01f, 1.6f + k * 0.18f));
-                mb.Box(yellow, new Vector3(-w, -0.18f + k * 0.02f, -1.6f - k * 0.16f), new Vector3(w, 0.12f, -1.6f - (k - 1) * 0.16f));
-            }
+            var outline = SmoothHull(mb, yellow, yellow, 4.6f, 0.7f, -0.2f, 0.14f, true, false, null, 0.05f);
+            Band(mb, Mats.Colored(new Color(0.2f, 0.2f, 0.22f), 0.4f), outline, 0.0f, 0.03f, 0.01f);
+            // two cockpits with black coamings, deck lines
             foreach (float z in new[] { -0.5f, 0.75f })
-                mb.Box(Mats.Black, new Vector3(-0.27f, 0.12f, z - 0.4f), new Vector3(0.27f, 0.16f, z + 0.4f));
-            mb.Box(Mats.Black, new Vector3(-1.1f, 0.17f, 0.12f), new Vector3(1.1f, 0.2f, 0.16f));       // the paddle across
-            foreach (float s in new[] { -1f, 1f })
-                mb.Box(Mats.Colored(new Color(0.9f, 0.2f, 0.2f), 0.5f), new Vector3(s * 1.1f - 0.1f, 0.17f, 0.05f), new Vector3(s * 1.1f + 0.1f, 0.2f, 0.23f));
+            {
+                mb.Box(Mats.Black, new Vector3(-0.27f, 0.14f, z - 0.42f), new Vector3(0.27f, 0.2f, z + 0.42f));
+                mb.Box(Mats.Colored(new Color(0.1f, 0.1f, 0.1f), 0.2f), new Vector3(-0.22f, 0.12f, z - 0.36f), new Vector3(0.22f, 0.205f, z + 0.36f));
+            }
+            mb.Box(Mats.Black, new Vector3(-0.005f, 0.14f, 1.3f), new Vector3(0.005f, 0.17f, 2.1f));
+            mb.Box(Mats.Black, new Vector3(-1.1f, 0.21f, 0.12f), new Vector3(1.1f, 0.24f, 0.16f));       // the paddle across
+            foreach (float sx in new[] { -1f, 1f })
+                mb.Box(Mats.Colored(new Color(0.9f, 0.2f, 0.2f), 0.5f), new Vector3(sx * 1.1f - 0.1f, 0.21f, 0.03f), new Vector3(sx * 1.1f + 0.1f, 0.24f, 0.25f));
         }
 
         static void Dinghy(MeshBuilder mb)
         {
             var white = Mats.HullWhite; var red = Mats.Colored(new Color(0.8f, 0.1f, 0.1f), 0.3f);
-            mb.Box(white, new Vector3(-0.75f, -0.3f, -1.8f), new Vector3(0.75f, 0.35f, 1.2f));
-            for (int k = 1; k <= 4; k++)
-            {
-                float w = 0.75f * (1f - k * 0.2f);
-                mb.Box(white, new Vector3(-w, -0.25f + k * 0.04f, 1.2f + (k - 1) * 0.2f), new Vector3(w, 0.38f, 1.2f + k * 0.2f));
-            }
-            mb.Box(red, new Vector3(-0.77f, 0.2f, -1.8f), new Vector3(0.77f, 0.26f, 1.2f));
-            mb.Box(Mats.Wood, new Vector3(-0.7f, 0.35f, -0.35f), new Vector3(0.7f, 0.48f, -0.05f));
-            mb.Box(Mats.Wood, new Vector3(-0.7f, 0.35f, -1.45f), new Vector3(0.7f, 0.48f, -0.9f));
+            var grey = Mats.Colored(new Color(0.78f, 0.8f, 0.82f), 0.4f);
+            var outline = SmoothHull(mb, white, grey, 3.6f, 1.55f, -0.3f, 0.38f, false, true, white, 0.3f);
+            Band(mb, red, outline, 0.2f, 0.28f, 0.012f);
+            mb.Box(Mats.Wood, new Vector3(-0.7f, 0.25f, -0.35f), new Vector3(0.7f, 0.33f, -0.05f));        // thwart
+            mb.Box(Mats.Wood, new Vector3(-0.65f, 0.2f, -1.45f), new Vector3(0.65f, 0.28f, -0.9f));        // stern seat
+            mb.Box(Mats.Wood, new Vector3(-0.06f, -0.2f, 0.05f), new Vector3(0.06f, 0.32f, 0.6f));         // centreboard case
             mb.Box(Mats.Metal, new Vector3(-0.04f, 0.35f, 0.76f), new Vector3(0.04f, 5.4f, 0.84f));        // mast
             mb.Box(Mats.Metal, new Vector3(-0.03f, 1.2f, -1.5f), new Vector3(0.03f, 1.26f, 0.8f));         // boom
-            Vector3 top = new Vector3(0, 5.3f, 0.78f), low = new Vector3(0, 1.28f, 0.78f), aft = new Vector3(0, 1.28f, -1.45f);
-            mb.Triangle(red, low, top, aft, Vector2.zero, Vector2.up, Vector2.right);
-            mb.Triangle(red, low, aft, top, Vector2.zero, Vector2.right, Vector2.up);
+            mb.Box(Mats.Metal, new Vector3(-0.005f, 0.38f, 1.7f), new Vector3(0.005f, 5.3f, 1.72f));       // forestay
+            Vector3 topP = new Vector3(0, 5.3f, 0.78f), low = new Vector3(0, 1.28f, 0.78f), aft = new Vector3(0, 1.28f, -1.45f);
+            mb.Triangle(red, low, topP, aft, Vector2.zero, Vector2.up, Vector2.right);
+            mb.Triangle(red, low, aft, topP, Vector2.zero, Vector2.right, Vector2.up);
+            Vector3 jTop = new Vector3(0, 4.4f, 1.6f), jLow = new Vector3(0, 0.6f, 1.62f), jAft = new Vector3(0, 0.75f, 0.9f);
+            mb.Triangle(white, jLow, jTop, jAft, Vector2.zero, Vector2.up, Vector2.right);
+            mb.Triangle(white, jLow, jAft, jTop, Vector2.zero, Vector2.right, Vector2.up);
             mb.Box(Mats.Black, new Vector3(-0.02f, -0.6f, -1.85f), new Vector3(0.02f, 0.3f, -1.75f));      // rudder
+            mb.Box(Mats.Wood, new Vector3(-0.02f, 0.3f, -1.85f), new Vector3(0.02f, 0.36f, -1.1f));        // tiller
         }
     }
 
