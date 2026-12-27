@@ -42,6 +42,7 @@ namespace Stralau.World
                 var pos = new Vector2(p.x, p.z);
                 if (Site.InSlab(new Vector3(p.x, 0, p.z)) || world.GroundAt(p.x, p.z) < -0.5f) continue;   // in the river or on the houses
                 var poly = p.p != null && p.p.Length >= 6 ? WorldBuilder.Poly(p.p) : null;
+                if ((p.kind == "cafe" || p.kind == "restaurant") && NearHafenRow(pos)) continue;   // drawn with the kiosk row
                 switch (p.kind)
                 {
                     case "cafe": Shopfront(pos, p.name, new Color(0.15f, 0.32f, 0.3f), true); break;
@@ -66,6 +67,8 @@ namespace Stralau.World
                     case "boats": if (!string.IsNullOrEmpty(p.name)) Board(pos, p.name, "Segeln · Boote"); break;
                 }
             }
+            HafenTreptow();
+            Board(new Vector2(480f, -158f), "Thalia-Grundschule", "Grundschule · Alt-Stralau 34");   // by the street, before the school yard
             ChurchDoorAndBell();
             solid.Build("Places (solid)", parent, true);
             deco.Build("Places (deco)", parent, false);
@@ -579,6 +582,128 @@ namespace Stralau.World
             src.rolloffMode = AudioRolloffMode.Linear;
             src.minDistance = 10f;
             src.maxDistance = 70f;
+        }
+
+        // ------------------------------------------------------------------ Hafen Treptow
+        // The kiosk row on the Treptower Park quay opposite Stralau (OSM 35599675): one long low building with
+        // red tiled roof, a serving hatch per kiosk facing the water, tables with parasols on the promenade
+        // and the big soft-ice cone in front of the ice-cream kiosk.
+        static readonly Vector2 HafenA = new Vector2(-304.5f, -94.6f), HafenB = new Vector2(-355.2f, -62.8f);
+
+        static bool NearHafenRow(Vector2 p)
+        {
+            Vector2 d = HafenB - HafenA;
+            float t = Mathf.Clamp01(Vector2.Dot(p - HafenA, d) / d.sqrMagnitude);
+            return (HafenA + d * t - p).magnitude < 9f;
+        }
+
+        static readonly (string name, Color c)[] HafenKiosks =
+        {
+            ("FROZEN POINT", new Color(0.12f, 0.42f, 0.72f)),
+            ("Bubble Tea", new Color(0.62f, 0.25f, 0.55f)),
+            ("Buongiorno · il caffè", new Color(0.12f, 0.36f, 0.2f)),
+            ("LA CREPERIE", new Color(0.7f, 0.18f, 0.16f)),
+            ("Caffè degli Angeli", new Color(0.35f, 0.22f, 0.14f)),
+            ("FroYo", new Color(0.85f, 0.4f, 0.6f)),
+            ("Hafensüss", new Color(0.88f, 0.55f, 0.12f)),
+            ("Massiro", new Color(0.18f, 0.2f, 0.24f)),
+            ("Imbiss · Currywurst", new Color(0.75f, 0.12f, 0.1f)),
+        };
+
+        void HafenTreptow()
+        {
+            Vector2 along = (HafenB - HafenA).normalized, n = new Vector2(-along.y, along.x);
+            if (Vector2.Dot(n, new Vector2(1, 1)) < 0) n = -n;          // toward the water (north-east)
+            float len = (HafenB - HafenA).magnitude, unit = len / HafenKiosks.Length;
+            var umbrellaPost = Mats.Colored(new Color(0.85f, 0.85f, 0.82f), 0.3f);
+            for (int i = 0; i < HafenKiosks.Length; i++)
+            {
+                var (name, colour) = HafenKiosks[i];
+                Vector2 a = HafenA + along * (i * unit + 0.5f) + n * 0.15f, b = HafenA + along * ((i + 1) * unit - 0.5f) + n * 0.15f;
+                Vector2 mid = (a + b) * 0.5f;
+                float g = Ground(mid.x + n.x * 2, mid.y + n.y * 2);
+                var cm = Mats.Colored(colour, 0.3f);
+                // sign over the hatch, lit hatch, counter shelf, striped awning
+                deco.Wall(cm, a, b, g + 2.5f, g + 3.05f, 0.08f);
+                Label(name, V(mid + n * 0.07f, g + 2.77f), n, Mathf.Min(0.03f, 2.6f / Mathf.Max(6, name.Length) * 0.11f), new Color(1f, 0.97f, 0.88f));
+                Vector2 h0 = Vector2.Lerp(a, b, 0.15f), h1 = Vector2.Lerp(a, b, 0.85f);
+                deco.Wall(Mats.LampOn, h0, h1, g + 1.05f, g + 2.25f, 0.02f);
+                solid.Wall(Mats.Colored(new Color(0.55f, 0.4f, 0.28f), 0.3f), h0 + n * 0.25f, h1 + n * 0.25f, g + 1.0f, g + 1.08f, 0.4f);
+                var aw = Mats.Colored(Color.Lerp(colour, Color.white, i % 2 == 0 ? 0.55f : 0.3f), 0.1f);
+                deco.Quad(aw, V(a, g + 2.45f), V(b, g + 2.45f), V(b + n * 1.3f, g + 2.05f), V(a + n * 1.3f, g + 2.05f));
+                deco.Quad(aw, V(a + n * 1.3f, g + 2.05f), V(b + n * 1.3f, g + 2.05f), V(b, g + 2.45f), V(a, g + 2.45f));
+                // two tables with a parasol in the kiosk's colour on the promenade
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector2 t = mid + along * ((k - 0.5f) * unit * 0.5f) + n * (4.2f + 2.6f * ((i + k) % 2));
+                    float gy = Ground(t.x, t.y);
+                    if (gy < -0.5f) continue;
+                    Post(t, gy, 0.74f, Mats.Metal, 0.03f);
+                    solid.Box(Mats.Colored(new Color(0.92f, 0.92f, 0.9f), 0.3f), V(t, gy + 0.72f) - new Vector3(0.4f, 0, 0.4f), V(t, gy + 0.76f) + new Vector3(0.4f, 0, 0.4f));
+                    foreach (var o in new[] { along * 0.7f, -along * 0.7f, n * 0.7f })
+                        solid.Box(Mats.Metal, V(t + o, gy) - new Vector3(0.18f, 0, 0.18f), V(t + o, gy + 0.45f) + new Vector3(0.18f, 0, 0.18f));
+                    deco.Box(umbrellaPost, V(t, gy + 0.76f) - new Vector3(0.025f, 0, 0.025f), V(t, gy + 2.3f) + new Vector3(0.025f, 0, 0.025f));
+                    Parasol(V(t, gy + 2.3f), 1.35f, Mats.Colored(k == 0 ? Color.white : Color.Lerp(colour, Color.white, 0.2f), 0.15f));
+                }
+                if (i == 0) SoftIce(mid + n * 2.6f - along * 1.5f);
+            }
+            Board(HafenA + n * 9f - along * 2f, "Hafen Treptow", "Imbiss · Eis · Kaffee");
+        }
+
+        void Parasol(Vector3 apex, float r, Material m)
+        {
+            const int seg = 8;
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = i * Mathf.PI * 2 / seg, a1 = (i + 1) * Mathf.PI * 2 / seg;
+                var p0 = apex + new Vector3(Mathf.Cos(a0) * r, -0.45f, Mathf.Sin(a0) * r);
+                var p1 = apex + new Vector3(Mathf.Cos(a1) * r, -0.45f, Mathf.Sin(a1) * r);
+                deco.Triangle(m, apex, p1, p0, Vector2.zero, Vector2.zero, Vector2.zero);
+                deco.Triangle(m, apex, p0, p1, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+        }
+
+        // the giant soft-serve cone on a pedestal: waffle cone, three swirls of vanilla, a cherry
+        void SoftIce(Vector2 p)
+        {
+            float g = Ground(p.x, p.y);
+            solid.Box(Mats.Colored(new Color(0.75f, 0.75f, 0.72f), 0.2f), V(p, g) - new Vector3(0.5f, 0, 0.5f), V(p, g + 0.8f) + new Vector3(0.5f, 0, 0.5f));
+            var cone = Mats.Colored(new Color(0.82f, 0.6f, 0.32f), 0.25f);
+            var cream = Mats.Colored(new Color(0.98f, 0.95f, 0.86f), 0.5f);
+            const int seg = 10;
+            Vector3 tip = V(p, g + 0.8f);
+            float top = g + 2.3f, rc = 0.55f;
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = i * Mathf.PI * 2 / seg, a1 = (i + 1) * Mathf.PI * 2 / seg;
+                var q0 = V(p, top) + new Vector3(Mathf.Cos(a0) * rc, 0, Mathf.Sin(a0) * rc);
+                var q1 = V(p, top) + new Vector3(Mathf.Cos(a1) * rc, 0, Mathf.Sin(a1) * rc);
+                solid.Triangle(cone, tip, q1, q0, Vector2.zero, Vector2.zero, Vector2.zero); solid.Triangle(cone, tip, q0, q1, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+            float y = top;
+            for (int k = 0; k < 3; k++)
+            {
+                float r = 0.62f - k * 0.17f, h = 0.42f - k * 0.06f;
+                for (int i = 0; i < seg; i++)
+                {
+                    float a0 = i * Mathf.PI * 2 / seg, a1 = (i + 1) * Mathf.PI * 2 / seg, tw = k * 0.5f;
+                    var b0 = V(p, y) + new Vector3(Mathf.Cos(a0) * r, 0, Mathf.Sin(a0) * r);
+                    var b1 = V(p, y) + new Vector3(Mathf.Cos(a1) * r, 0, Mathf.Sin(a1) * r);
+                    var c0 = V(p, y + h) + new Vector3(Mathf.Cos(a0 + tw) * r * 0.72f, 0, Mathf.Sin(a0 + tw) * r * 0.72f);
+                    var c1 = V(p, y + h) + new Vector3(Mathf.Cos(a1 + tw) * r * 0.72f, 0, Mathf.Sin(a1 + tw) * r * 0.72f);
+                    solid.Quad(cream, b0, c0, c1, b1); solid.Quad(cream, b1, c1, c0, b0);
+                }
+                y += h;
+            }
+            // tip of the swirl and the cherry
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = i * Mathf.PI * 2 / seg, a1 = (i + 1) * Mathf.PI * 2 / seg, r = 0.2f;
+                Vector3 e0 = V(p, y) + new Vector3(Mathf.Cos(a0) * r, 0, Mathf.Sin(a0) * r), e1 = V(p, y) + new Vector3(Mathf.Cos(a1) * r, 0, Mathf.Sin(a1) * r);
+                solid.Triangle(cream, V(p, y + 0.3f), e1, e0, Vector2.zero, Vector2.zero, Vector2.zero);
+                solid.Triangle(cream, V(p, y + 0.3f), e0, e1, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+            solid.Box(Mats.Colored(new Color(0.75f, 0.05f, 0.1f), 0.7f), V(p, y + 0.25f) - Vector3.one * 0.09f, V(p, y + 0.25f) + Vector3.one * 0.09f);
         }
 
         void Board(Vector2 pos, string name, string sub)

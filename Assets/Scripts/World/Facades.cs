@@ -127,7 +127,9 @@ namespace Stralau.World
                     Roofs.Add(mb, poly, top + 0.12f, f.roof, 0f, Mats.RoofTiles(roofC), Upper(0));
                     break;
                 default:
-                    mb.Polygon(Mats.Roof, poly, top + 0.12f, true);
+                    // a planted (green) roof when the facade gives a green roof colour, else the plain roofing
+                    bool green = !string.IsNullOrEmpty(f.roofColour) && roofC.g > roofC.r * 1.1f && roofC.g > roofC.b * 1.1f;
+                    mb.Polygon(green ? Mats.Colored(roofC, 0.02f) : Mats.Roof, poly, top + 0.12f, true);
                     if (f.penthouse) Penthouse(mb, box, top + 0.12f, sh, wallC, frameC);
                     break;
             }

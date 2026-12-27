@@ -239,14 +239,14 @@ namespace Stralau.World
             deco.Quad(m, A0, A1, B1, B0, new Vector2(0, 0), new Vector2(0, 1), new Vector2(len, 1), new Vector2(len, 0));
             deco.Quad(m, B0, B1, A1, A0, new Vector2(len, 0), new Vector2(len, 1), new Vector2(0, 1), new Vector2(0, 0));
 
-            // invisible collider, so nobody walks through it (you go round by a gate)
+            // invisible collider: nobody walks through it; go round by a gate or jump it
             var go = new GameObject("Fence");
             go.transform.SetParent(root, false);
             var mid = (a + b) / 2;
-            go.transform.localPosition = new Vector3(mid.x, g + 0.55f, mid.y);
+            go.transform.localPosition = new Vector3(mid.x, g + FenceColliders.Height / 2, mid.y);
             go.transform.localRotation = Quaternion.Euler(0, -Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, 0);
             var bc = go.AddComponent<BoxCollider>();
-            bc.size = new Vector3(len, 1.1f, 0.08f);
+            bc.size = new Vector3(len, FenceColliders.Height, 0.08f);   // low enough to jump over
         }
 
         /// <summary>Two stouter posts either side of a gate opening.</summary>

@@ -17,6 +17,10 @@ namespace Stralau.Player
         public bool Swimming { get; private set; }
         public bool HeadUnderwater { get; private set; }
         public bool InBoat => boat != null;
+        /// <summary>Behind the wheel of a bus.</summary>
+        public DrivableBus DrivingBus { get; private set; }
+        /// <summary>Seated in a vehicle (boat or bus): the vehicle moves you.</summary>
+        public bool InVehicle => boat != null || DrivingBus != null;
         public Bike Bike { get; private set; }
         public bool Riding => Bike != null;
         float rideSpeed;
@@ -104,11 +108,12 @@ namespace Stralau.Player
         /// <summary>Moved by a lift cabin the player is standing in.</summary>
         /// <summary>Automated tests: walk as if these keys were held (x = strafe, z = forward).</summary>
         public Vector3? TestInput;
+        public bool TestJump;                // capture tests: jump once on the next grounded frame
         public void Face(float yawDeg) { yaw = yawDeg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
 
         public void Carry(Vector3 delta)
         {
-            if (InBoat) return;
+            if (InVehicle) return;
             bool was = cc.enabled;
             cc.enabled = false;
             transform.position += delta;
@@ -139,7 +144,7 @@ namespace Stralau.Player
             bool canAct = gm.Phase == Phase.Playing && !gm.Modal;
 
             if (canAct) Look();
-            if (InBoat) { UpdateBreath(gm, false); return; }
+            if (InVehicle) { UpdateBreath(gm, false); return; }
             // on a swing, slide, seesaw...: the toy moves you; E, Space or B gets you off
             if (Playing != null)
             {
@@ -209,7 +214,7 @@ namespace Stralau.Player
                 if (cc.isGrounded)
                 {
                     vy = -1f;
-                    if (canAct && Input.GetKeyDown(KeyCode.Space) && WaterDepth < 0.7f) vy = 4.6f;
+                    if (canAct && (Input.GetKeyDown(KeyCode.Space) || TestJump) && WaterDepth < 0.7f) { vy = 5.1f; TestJump = false; }   // ~1.3 m: clears garden fences
                 }
                 else vy += Physics.gravity.y * Time.deltaTime;
                 move.y = vy;
@@ -293,7 +298,7 @@ namespace Stralau.Player
         {
             yaw += Input.GetAxis("Mouse X") * MouseSensitivity;
             pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * MouseSensitivity, -85f, 85f);
-            if (!InBoat) transform.rotation = Quaternion.Euler(0, yaw, 0);
+            if (!InVehicle) transform.rotation = Quaternion.Euler(0, yaw, 0);
         }
 
         void UpdateBreath(GameManager gm, bool canDrown)
@@ -357,50 +362,51 @@ namespace Stralau.Player
             speedSmoothed = Mathf.Lerp(speedSmoothed, d.magnitude / Mathf.Max(Time.deltaTime, 1e-4f), 12f * Time.deltaTime);
             if (Model != null)
             {
-                Model.SetSpeed(InBoat || Playing != null ? 0 : speedSmoothed);
+                Model.SetSpeed(InVehicle || Playing != null ? 0 : speedSmoothed);
                 Model.Swimming = Swimming;
-                Model.Sitting = InBoat || (Playing != null && PlaySeated);
-                Model.Riding = Riding && !InBoat;
-                Model.SetVisible(!FirstPerson || InBoat);
+                Model.Sitting = InVehicle || (Playing != null && PlaySeated);
+                Model.Riding = Riding && !InVehicle;
+                Model.SetVisible(!FirstPerson || InVehicle);
             }
 
             // the wave is about to hit: the view turns to face it and looks up at the crest, and the ground shakes
             float shake = 0f;
-            if (WaveDread > 0f && !InBoat)
+            if (WaveDread > 0f && !InVehicle)
             {
                 float k = Mathf.Clamp01(WaveDread * 1.6f);
                 yaw = Mathf.LerpAngle(yaw, 270f, Time.deltaTime * (0.6f + 2.5f * k));
                 pitch = Mathf.Lerp(pitch, -28f * k, Time.deltaTime * 2f);
                 shake = WaveDread * WaveDread * 1.4f;
             }
-            Quaternion view = Quaternion.Euler(pitch + Mathf.Sin(Time.time * 37f) * shake, (InBoat ? yaw + transform.eulerAngles.y : yaw) + Mathf.Sin(Time.time * 29f + 1f) * shake, 0);
+            Quaternion view = Quaternion.Euler(pitch + Mathf.Sin(Time.time * 37f) * shake, (InVehicle ? yaw + transform.eulerAngles.y : yaw) + Mathf.Sin(Time.time * 29f + 1f) * shake, 0);
             Vector3 pivot = HeadTransform.position;
-            if (FirstPerson && !InBoat)
+            if (FirstPerson && !InVehicle)
             {
                 Cam.transform.position = pivot + Vector3.up * 0.04f;
                 Cam.transform.rotation = view;
                 return;
             }
             // third person: over the right shoulder, pulled in when a wall is in the way
-            Vector3 offset = InBoat ? new Vector3(0, 1.2f, -6f) : new Vector3(0.45f, 0.2f, -2.6f);
+            Vector3 offset = DrivingBus != null ? new Vector3(0, 2.6f, -12f) : InBoat ? new Vector3(0, 1.2f, -6f) : new Vector3(0.45f, 0.2f, -2.6f);
             Vector3 desired = pivot + view * offset;
             Vector3 dir = desired - pivot;
             float want = dir.magnitude;
             float dist = want;
             if (Physics.SphereCast(pivot, 0.2f, dir / want, out var hit, want, ~0, QueryTriggerInteraction.Ignore))
-                if (!hit.collider.transform.IsChildOf(transform) && !(InBoat && boat != null && hit.collider.transform.IsChildOf(boat.transform)))
+                if (!hit.collider.transform.IsChildOf(transform) && !(InBoat && boat != null && hit.collider.transform.IsChildOf(boat.transform)) &&
+                    !(DrivingBus != null && hit.collider.transform.IsChildOf(DrivingBus.transform)))
                     dist = Mathf.Max(0.25f, hit.distance - 0.05f);
             camDist = dist < camDist ? dist : Mathf.MoveTowards(camDist, dist, 4f * Time.deltaTime);
             Cam.transform.position = pivot + dir / want * camDist;
             Cam.transform.rotation = view;
             // too close to the head: hide the body so it doesn't fill the screen
-            if (Model != null && !InBoat && camDist < 0.6f) Model.SetVisible(false);
+            if (Model != null && !InVehicle && camDist < 0.6f) Model.SetVisible(false);
         }
 
         public void MountBike(Bike b)
         {
             var gm = GameManager.I;
-            if (InBoat || Swimming || WaterDepth > 0.5f) { gm.Toast("Not here."); return; }
+            if (InVehicle || Swimming || WaterDepth > 0.5f) { gm.Toast("Not here."); return; }
             if (Riding) DismountBike();
             b.Mount(transform);
             Bike = b;
@@ -426,6 +432,31 @@ namespace Stralau.Player
             rideSpeed = 0;
             var c = GameManager.I != null ? GameManager.I.Companion : null;
             if (c != null && c.Bike != null && (c.transform.position - transform.position).sqrMagnitude < 900f) c.GetOff();
+        }
+
+        public void EnterBus(DrivableBus b, Transform seat)
+        {
+            DismountBike();
+            DrivingBus = b;
+            cc.enabled = false;
+            transform.SetParent(seat, false);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            yaw = 0; pitch = 10;
+            Swimming = false; HeadUnderwater = false;
+        }
+
+        public void ExitBus(Vector3 at, float faceYaw)
+        {
+            if (DrivingBus == null) return;
+            DrivingBus = null;
+            transform.SetParent(null, true);
+            transform.position = at;
+            yaw = faceYaw; pitch = 0;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            cc.enabled = true;
+            Trail.Clear();
+            lastPos = transform.position;
         }
 
         public void EnterBoat(Boat b)

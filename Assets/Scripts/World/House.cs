@@ -30,7 +30,7 @@ namespace Stralau.World
         public static readonly float[] RowZ = { 10.8f, 6.4f, -1.45f, -8.5f, -16f };  // row boundaries (row r between RowZ[r-1] and RowZ[r])
         public const float CorrEndUpper = -9.2f, CorrEndEG = -13.7f;
         public static readonly float[] DoorZ = { 0, 8.0f, 0.5f, -7.0f, -11.2f };   // corridor door centre per row (row 4: EG only)
-        public static readonly Rect Lift = Rect.MinMaxRect(1.6f, 8.9f, 3.7f, 10.8f);
+        public static readonly Rect Lift = Rect.MinMaxRect(1.5f, 8.6f, 3.9f, 10.8f);   // enlarged: room for the whole group
 
         public House(Transform parent, List<Vector2> footprint, int index)
         {

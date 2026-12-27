@@ -79,6 +79,7 @@ namespace Stralau.Gameplay
             StoryProps();
             Neighbours();
             StreetPeople();
+            ShopPeople();
             Footballers();
             Gardener();
             Animals();
@@ -452,6 +453,111 @@ namespace Stralau.Gameplay
                 GM.Learn("year");
             });
             Prop(h13, "Lift sign", new Vector3(1.45f, Y(0) + 1.2f, 10.92f), new Vector3(1.88f, Y(0) + 1.55f, 10.96f), Mats.Paper, "Read the sign on the lift", () => GM.ShowNote(Story.ElevatorSign));
+        }
+
+        // ------------------------------------------------------------------ the people who keep the shops open
+        /// <summary>Somebody who stays inside a shop, at an exact shop-local spot (x along the facade, z into the room).</summary>
+        Npc ShopNpc(Shops.Shop s, string name, string title, Look look, float x, float z, bool facingDoor, bool seat)
+        {
+            Vector3 pos = s.P(x, 0f, z);
+            Vector2 dir = facingDoor ? s.n : -s.n;
+            var n = Npc.Create(name, title, look, pos, Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg, people);
+            n.Rescuable = false;
+            if (seat)
+            {
+                n.Body.Sitting = true;
+                // a simple stool under the seat
+                var mb = new MeshBuilder();
+                mb.Box(Mats.Colored(new Color(0.25f, 0.25f, 0.27f), 0.3f), new Vector3(-0.2f, 0, -0.25f), new Vector3(0.2f, 0.45f, 0.15f));
+                var st = mb.Build("Stool", people, true);
+                st.transform.position = pos; st.transform.rotation = n.transform.rotation;
+            }
+            return n;
+        }
+
+        void ShopPeople()
+        {
+            var grey = new Color(0.82f, 0.82f, 0.8f);
+
+            // ---- Insel Cafe: the old Turkish couple who have run it for decades, and their oldest regular
+            var cafe = Shops.Find("Insel Cafe");
+            if (cafe != null && !float.IsNaN(cafe.floorY))
+            {
+                float D = cafe.depth, w = cafe.width / 2;
+                var huseyin = ShopNpc(cafe, "Hüseyin", "Hüseyin, 74 · runs the Insel Cafe · staying", new Look
+                {
+                    Height = 1.7f, Build = 1.05f, Belly = 0.5f, Skin = new Color(0.8f, 0.62f, 0.48f), Hair = Hair.Short, HairColor = grey,
+                    Beard = false, Top = new Color(0.92f, 0.92f, 0.9f), Pants = new Color(0.25f, 0.24f, 0.22f), Apron = true, ApronColor = new Color(0.9f, 0.88f, 0.82f), Glasses = true,
+                }, 0.9f, D - 1.3f, true, false);
+                var ayse = ShopNpc(cafe, "Ayşe", "Ayşe, 71 · runs the Insel Cafe · staying", new Look
+                {
+                    Height = 1.58f, Build = 1.0f, Belly = 0.3f, Woman = true, Skin = new Color(0.82f, 0.64f, 0.5f), Hair = Hair.Bun, HairColor = new Color(0.55f, 0.5f, 0.48f),
+                    Top = new Color(0.45f, 0.18f, 0.22f), Skirt = true, Pants = new Color(0.3f, 0.25f, 0.28f), Apron = true, ApronColor = new Color(0.85f, 0.55f, 0.35f),
+                }, -1.2f, D - 1.3f, true, false);
+                huseyin.Group = ayse.Group = new List<Npc> { huseyin, ayse };
+                huseyin.Greeting = () => "Hoş geldin! Come in, come in. Çay? The Schrippen are fresh, we baked at four o'clock like every day.";
+                huseyin.Options.Add(new DialogueOption("The wave is coming. You have to close and leave, now!", () =>
+                    "Thirty-eight years I open this door at six. Ayşe says: we close when the island closes. Maybe today the island closes. Then we are here, inside, together.", null, null, true));
+                huseyin.Options.Add(new DialogueOption("Why won't you come to the boat?", () =>
+                    "Look at him, Herr Albrecht, by the window. Ninety years. Every morning one Kaffee, one Schrippe, the newspaper. Who sits with him if we go?", null, null, true));
+                ayse.Greeting = () => "Otur, evladım, sit. Eat something. Nobody saves anybody on an empty stomach.";
+                ayse.Options.Add(new DialogueOption("Please, come with us. There's still time.", () =>
+                    "Our children are in Antalya, safe, thank God. We are old, canım. Take a Pfannkuchen for the road, and go. Go! Allah korusun.", null, null, true));
+
+                // the 90-year-old painter and writer, at the table by the window with his newspaper
+                var albrecht = ShopNpc(cafe, "Herr Albrecht", "Konrad Albrecht, 90 · painter and writer · staying", new Look
+                {
+                    Height = 1.68f, Build = 0.85f, Skin = new Color(0.92f, 0.8f, 0.72f), Hair = Hair.Fringe, HairColor = new Color(0.95f, 0.95f, 0.93f),
+                    Beard = true, BeardColor = new Color(0.93f, 0.93f, 0.9f), Glasses = true, Cane = true,
+                    Top = new Color(0.32f, 0.28f, 0.22f), Plaid = new Color(0.45f, 0.38f, 0.3f), Under = new Color(0.9f, 0.88f, 0.82f), Pants = new Color(0.28f, 0.26f, 0.24f),
+                }, -w + 1.6f, D * 0.45f - 0.62f, false, true);
+                // the newspaper, held open in front of him
+                var paper = new MeshBuilder();
+                var sheet = Mats.Colored(new Color(0.9f, 0.88f, 0.82f), 0.05f);
+                paper.Box(sheet, new Vector3(-0.28f, 0.8f, 0.32f), new Vector3(0.28f, 1.14f, 0.335f));
+                paper.Box(Mats.Colored(new Color(0.25f, 0.25f, 0.25f), 0.05f), new Vector3(-0.25f, 1.04f, 0.336f), new Vector3(0.25f, 1.1f, 0.34f));
+                var pg = paper.Build("Newspaper", albrecht.transform, false);
+                pg.transform.localPosition = Vector3.zero; pg.transform.localRotation = Quaternion.Euler(-12f, 0, 0);
+                albrecht.Greeting = () => "Hm? ...Ah. Sit, sit, but quietly. The Morgenpost says the water is coming. The Morgenpost has said many things in ninety years.";
+                albrecht.Options.Add(new DialogueOption("Herr Albrecht, please, come with us. The flood will reach the café.", () =>
+                    "I painted this river for seventy years. Every grey, every green it has. Today it brings me a colour I have never seen. I would like to stay and look. Go on, young man.", null, null, true));
+                albrecht.Options.Add(new DialogueOption("What are you reading?", () =>
+                    "A review of my last book, from 1974. Terrible review. The critic was right, the book was too long. Like this morning.", null, null, true));
+                albrecht.Options.Add(new DialogueOption("You're a writer?", () =>
+                    "Painter first, writer when the hands began to shake. Four novels, two hundred pictures, one wife, God rest her. Hüseyin has a drawing of mine behind the till. Ask him for it, after.", null, null, true));
+            }
+
+            // ---- EDEKA: two cashiers who keep the tills open, wave or no wave
+            var edeka = Shops.Find("EDEKA");
+            if (edeka != null && !float.IsNaN(edeka.floorY))
+            {
+                var krause = ShopNpc(edeka, "Frau Krause", "Gisela Krause, 68 · Kasse 1 · staying", new Look
+                {
+                    Height = 1.62f, Build = 1.05f, Belly = 0.4f, Woman = true, Skin = new Color(0.93f, 0.8f, 0.72f), Hair = Hair.Bun, HairColor = new Color(0.75f, 0.6f, 0.5f),
+                    Glasses = true, Top = new Color(0.95f, 0.85f, 0.2f), Collar = new Color(0.12f, 0.25f, 0.55f), Pants = new Color(0.15f, 0.2f, 0.4f), Earrings = true,
+                }, 2.4f + 0.75f, 1.75f, false, true);
+                var hoffmann = ShopNpc(edeka, "Frau Hoffmann", "Brigitte Hoffmann, 71 · Kasse 2 · staying", new Look
+                {
+                    Height = 1.6f, Build = 0.95f, Woman = true, Skin = new Color(0.92f, 0.78f, 0.7f), Hair = Hair.Fringe, HairColor = grey,
+                    Glasses = true, Top = new Color(0.95f, 0.85f, 0.2f), Collar = new Color(0.12f, 0.25f, 0.55f), Pants = new Color(0.15f, 0.2f, 0.4f),
+                }, 4.8f + 0.75f, 1.75f, false, true);
+                // facing the belt (along the facade), not the back wall
+                foreach (var c in new[] { krause, hoffmann })
+                {
+                    Vector2 d = -edeka.u;
+                    c.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg, 0);
+                    c.Yaw = c.transform.eulerAngles.y;
+                }
+                krause.Group = hoffmann.Group = new List<Npc> { krause, hoffmann };
+                krause.Greeting = () => "Kasse eins ist offen, junger Mann. Haben Sie eine Payback-Karte? ...No? Also.";
+                krause.Options.Add(new DialogueOption("Frau Krause, the wave is coming! You have to get out!", () =>
+                    "Forty-two years I sit at this Kasse. I sat here when the Wall came down, I sat here through Corona. For a bit of Spree I don't get up. Tüte? Zehn Cent.", null, null, true));
+                krause.Options.Add(new DialogueOption("Aren't you scared?", () =>
+                    "Scared? Kindchen, I worked the Saturday before Christmas in 1990. Nothing scares me anymore.", null, null, true));
+                hoffmann.Greeting = () => "Don't distract her, she's counting the till. We close at ten. Not one minute before.";
+                hoffmann.Options.Add(new DialogueOption("Please, there's a boat. Come with us.", () =>
+                    "A boat? I get seasick on the Spreedampfer. Nee, we stay. Somebody has to keep order here, or they all walk out without paying.", null, null, true));
+            }
         }
 
         // ===================================================================================== people

@@ -124,7 +124,7 @@ namespace Stralau.Gameplay
             float rate = sheltered ? 0f : Mathf.Lerp(300f, 4500f, storm);
             em.rateOverTime = rate;
             if (sheltered && rain.particleCount > 0) rain.Clear();
-            rainAudio.volume = Mathf.Lerp(0.05f, 0.55f, storm) * (underground ? 0.15f : indoors ? 0.4f : 1f);
+            rainAudio.volume = Mathf.Lerp(0.06f, 0.3f, storm) * (underground ? 0.15f : indoors ? 0.4f : 1f);
         }
     }
 }

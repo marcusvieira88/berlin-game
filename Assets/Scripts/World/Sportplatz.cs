@@ -80,14 +80,15 @@ namespace Stralau.World
                 Goal(solid, deco, P(e, 0), u * s, v, y);
             }
 
-            // ball-stop fence round the whole pitch: posts, rails and wire mesh, 4 m behind the goals, 2.5 m along the sides
+            // ball-stop fence round the whole pitch (Street View: tall green Doppelstab panels on high posts all round,
+            // a little taller still behind the goals), with a hedge and poplars outside along the long sides
             var post = Mats.Colored(new Color(0.12f, 0.3f, 0.18f), 0.4f);
             Vector2[] ring = { P(-L, -W), P(L, -W), P(L, W), P(-L, W) };
             for (int k = 0; k < 4; k++)
             {
                 Vector2 a = ring[k], b = ring[(k + 1) % 4];
-                bool ends = k % 2 == 1;                       // the two short sides (behind the goals) get the tall fence
-                float h = ends ? 5f : 2.6f;
+                bool ends = k % 2 == 1;                       // the two short sides (behind the goals) are the tallest
+                float h = ends ? 7f : 6f;
                 float len = Vector2.Distance(a, b);
                 int n = Mathf.CeilToInt(len / 2.5f);
                 for (int i = 0; i <= n; i++)
@@ -103,6 +104,30 @@ namespace Stralau.World
                     FenceRun(solid, deco, post, m + d * 2f, b, ground, h);
                 }
                 else FenceRun(solid, deco, post, a, b, ground, h);
+            }
+
+            // outside the long sides: a clipped hedge 2.5 m out and a row of poplars (gap at the gate)
+            var hedge = Mats.Colored(new Color(0.16f, 0.3f, 0.14f), 0.05f);
+            var trunk = Mats.Colored(new Color(0.3f, 0.24f, 0.18f), 0.1f);
+            var crown = Mats.Colored(new Color(0.22f, 0.4f, 0.17f), 0.05f);
+            foreach (int side in new[] { -1, 1 })
+            {
+                float off = side * (W + 2.5f);
+                for (float a0 = -L; a0 < L; a0 += 3f)
+                {
+                    float a1 = Mathf.Min(L, a0 + 3f);
+                    if (side == -1 && a1 > -2.5f && a0 < 2.5f) continue;     // the gate towards Alt-Stralau
+                    Vector2 h0 = P(a0, off), h1 = P(a1, off);
+                    solid.Wall(hedge, h0, h1, ground, ground + 1.6f, 0.9f);
+                }
+                for (float a = -L + 4f; a < L - 2f; a += 8f)
+                {
+                    if (side == -1 && Mathf.Abs(a) < 4f) continue;
+                    Vector2 t = P(a, side * (W + 4.2f));
+                    solid.Box(trunk, V(t, ground) - new Vector3(0.15f, 0, 0.15f), V(t, ground + 3f) + new Vector3(0.15f, 0, 0.15f));
+                    deco.Box(crown, V(t, ground + 2.5f) - new Vector3(1.1f, 0, 1.1f), V(t, ground + 9f) + new Vector3(1.1f, 0, 1.1f));
+                    deco.Box(crown, V(t, ground + 9f) - new Vector3(0.7f, 0, 0.7f), V(t, ground + 12f) + new Vector3(0.7f, 0, 0.7f));
+                }
             }
 
             // four floodlight masts at the corners, lamps facing the pitch

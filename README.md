@@ -72,6 +72,16 @@ arrives.
 | ![](Docs/screenshots/57_locke_glatze.jpg) | ![](Docs/screenshots/58_palmkernoelspeicher.jpg) |
 | **The 347, parked near the cafés** | **Caught by the wave: swept away under water** |
 | ![](Docs/screenshots/55_bus_347.jpg) | ![](Docs/screenshots/49a_wave_end_swept.jpg) |
+| **Driving the 347 yourself** | **Inside the Fahrradraum** |
+| ![](Docs/screenshots/55c_driving_the_347.jpg) | ![](Docs/screenshots/36b_fahrradraum_inside.jpg) |
+| **Hafen Treptow: the kiosk row** | **Hafen Treptow from the water** |
+| ![](Docs/screenshots/66_hafen_treptow.jpg) | ![](Docs/screenshots/66b_hafen_treptow_wide.jpg) |
+| **Rummelsburger Bucht: green-roofed blocks** | **Townhouse rows on the bay** |
+| ![](Docs/screenshots/67_bay_north_shore.jpg) | ![](Docs/screenshots/67b_bay_townhouses.jpg) |
+| **Insel Cafe: Hüseyin, Ayşe and Herr Albrecht** | **EDEKA: the cashiers stay** |
+| ![](Docs/screenshots/68_insel_cafe_people.jpg) | ![](Docs/screenshots/69_edeka_cashiers.jpg) |
+| **Tall ball-stop fences at the Sportplatz** | **Thalia-Grundschule** |
+| ![](Docs/screenshots/64b_sportplatz_fence.jpg) | ![](Docs/screenshots/64c_thalia_school.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -96,7 +106,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | WASD / mouse | move / look (third person) |
 | V | switch first / third person |
 | Shift (hold, left or right) / Tab (toggle) | run (uses stamina) |
-| Space | jump; swim up |
+| Space | jump (about 1.3 m: clears garden and courtyard fences); swim up |
 | W towards the bank | climb out of the water onto a bank, quay or pier |
 | Ctrl or C | dive |
 | E | use / open / read / talk |
@@ -109,6 +119,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
 | W/S, A/D (in the boat) | throttle, steer |
+| E at a bus's driver door | drive the bus: W/S throttle and reverse, A/D steer, Space handbrake, E or B to get out. Followers board with you |
 
 ## The story (spoilers)
 
@@ -225,10 +236,12 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   surrounds the three houses on top of the shared garage. Paved paths lead to the doors and the garage
   driveways. There are clipped hedges, small round-crowned trees and shrubs, and a low (1 m) anthracite
   double-bar mesh fence round the whole property on all four sides, with gates to Alt-Stralau, the two
-  driveways and the Uferweg.
+  driveways and the Uferweg. Fences are solid: go through a gate or jump over them (the allotment
+  picket fences too).
 * **Sportplatz Alt-Stralau** (`World/Sportplatz.cs`, `Gameplay/Football.cs`): the pitch from OSM with
-  line markings, goals with nets, fence, floodlights, dugouts and the BSV Victoria 90 banner. The ball
-  uses real physics.
+  line markings, goals with nets, floodlights, dugouts and the BSV Victoria 90 banner. As in Street View,
+  ball-stop fences of 7 m (ends) and 6 m (sides) close it in, with a hedge and poplars outside the long sides. The ball
+  uses real physics. Next door: the Thalia-Grundschule with its sign, the historic red-brick school and the Turnhalle.
 * **Kleingartenanlage »Alfred Kowalke«** (`World/Allotments.cs`): the colony outline, its 44
   Lauben and its two lanes come from OSM. Each Laube gets a garden with fences, hedges and a gate onto a
   lane, plus a lawn, beds, a fruit tree, sunflowers, a rain barrel, a table and a parasol (and a gnome).
@@ -247,6 +260,15 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   and the carports and garages. The old factories have steel factory windows (LOCKE & GLATZE) and
   a gabled brick warehouse with arched windows (the Palmkernölspeicher, now Spellwork). In a second Street View pass, 89 of the
   213 buildings were looked at again and 42 descriptions were corrected.
+* **Hafen Treptow** (across the Spree, on the Treptower Park quay): the long kiosk row under its red
+  tiled roof, one serving hatch per kiosk facing the water (FROZEN POINT, Bubble Tea, Buongiorno · il
+  caffè, LA CREPERIE, Caffè degli Angeli, FroYo, Hafensüss, Massiro, a Currywurst Imbiss), tables with
+  parasols on the promenade and the giant soft-ice cone. Shop names come from the user's photo and OSM.
+* **Rummelsburger Bucht, north and east shore:** the late-1990s Wasserstadt blocks along
+  Paul-und-Paula-Ufer / Zillepromenade (light render, metal balconies, green roofs), the narrow
+  colourful townhouse rows towards Rummelsburger Ufer, and the buff-brick former Arbeitshaus Rummelsburg
+  (1879) on Hauptstraße. These 136 facades follow the user's photos and the OSM data. The Street View
+  check did not work this time (the browser could not load the panorama tiles), so they are marked approximate.
 * **Treptowers** (across the Spree, by Treptower Park station): the 125 m Allianz tower is a slender
   slab of blue-grey reflective glass with a fine silver mullion grid and a glass rim round the roof.
   Around it are the 1990s office wings in light stone and blue glass, and red-brick wings of the old
@@ -254,15 +276,17 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Trees:** 1810 real trees from OpenStreetMap (single trees and tree rows) at their mapped positions,
   as broadleaf, birch, conifer or young tree from the genus, with size from height and trunk girth.
   Parks are filled in around them.
-* **Street life** (`World/StreetLife.cs`): all 31 bus stops from OSM, in BVG colours (yellow pole with
+* **Street life** (`World/StreetLife.cs`): all the bus stops from OSM, on both sides of the street (each stop is paired with its partner across the road; a missing partner is added), 40 in all, in BVG colours (yellow pole with
   the green H, shelter with a lit advert), a yellow BVG bus, and about 300 parked cars (VW, Audi, BMW,
   Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops and trees. The **Ringbahn
   viaduct** follows the OSM rails over the Spree and across the root of the peninsula; `Gameplay/SBahn.cs`
   runs the red and ochre trains. Where it crosses a street the viaduct becomes a low steel plate-girder
   span on concrete abutments, about 4.5 m clear. Over Alt-Stralau, just before Renate, it carries a red banner.
-  Parked buses show their line and destination on orange LED displays.
+  Parked buses show their line and destination on orange LED displays, and you can get in and drive them (`Gameplay/DrivableBus.cs`).
 * **Shops you can walk into** (`World/Shops.cs`): Kap Frida (counter, cakes, espresso machine), the Insel
-  Cafe bakery, and the EDEKA at the start of Alt-Stralau with fridges, shelves, checkouts and the
+  Cafe bakery (run by Hüseyin and Ayşe, an old Turkish couple, with their oldest regular Herr Albrecht, 90,
+  painter and writer, reading the newspaper at the window: none of them will leave), and the EDEKA at the start of Alt-Stralau with fridges, shelves, checkouts (where Frau Krause and
+  Frau Hoffmann keep the tills open and won't let a wave bother them) and the
   Schäfer's bakery counter. The shopfront is cut into the real building. As in Street View, the EDEKA
   is a one-storey glass volume in front of the grey office block, with a roof terrace railing on top.
   It has concrete pillars, ribbed silver panels below the windows, ring lights behind the glass,
@@ -281,8 +305,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Keller into the **shared Tiefgarage** under the forecourt. The garage has Doppelparker car lifts, the
   **way in down the ramp next to no. 13** and the **way out up the ramp next to no. 15**.
 * **Lifts** (`Gameplay/Elevator.cs`): every house has a working lift from the Keller (K) to the DG.
-  Press **E** on the call button, then on a floor button in the cabin. Neighbours and dogs standing in
-  the cabin ride along. When the water reaches the Keller, the lift refuses to go down there.
+  Press **E** on the call button, then on a floor button in the cabin. The cabin is big enough for a group:
+  everyone following you on that floor steps in with you (with their dogs) and rides along. When the water reaches the Keller, the lift refuses to go down there.
 * **People and animals** (`Characters/`) are built from primitives with a procedural walk cycle.
   Followers walk along the trail you leave, so they take the same stairs and doors you took.
 * **Voices** (`Gameplay/Voice.cs`, `Tools/voices.py`): the radio plays an emergency broadcast over the intro,
@@ -315,7 +339,7 @@ Assets/Scripts/
   Characters/Humanoid.cs     procedural people (Marcus, Avgu, neighbours) + walk animation
   Characters/Npc.cs          neighbours: dialogue options, follow/wait, boarding, breadcrumb trail
   Characters/Animal.cs       dogs, foxes, beavers, ducks, swans, gulls
-  World/Places.cs            real cafés, kitas, playgrounds, memorials, churchyard, Marx stele
+  World/Places.cs            real cafés, Hafen Treptow kiosks, kitas, playgrounds, memorials, churchyard, Marx stele
   World/Facades.cs           street facades from facades.json, Dorfkirche with tower and spire
   World/Roofs.cs             roof shapes for OSM buildings
   World/StreetLife.cs        BVG bus stops, buses (347, M43), parked cars, Ringbahn viaduct and street bridges
@@ -328,6 +352,8 @@ Assets/Scripts/
   World/Shops.cs             walk-in Kap Frida, Insel Cafe and EDEKA cut into their buildings
   Gameplay/SBahn.cs          S-Bahn trains with announcements
   Gameplay/Bike.cs           rideable bikes in the Fahrradraum
+  Gameplay/DrivableBus.cs    get into a parked bus and drive it, with passengers
+  World/FenceColliders.cs    jumpable collision for low fences
   Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau, protest flags
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
   World/MeshBuilder.cs       combined procedural meshes

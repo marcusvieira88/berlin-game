@@ -151,6 +151,28 @@ namespace Stralau.Characters
         public void Ride(Gameplay.Bike b) { Bike = b; b.Mount(transform); Body.Riding = true; }
         public void GetOff() { if (Bike == null) return; Bike.Park(); Bike = null; Body.Riding = false; }
 
+        /// <summary>Riding in a bus you drive: sits on a seat and comes along, still following you.</summary>
+        public Transform RidingIn { get; private set; }
+        public void SitIn(Transform vehicle, Vector3 seat)
+        {
+            GetOff();
+            RidingIn = vehicle;
+            transform.SetParent(vehicle, true);
+            transform.localPosition = seat;
+            transform.localRotation = Quaternion.identity;
+            Body.Sitting = true;
+            Body.Talking = false;
+        }
+        public void GetOutAt(Vector3 at)
+        {
+            if (RidingIn == null) return;
+            RidingIn = null;
+            transform.SetParent(null, true);
+            transform.position = at;
+            transform.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+            Body.Sitting = false;
+        }
+
         public void Board(Transform boat, Vector3 seat)
         {
             GetOff();
@@ -168,7 +190,7 @@ namespace Stralau.Characters
         void Update()
         {
             var gm = GameManager.I;
-            if (gm == null || State == NpcState.Boarded) return;
+            if (gm == null || State == NpcState.Boarded || RidingIn != null) return;
             var player = gm.Player;
             if (player == null) return;
             Vector3 pp = player.transform.position;
@@ -192,6 +214,10 @@ namespace Stralau.Characters
                 {
                     // fell far behind (e.g. you jumped down somewhere): catch up along the trail
                     transform.position = Trail.Behind(pp, back + 3f);
+                }
+                else if (Mathf.Abs(to.y) > 1.2f && new Vector2(to.x, to.z).magnitude < Mathf.Abs(to.y) * 0.8f)
+                {
+                    // the trail goes straight up or down (a lift shaft): wait here, never float after it
                 }
                 else if (dist > 0.05f)
                 {

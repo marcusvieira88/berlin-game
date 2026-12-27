@@ -80,22 +80,76 @@ namespace Stralau.World
             var green = Mats.Colored(new Color(0.0f, 0.5f, 0.27f), 0.3f);
             var white = Mats.Colored(new Color(0.95f, 0.95f, 0.93f), 0.2f);
             bool busPlaced = false;
-            foreach (var s in world.Data.stops)
+            // every stop is served in both directions: one platform on each side of the street. OSM often has
+            // only one of the pair, or both nodes on the carriageway, so pair them up by name and put the
+            // second one across the road from the first (a little further along, as on the real street).
+            var found = new List<(string name, bool shelter, Vector2 onRoad, Vector2 dir, float roadW, Vector2 side)>();
+            foreach (var st in world.Data.stops)
             {
-                var pos = new Vector2(s.x, s.z);
-                if (world.GroundAt(s.x, s.z) < world.Data.terrain.landY - 1f) continue;
-                // face the nearest drivable road
-                if (!NearestRoad(pos, 25f, out var onRoad, out var dir, out var roadW)) continue;
-                Vector2 toStop = pos - onRoad;
-                if (toStop.sqrMagnitude < 0.01f) toStop = new Vector2(-dir.y, dir.x);
-                Vector2 n = toStop.normalized;                       // from the road towards the pavement
+                var pos = new Vector2(st.x, st.z);
+                if (world.GroundAt(st.x, st.z) < world.Data.terrain.landY - 1f) continue;
+                if (!NearestRoad(pos, 25f, out var onR, out var dr, out var rw)) continue;
+                Vector2 perp = new Vector2(-dr.y, dr.x);
+                Vector2 off = pos - onR;
+                Vector2 side = off.magnitude > 1.0f ? off.normalized : Vector2.zero;    // zero: on the carriageway, side unknown
+                found.Add((st.name, st.shelter != "no", onR, dr, rw, side));
+            }
+            var sites = new List<(string name, bool shelter, Vector2 onRoad, Vector2 dir, float roadW, Vector2 n)>();
+            var used = new bool[found.Count];
+            for (int i = 0; i < found.Count; i++)
+            {
+                if (used[i]) continue;
+                used[i] = true;
+                var A = found[i];
+                int j = -1;
+                for (int k = i + 1; k < found.Count; k++)
+                    if (!used[k] && found[k].name == A.name && Vector2.Distance(found[k].onRoad, A.onRoad) < 120f) { j = k; break; }
+                Vector2 perpA = new Vector2(-A.dir.y, A.dir.x);
+                if (j >= 0)
+                {
+                    used[j] = true;
+                    var B = found[j];
+                    Vector2 perpB = new Vector2(-B.dir.y, B.dir.x);
+                    Vector2 nA = A.side != Vector2.zero ? A.side : (B.side != Vector2.zero ? -B.side : perpA);
+                    Vector2 nB = B.side != Vector2.zero && Vector2.Dot(B.side, nA) < 0 ? B.side : -nA;
+                    // snap to the road normals
+                    nA = perpA * Mathf.Sign(Vector2.Dot(perpA, nA) + 1e-4f);
+                    nB = perpB * Mathf.Sign(Vector2.Dot(perpB, nB) + 1e-4f);
+                    sites.Add((A.name, A.shelter, A.onRoad, A.dir, A.roadW, nA));
+                    sites.Add((B.name, B.shelter, B.onRoad, B.dir, B.roadW, nB));
+                    // both on the same spot of the road: move the second one 18 m along
+                    if (Vector2.Distance(A.onRoad, B.onRoad) < 6f)
+                    {
+                        var last = sites[sites.Count - 1];
+                        Vector2 moved = last.onRoad + last.dir * 18f;
+                        if (NearestRoad(moved, 10f, out var onM, out var dM, out var wM))
+                            sites[sites.Count - 1] = (last.name, last.shelter, onM, dM, wM, new Vector2(-dM.y, dM.x) * Mathf.Sign(Vector2.Dot(new Vector2(-dM.y, dM.x), nB) + 1e-4f));
+                    }
+                }
+                else
+                {
+                    Vector2 nA = A.side != Vector2.zero ? perpA * Mathf.Sign(Vector2.Dot(perpA, A.side) + 1e-4f) : perpA;
+                    sites.Add((A.name, A.shelter, A.onRoad, A.dir, A.roadW, nA));
+                    Vector2 other = A.onRoad - A.dir * 18f;
+                    if (NearestRoad(other, 10f, out var onO, out var dO, out var wO))
+                    {
+                        Vector2 pO = new Vector2(-dO.y, dO.x);
+                        sites.Add((A.name, false, onO, dO, wO, pO * Mathf.Sign(Vector2.Dot(pO, -nA) + 1e-4f)));
+                    }
+                }
+            }
+            int added = sites.Count - found.Count;
+            foreach (var s in sites)
+            {
+                var onRoad = s.onRoad; var dir = s.dir; var roadW = s.roadW;
+                Vector2 n = s.n;                                     // from the road towards the pavement
                 Vector2 kerb = onRoad + n * (roadW / 2 + 0.4f);
                 Vector2 c = kerb + n * 2.2f;                         // shelter centre, open side towards the road
                 if (InBuilding(c, 0.5f)) c = kerb + n * 1.4f;
                 stopsAt.Add(c);
                 float g = Ground(c.x, c.y);
                 Vector2 a = dir;                                     // along the road
-                bool shelter = s.shelter != "no";
+                bool shelter = s.shelter;
                 if (shelter)
                 {
                     float hw = 1.9f, d = 0.8f;
@@ -148,6 +202,7 @@ namespace Stralau.World
                     Bus(bp, Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg, Ground(bp.x, bp.y), "347", "Tunnelstraße");
                 }
             }
+            Debug.Log($"[street] {sites.Count} bus stops ({added} added so every stop has a platform on both sides of the street)");
         }
 
         /// <summary>An M43 parked in the turning loop at the end of Tunnelstraße, where the buses wait between runs.</summary>
@@ -185,9 +240,9 @@ namespace Stralau.World
             }
         }
 
-        void Label(string text, Vector3 pos, Vector2 facing, float size, Color c)
+        GameObject Label(string text, Vector3 pos, Vector2 facing, float size, Color c)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text)) return null;
             var go = new GameObject("Label " + text);
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
@@ -200,6 +255,7 @@ namespace Stralau.World
             tm.alignment = TextAlignment.Center;
             tm.color = c;
             tm.fontStyle = FontStyle.Bold;
+            return go;
         }
 
         /// <summary>Where the parked buses stand (for the automated screenshots).</summary>
@@ -210,10 +266,12 @@ namespace Stralau.World
         void Bus(Vector2 p, float yaw, float g, string line, string destination)
         {
             ParkedBuses.Add((line, V(p, g), yaw));
+            // its own object, so you can get in and drive it away (Gameplay/DrivableBus.cs)
+            var go = new GameObject("Bus " + line);
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(V(p, g), Quaternion.Euler(0, yaw, 0));
+            var solid = new MeshBuilder(); var deco = new MeshBuilder();
             var yellow = Mats.Colored(BvgYellow, 0.5f);
-            var saved = solid.Transform; var savedD = deco.Transform;
-            var m = Matrix4x4.TRS(V(p, g), Quaternion.Euler(0, yaw, 0), Vector3.one);
-            solid.Transform = saved * m; deco.Transform = savedD * m;
             float L = 12f, W = 2.55f;
             solid.Box(yellow, new Vector3(-W / 2, 0.35f, -L / 2), new Vector3(W / 2, 1.1f, L / 2));
             solid.Box(Mats.Colored(new Color(0.1f, 0.13f, 0.16f), 0.95f), new Vector3(-W / 2 + 0.02f, 1.1f, -L / 2 + 0.3f), new Vector3(W / 2 - 0.02f, 2.3f, L / 2 - 0.05f));
@@ -223,22 +281,33 @@ namespace Stralau.World
             solid.Box(yellow, new Vector3(-W / 2, 1.1f, -L / 2), new Vector3(W / 2, 2.3f, -L / 2 + 0.3f));
             solid.Box(Mats.Black, new Vector3(-0.9f, 2.4f, L / 2 - 0.02f), new Vector3(0.9f, 2.75f, L / 2 + 0.02f));
             deco.Box(Mats.Highlight, new Vector3(-0.85f, 2.45f, L / 2 + 0.02f), new Vector3(0.85f, 2.7f, L / 2 + 0.03f));
+            // driver's seat and wheel, front left
+            deco.Box(Mats.Fabric(new Color(0.15f, 0.18f, 0.25f)), new Vector3(-W / 2 + 0.35f, 0.9f, L / 2 - 2.0f), new Vector3(-W / 2 + 0.95f, 1.35f, L / 2 - 1.45f));
+            deco.CylinderX(Mats.Black, -W / 2 + 0.6f, -W / 2 + 0.64f, 1.55f, L / 2 - 0.95f, 0.22f, 16);
             foreach (var z in new[] { -L / 2 + 2.4f, L / 2 - 2.6f })
                 foreach (var sx in new[] { -1f, 1f })
                     deco.Wheel(Mats.Black, Mats.Metallic(new Color(0.7f, 0.71f, 0.72f), 0.8f, 0.9f), sx, sx * (W / 2 - 0.15f), sx * (W / 2 + 0.06f), 0.5f, z, 0.5f);
             // destination displays: front (orange LEDs on black), side by the door, rear line number
             solid.Box(Mats.Black, new Vector3(-W / 2 - 0.02f, 2.35f, L / 2 - 4.2f), new Vector3(-W / 2 + 0.02f, 2.65f, L / 2 - 2.6f));
             solid.Box(Mats.Black, new Vector3(-0.5f, 2.4f, -L / 2 - 0.02f), new Vector3(0.5f, 2.75f, -L / 2 + 0.02f));
-            solid.Transform = saved; deco.Transform = savedD;
+            var body = solid.Build("Bus body", go.transform, true);
+            body.isStatic = false;
+            var details = deco.Build("Bus details", go.transform, false);
+            details.isStatic = false;
             var q = Quaternion.Euler(0, yaw, 0);
             Vector2 fwd = new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
             Vector2 left = new Vector2(-fwd.y, fwd.x);
             var led = new Color(1f, 0.62f, 0.1f);
-            Label(line + "  " + destination, V(p, g) + q * new Vector3(0, 2.58f, L / 2 + 0.045f), fwd, 0.0085f, led);
-            Label(line + "  " + destination, V(p, g) + q * new Vector3(-W / 2 - 0.035f, 2.5f, L / 2 - 3.4f), left, 0.006f, led);
-            Label(line, V(p, g) + q * new Vector3(0, 2.58f, -L / 2 - 0.035f), -fwd, 0.012f, led);
-            Label("BVG", V(p, g + 1.6f) + q * new Vector3(-W / 2 - 0.02f, 0, -2f), left, 0.03f, Color.white);
-            Label("BVG", V(p, g + 1.6f) + q * new Vector3(W / 2 + 0.02f, 0, -2f), -left, 0.03f, Color.white);
+            var labels = new[]
+            {
+                Label(line + "  " + destination, V(p, g) + q * new Vector3(0, 2.58f, L / 2 + 0.045f), fwd, 0.0085f, led),
+                Label(line + "  " + destination, V(p, g) + q * new Vector3(-W / 2 - 0.035f, 2.5f, L / 2 - 3.4f), left, 0.006f, led),
+                Label(line, V(p, g) + q * new Vector3(0, 2.58f, -L / 2 - 0.035f), -fwd, 0.012f, led),
+                Label("BVG", V(p, g + 1.6f) + q * new Vector3(-W / 2 - 0.02f, 0, -2f), left, 0.03f, Color.white),
+                Label("BVG", V(p, g + 1.6f) + q * new Vector3(W / 2 + 0.02f, 0, -2f), -left, 0.03f, Color.white),
+            };
+            foreach (var l in labels) if (l != null) l.transform.SetParent(go.transform, true);
+            Gameplay.DrivableBus.Attach(go, line, L, W);
         }
 
         static Vector2 Rot2(float yaw) { float r = yaw * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(r), -Mathf.Sin(r)); }

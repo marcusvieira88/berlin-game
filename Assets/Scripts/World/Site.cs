@@ -47,6 +47,8 @@ namespace Stralau.World
             return Rect.MinMaxRect(o.x - 2.85f, o.y + 15.6f, o.x - 0.45f, Garage.yMin);   // 2.4 m wide
         }
         public static readonly Rect Garage = Rect.MinMaxRect(-22f, 19.5f, 95f, 29.5f);
+        /// <summary>The Fahrradraum behind the north wall of the garage, between the two ramps.</summary>
+        public static readonly Rect BikeRoom = Rect.MinMaxRect(24f, 29.5f, 34f, 33.4f);
         // ramps: lane open to the sky (descending from topX to bottomX) + covered turn block at garage level
         public static readonly (string name, Rect lane, float topX, float bottomX, Rect turn)[] Ramps =
         {
@@ -64,17 +66,16 @@ namespace Stralau.World
 
         static bool InUndergroundLocal(Vector2 l, float m, bool pit)
         {
-            if (InRect(l, Cellar, m) || InRect(l, Garage, m)) return true;
+            if (InRect(l, Cellar, m) || InRect(l, Garage, m) || InRect(l, BikeRoom, m)) return true;
             for (int i = 0; i < Houses.Length; i++)
                 if (InRect(l, Schleuse(i), m) || InRect(l, TowerCellar(i), m)) return true;
             foreach (var r in Ramps)
             {
-                if (InRect(l, r.turn, m)) return true;
-                var lane = r.lane;
-                // the top 2 m of a ramp are at street level: keep the terrain there
-                if (pit) lane = r.topX > r.bottomX ? Rect.MinMaxRect(lane.xMin, lane.yMin, lane.xMax - 2f, lane.yMax)
-                                                   : Rect.MinMaxRect(lane.xMin + 2f, lane.yMin, lane.xMax, lane.yMax);
-                if (InRect(l, lane, m)) return true;
+                // the terrain mesh is coarse: give the open ramp lanes a wider pit so no terrain triangle pokes
+                // through the ramp walls (still well inside the courtyard slab)
+                float rm = pit ? m + 1.9f : m;
+                if (InRect(l, r.turn, rm)) return true;
+                if (InRect(l, r.lane, rm)) return true;
             }
             return false;
         }

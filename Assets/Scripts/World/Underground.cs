@@ -332,7 +332,7 @@ namespace Stralau.World
         }
 
         // the Fahrradraum: behind the north wall of the garage, between the two ramps
-        static readonly Rect BikeRoomRect = Rect.MinMaxRect(24f, 29.5f, 34f, 33.4f);
+        static Rect BikeRoomRect => Site.BikeRoom;
         static readonly Vector2 BikeDoor = new Vector2(28f, 30f);          // x range of the doorway
         public readonly List<Bike> HeroBikes = new List<Bike>();
 

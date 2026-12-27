@@ -331,6 +331,22 @@ namespace Stralau.Core
             yield return Shot("58b_palmkernoelspeicher_aerial", Wd(340f, 45f, 190f), Wd(407f, 5f, 246f));
             yield return Shot("60_treptowers", new Vector3(-300f, G + 2f, 285f), new Vector3(-532f, G + 50f, 132f));
             yield return Shot("60b_treptowers_aerial", new Vector3(-390f, G + 110f, 330f), new Vector3(-590f, G + 15f, 120f));
+            yield return Shot("64_school_aerial", new Vector3(455f, G + 60f, 15f), new Vector3(525f, G, -85f));
+            yield return Shot("64b_sportplatz_fence", new Vector3(470f, G + 1.7f, -12f), new Vector3(420f, G + 3f, -30f));
+            yield return Shot("65_stops_glasblaeserallee", new Vector3(-90f, G + 18f, 140f), new Vector3(-112f, G, 170f));
+            yield return Shot("65b_stops_tunnelstrasse", new Vector3(745f, G + 22f, -470f), new Vector3(772f, G, -440f));
+            yield return Shot("66_hafen_treptow", new Vector3(-316f, G + 2.2f, -62f), new Vector3(-334f, G + 1.2f, -84f));
+            yield return Shot("66b_hafen_treptow_wide", new Vector3(-290f, G + 14f, -40f), new Vector3(-335f, G, -85f));
+            yield return Shot("67_bay_north_shore", new Vector3(640f, G + 30f, 330f), new Vector3(570f, G + 8f, 540f));
+            yield return Shot("67b_bay_townhouses", new Vector3(790f, G + 18f, 290f), new Vector3(740f, G + 5f, 390f));
+            yield return Shot("67c_alt_rummelsburg", new Vector3(960f, G + 25f, 300f), new Vector3(1020f, G + 4f, 410f));
+            yield return Shot("64c_thalia_school", new Vector3(470f, G + 1.8f, -175f), new Vector3(500f, G + 4f, -120f));
+            var insel = Shops.Find("Insel Cafe");
+            if (insel != null && !float.IsNaN(insel.floorY))
+                yield return Shot("68_insel_cafe_people", insel.P(1.6f, 1.6f, 0.7f), insel.P(-0.8f, 1.1f, insel.depth - 1.6f));
+            if (edeka != null && !float.IsNaN(edeka.floorY))
+                yield return Shot("69_edeka_cashiers", edeka.P(0.6f, 1.7f, 5.2f), edeka.P(3.9f, 1.0f, 1.8f));
+            yield return Shot("14d_ramp_inside", L(6f, G - 1.2f, 31.5f), L(-12f, YG + 0.5f, 31.5f));
             yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
             yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
             if (edeka != null && !float.IsNaN(edeka.floorY))
@@ -477,6 +493,9 @@ namespace Stralau.Core
                 pc.TestInput = null;
                 yield return new WaitForSeconds(0.2f);
             }
+            var comp = gm.Companion;
+            comp.Follow();
+            comp.transform.position = h13.World(1.0f, Y4 + 0.02f, 12.6f);
             bool first = true;
             foreach (var (to, btn) in new[] { (0, "E"), (5, "DG"), (-1, "K"), (4, "4") })
             {
@@ -499,6 +518,11 @@ namespace Stralau.Core
                 yield return new WaitForSeconds(0.5f);
                 yield return WaitFor(to);
                 float ly = Local().y - Site.LevelY(to);
+                {
+                    var cl = h13.Root.InverseTransformPoint(comp.transform.position);
+                    bool withUs = Mathf.Abs(cl.y - Site.LevelY(to)) < 0.4f && Vector3.Distance(comp.transform.position, pc.transform.position) < 4f;
+                    log.AppendLine($"  {comp.Name} after the ride: {cl.y - Site.LevelY(to):+0.00;-0.00} m above {Site.FloorName(to)}, {Vector3.Distance(comp.transform.position, pc.transform.position):0.0} m from you -> {(withUs ? "OK" : "FAIL")}");
+                }
                 yield return Walk(0f, () => Local().z > 11.6f);
                 var outside = Local();
                 bool out_ = outside.z > 11.3f && Mathf.Abs(outside.y - Site.LevelY(to)) < 0.3f;
@@ -513,6 +537,7 @@ namespace Stralau.Core
             yield return new WaitForSeconds(0.5f);
             log.AppendLine($"flooded Keller (water {gm.Flood.Underground:0.00}) -> refused: {refused}, lift on {Site.FloorName(lift.CurrentLevel)}, moving {lift.Moving} -> {(refused && !lift.Moving ? "OK" : "FAIL")}");
             SetElapsed(gm, 120f);
+            comp.Wait();
             cc.enabled = false;
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "lift_test.txt"), log.ToString());
         }
@@ -595,7 +620,8 @@ namespace Stralau.Core
             ok = p.x < -14f && Mathf.Abs(p.y - YG) < 0.3f;
             log.AppendLine($"street -> EINFAHRT ramp -> garage: local ({p.x:0.00}, {p.y - YG:+0.00;-0.00} above garage floor, {p.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
 
-            // 3) running: walk vs. run speed (Shift / Tab)
+            // 3) running: walk vs. run speed (Shift / Tab); a stray Tab press during the capture must not count
+            pc.RunToggle = false;
             Place(new Vector3(-12f, YG + 0.05f, 27.6f), 90f);
             yield return new WaitForSeconds(0.3f);
             var a = pc.transform.position;
@@ -611,6 +637,20 @@ namespace Stralau.Core
             pc.TestInput = null; pc.TestRun = false;
             float run = Vector3.Distance(a, pc.transform.position) / 1.5f;
             log.AppendLine($"walk {walk:0.0} m/s, run {run:0.0} m/s, HUD running flag {sawRunning} -> {(run > walk * 1.4f && sawRunning ? "OK" : "FAIL")}");
+
+            // 3a) walk from the garage aisle through the doorway into the Fahrradraum
+            Place(new Vector3(29f, YG + 0.05f, 27.6f), 0f);
+            yield return Walk(0f, () => Local().z > 31.2f, 6f);
+            p = Local();
+            ok = p.z > 30.8f && Mathf.Abs(p.y - YG) < 0.3f;
+            log.AppendLine($"garage -> Fahrradraum doorway: local ({p.x:0.00}, {p.y - YG:+0.00;-0.00}, {p.z:0.00}) -> {(ok ? "OK" : "FAIL")}");
+            cam.position = h13.World(29f, YG + 1.6f, 30.4f);
+            pc.enabled = false;
+            cam.rotation = Quaternion.LookRotation(h13.World(25.4f, YG + 0.6f, 31.8f) - cam.position);
+            yield return new WaitForSeconds(0.4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "36b_fahrradraum_inside.png"));
+            yield return new WaitForSeconds(0.3f);
+            pc.enabled = true;
 
             // 3b) the bike from the Fahrradraum: twice the running speed along the garage aisle
             Bike heroBike = null;
@@ -729,6 +769,59 @@ namespace Stralau.Core
             yield return new WaitForSeconds(0.4f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "15b_back_on_the_shore_path.png"));
             yield return new WaitForSeconds(0.3f);
+            // 6) get into the 347 at Glasbläserallee, drive it 5 s, get out again
+            DrivableBus bus = null;
+            foreach (var b in DrivableBus.All) if (b.Line == "347") bus = b;
+            if (bus != null)
+            {
+                Place(h13.Root.InverseTransformPoint(bus.transform.position + bus.transform.right * 2.5f), 0f);
+                yield return new WaitForSeconds(0.3f);
+                Vector3 b0 = bus.transform.position;
+                bus.GetIn();
+                bool inBus = pc.InVehicle;
+                bus.TestInput = new Vector2(0f, 1f);
+                yield return new WaitForSeconds(3.5f);
+                pc.enabled = true;
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "55c_driving_the_347.png"));
+                yield return new WaitForSeconds(1.5f);
+                float topSpeed = bus.Speed;
+                bus.TestInput = null;
+                float moved = Vector3.Distance(b0, bus.transform.position);
+                float hover = bus.transform.position.y - world.GroundAt(bus.transform.position.x, bus.transform.position.z);
+                bus.GetOut();
+                yield return new WaitForSeconds(0.3f);
+                ok = inBus && moved > 8f && !pc.InVehicle && Mathf.Abs(hover) < 1.0f;
+                log.AppendLine($"bus 347: in {inBus}, moved {moved:0.0} m (speed {topSpeed:0.0} m/s), {hover:+0.00;-0.00} m above ground, out again {!pc.InVehicle} -> {(ok ? "OK" : "FAIL")}");
+            }
+            else log.AppendLine("bus 347: not found -> FAIL");
+
+            // 7) a garden fence (same collider as the allotment and courtyard fences): walking into it stops you, a jump clears it
+            if (bus != null)
+            {
+                Vector3 away = bus.transform.right; away.y = 0; away.Normalize();
+                Vector3 p0 = pc.transform.position;
+                float g0 = world.GroundAt(p0.x, p0.z);
+                Vector3 fc = p0 + away * 2.5f;
+                Vector3 side = Vector3.Cross(Vector3.up, away);
+                var fcols = new FenceColliders();
+                fcols.Add(new Vector2(fc.x - side.x * 2f, fc.z - side.z * 2f), new Vector2(fc.x + side.x * 2f, fc.z + side.z * 2f), g0);
+                var holder = new GameObject("Test fence");
+                fcols.Build("Test fence collider", holder.transform);
+                Physics.SyncTransforms();
+                float yawAway = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+                pc.Face(yawAway); pc.TestInput = Vector3.forward;
+                for (float t2 = 0; t2 < 1.5f; t2 += Time.deltaTime) { pc.Face(yawAway); yield return null; }
+                float blockedAt = Vector3.Dot(pc.transform.position - p0, away);
+                pc.TestJump = true;
+                for (float t2 = 0; t2 < 1.4f; t2 += Time.deltaTime) { pc.Face(yawAway); yield return null; }
+                pc.TestInput = null;
+                float after = Vector3.Dot(pc.transform.position - p0, away);
+                ok = blockedAt < 2.5f && after > 2.8f;
+                log.AppendLine($"garden fence ({FenceColliders.Height:0.00} m): walking stops at {blockedAt:0.00} m (fence at 2.5), after a jump {after:0.00} m -> {(ok ? "OK" : "FAIL")}");
+                Destroy(holder);
+            }
+
             cc.enabled = false;
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "move_test.txt"), log.ToString());
         }

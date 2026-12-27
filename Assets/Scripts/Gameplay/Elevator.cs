@@ -14,7 +14,7 @@ namespace Stralau.Gameplay
     public class Elevator : MonoBehaviour
     {
         public const int Bottom = -1, Top = 5;
-        public static readonly Rect Cabin = Rect.MinMaxRect(1.72f, 9.0f, 3.58f, 10.72f);
+        public static readonly Rect Cabin = Rect.MinMaxRect(1.62f, 8.7f, 3.78f, 10.72f);
         const float DoorX0 = 2.0f, DoorX1 = 3.3f, DoorZ = 10.8f, DoorH = 2.1f;
         const float Speed = 1.3f;
 
@@ -57,7 +57,7 @@ namespace Stralau.Gameplay
             mb.Box(wall, new Vector3(DoorX1 - 0.02f, 0, c.yMax - 0.05f), new Vector3(c.xMax, 2.3f, c.yMax));
             mb.Box(Mats.Glass, new Vector3(c.xMin + 0.06f, 0.9f, c.yMin + 0.06f), new Vector3(c.xMax - 0.06f, 2.0f, c.yMin + 0.07f));   // mirror
             mb.Box(Mats.Metal, new Vector3(c.xMin + 0.06f, 0.9f, c.yMin + 0.06f), new Vector3(c.xMax - 0.06f, 0.95f, c.yMin + 0.15f)); // handrail
-            mb.Box(Mats.LampOn, new Vector3(2.3f, 2.28f, 9.5f), new Vector3(3.0f, 2.3f, 10.2f));
+            mb.Box(Mats.LampOn, new Vector3(2.3f, 2.28f, 9.2f), new Vector3(3.0f, 2.3f, 10.2f));
             var built = mb.Build("Cabin mesh", cabin, true);
             built.isStatic = false;
             var l = new GameObject("Cabin light").AddComponent<Light>();
@@ -153,7 +153,7 @@ namespace Stralau.Gameplay
             {
                 case State.Closing:
                     doorOpen = Mathf.MoveTowards(doorOpen, 0, dt * 1.4f);
-                    if (doorOpen <= 0) { state = State.Moving; hum = hum ?? Audio.Sfx.Loop(cabin.gameObject, Audio.Sfx.Engine, 0f, true); }
+                    if (doorOpen <= 0) { GatherGroup(); state = State.Moving; hum = hum ?? Audio.Sfx.Loop(cabin.gameObject, Audio.Sfx.Engine, 0f, true); }
                     break;
                 case State.Moving:
                 {
@@ -202,6 +202,35 @@ namespace Stralau.Gameplay
             Vector3 p = transform.InverseTransformPoint(world);
             return p.x > Cabin.xMin - margin && p.x < Cabin.xMax + margin && p.z > Cabin.yMin - margin && p.z < Cabin.yMax + 0.1f &&
                    p.y > cabinY - 0.6f && p.y < cabinY + 2.0f;
+        }
+
+        /// <summary>
+        /// When you ride with followers waiting by the lift on the same floor, they squeeze in with you
+        /// instead of being left behind (and trying to follow you up the empty shaft).
+        /// </summary>
+        void GatherGroup()
+        {
+            var gm = GameManager.I;
+            if (gm == null || gm.Player == null || !InCabin(gm.Player.transform.position)) return;
+            Vector3 centre = transform.TransformPoint(new Vector3(Cabin.center.x, cabinY, Cabin.center.y));
+            int k = 0;
+            Vector3 Spot()
+            {
+                // a 3 x 3 grid in the cabin, the player's own place left free
+                float fx = Mathf.Lerp(Cabin.xMin + 0.4f, Cabin.xMax - 0.4f, (k % 3) / 2f);
+                float fz = Mathf.Lerp(Cabin.yMin + 0.4f, Cabin.yMax - 0.5f, (k / 3 % 3) / 2f);
+                k++;
+                return transform.TransformPoint(new Vector3(fx, cabinY + 0.02f, fz));
+            }
+            foreach (var n in gm.Followers)
+            {
+                if (InCabin(n.transform.position)) continue;
+                Vector3 d = n.transform.position - centre;
+                if (Mathf.Abs(d.y) > 1.6f || new Vector2(d.x, d.z).magnitude > 12f) continue;
+                n.transform.position = Spot();
+                if (n.Pet != null && !n.Pet.Boarded) n.Pet.transform.position = Spot();
+            }
+            Physics.SyncTransforms();
         }
 
         readonly List<Transform> riders = new List<Transform>();

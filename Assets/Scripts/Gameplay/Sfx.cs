@@ -20,7 +20,49 @@ namespace Stralau.Audio
             return Mathf.Sin(Phase(ref sirenPhase, f)) * 0.35f;
         });
         public static AudioClip Rumble => rumble ??= Make("rumble", 6f, (t, i) => Brown(0.02f) * 1.6f);
-        public static AudioClip Rain => rain ??= Make("rain", 5f, (t, i) => (Noise() * 0.5f + Brown(0.2f)) * 0.25f);
+        /// <summary>A light rain: a soft, distant hiss and single drops ticking on leaves and paving.</summary>
+        public static AudioClip Rain => rain ??= LightRain(8f);
+        static AudioClip LightRain(float seconds)
+        {
+            int n = (int)(seconds * Rate);
+            var data = new float[n];
+            var r = new System.Random(77);
+            // soft hiss: noise through two one-pole filters (no harsh highs, no rumble)
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float w = (float)r.NextDouble() * 2f - 1f;
+                lp += (w - lp) * 0.18f;
+                lp2 += (lp - lp2) * 0.02f;
+                data[i] = (lp - lp2) * 0.09f;
+            }
+            // drops: short ticks of 1.5–5 kHz, about 18 a second, most of them faint
+            int drops = (int)(seconds * 18f);
+            for (int d = 0; d < drops; d++)
+            {
+                int at = r.Next(n - 4000);
+                float f = 1500f + (float)r.NextDouble() * 3500f;
+                float amp = 0.03f + 0.12f * Mathf.Pow((float)r.NextDouble(), 3f);
+                float decay = 90f + (float)r.NextDouble() * 120f;
+                for (int k = 0; k < 4000; k++)
+                {
+                    float t = k / (float)Rate;
+                    data[at + k] += Mathf.Sin(t * 2 * Mathf.PI * f * (1f - t * 4f)) * Mathf.Exp(-t * decay) * amp;
+                }
+            }
+            // loop seamlessly: cross-fade the last half second into the start
+            int fade = Rate / 2;
+            for (int i = 0; i < fade; i++)
+            {
+                float k = i / (float)fade;
+                data[i] = data[i] * k + data[n - fade + i] * (1f - k);
+            }
+            var clip = AudioClip.Create("rain", n - fade, 1, Rate, false);
+            var trimmed = new float[n - fade];
+            System.Array.Copy(data, trimmed, n - fade);
+            clip.SetData(trimmed, 0);
+            return clip;
+        }
         public static AudioClip Engine => engine ??= Make("engine", 2f, (t, i) => (Saw(t * 55) * 0.5f + Saw(t * 110.5f) * 0.25f + Noise() * 0.1f) * 0.3f);
         /// <summary>Two-tone broadcast alert (853 + 960 Hz), like the emergency alert on the radio.</summary>
         public static AudioClip Alert => alert ??= Make("alert", 3f, (t, i) => (t % 1f < 0.85f ? (Mathf.Sin(t * 2 * Mathf.PI * 853) + Mathf.Sin(t * 2 * Mathf.PI * 960)) * 0.18f : 0f));

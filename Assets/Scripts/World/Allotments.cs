@@ -187,6 +187,7 @@ namespace Stralau.World
             Built = true;
             gatesAt.Clear();
             var solid = new MeshBuilder(); var deco = new MeshBuilder();
+            var fenceCol = new FenceColliders();
             var picket = PicketMaterial();
             var hedge = Mats.Colored(new Color(0.18f, 0.33f, 0.16f), 0.05f);
 
@@ -243,6 +244,7 @@ namespace Stralau.World
                 {
                     deco.Quad(picket, V(pa, gg), V(pa, gg + 1.0f), V(pb, gg + 1.0f), V(pb, gg), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0));
                     deco.Quad(picket, V(pb, gg), V(pb, gg + 1.0f), V(pa, gg + 1.0f), V(pa, gg), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0));
+                    fenceCol.Add(pa, pb, gg);          // you have to jump it, or use the garden gate
                 }
                 fenceRuns++;
             }
@@ -421,6 +423,7 @@ namespace Stralau.World
             host.SetParent(parent, false);
             solid.Build("Kleingärten (solid)", host, true);
             deco.Build("Kleingärten (deco)", host, false);
+            fenceCol.Build("Kleingärten (fence colliders)", host);
             Debug.Log($"[allotments] {huts.Count} Lauben, {cellsOf.Count} gardens, {lanes.Count} lane segments, {fenceRuns} fence pieces, {signs} gates");
         }
 

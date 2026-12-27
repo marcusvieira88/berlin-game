@@ -491,6 +491,7 @@ namespace Stralau.Characters
             Skin = new Color(0.94f, 0.8f, 0.7f),
             Hair = Hair.Long, HairColor = new Color(0.4f, 0.25f, 0.13f),   // long, straight, brown
             Woman = true, EyeColor = new Color(0.32f, 0.22f, 0.1f),
+            SunglassesOnHead = true,
             // hip-hop: oversized black Kanye West tee, baggy olive cargos, chunky white sneakers, gold chain
             Top = new Color(0.07f, 0.07f, 0.08f), ShortSleeves = true, Oversized = true,
             FrontText = "YE", FrontTextSize = 0.02f, BackText = "KANYE\nWEST", BackTextSize = 0.014f, PrintColor = new Color(0.93f, 0.93f, 0.9f),
