@@ -115,6 +115,24 @@ arrives.
 | ![](Docs/screenshots/86c_spreetunnel_ewald.jpg) | ![](Docs/screenshots/87_street_trees_bus_view.jpg) |
 | **A secret party, somewhere underground** | **Another one, somewhere up high** |
 | ![](Docs/screenshots/84b_party_jazz.jpg) | ![](Docs/screenshots/84c_party_disco.jpg) |
+| **A bigger EDEKA: fill a basket, pay at Kasse 1** | **Cold beer in the fridges, drink it anywhere** |
+| ![](Docs/screenshots/88_edeka_aisles.jpg) | ![](Docs/screenshots/88b_edeka_drinks.jpg) |
+| **Police close the road out past the EDEKA** | **The cordon across the neck, from above** |
+| ![](Docs/screenshots/88c_police_cordon.jpg) | ![](Docs/screenshots/88d_cordon_aerial.jpg) |
+| **The iron Parkwegbrücke beside the Ringbahn** | **Its arch ribs and lattice parapets** |
+| ![](Docs/screenshots/91_parkwegbruecke.jpg) | ![](Docs/screenshots/91c_parkwegbruecke_arch.jpg) |
+| **Crossing the footbridge** | **The Dorfkirche's west door** |
+| ![](Docs/screenshots/91b_parkwegbruecke_deck.jpg) | ![](Docs/screenshots/89f_church_door_outside.jpg) |
+| **Inside the Dorfkirche** | **Up in the tower: ring the bell** |
+| ![](Docs/screenshots/89_church_nave.jpg) | ![](Docs/screenshots/89d_church_tower_bell.jpg) |
+| **Behind the Fischerpforte: the church punt** | **Care home corridor: handrails stop at every door** |
+| ![](Docs/screenshots/89e_church_boat.jpg) | ![](Docs/screenshots/76j_care_doorways.jpg) |
+| **The care-home TV: news of a drowned north** | **A clue somewhere in a club** |
+| ![](Docs/screenshots/76g_care_tv_aerial.jpg) | ![](Docs/screenshots/84o_clue_techno_setlist.jpg) |
+| **A plain street door…** | **…and down to the Keller** |
+| ![](Docs/screenshots/84f_party_techno_street_door.jpg) | ![](Docs/screenshots/84h_party_techno_keller_corridor.jpg) |
+| **Families on every street, all can be talked to** | **Dogs too** |
+| ![](Docs/screenshots/90_street_family_fischzug.jpg) | ![](Docs/screenshots/90b_dog_walker.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -145,6 +163,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E | use / open / read / talk |
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
+| G / X | drink or eat what you bought at the EDEKA / switch to the next item |
 | Esc | pause: resume, **restart** (R), the **map** or change the graphics (G: Low / Medium / High) |
 | M | map of the peninsula: streets (with names), buildings, shops and places, you, your parked bike and bus. Arrows/WASD move, +/− or Q/E or scroll zoom (to 10×), C centres on you, drag with the mouse |
 | F9 | debug: fast-forward time ×15 |
@@ -284,7 +303,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Glasbläserallee 21. Owner Jörg Lindemann gives every bike away: the wave is coming anyway. Twelve
   styles (city, road, mountain, e-bike, cargo, fat, BMX, folding, Dutch, gravel, kids and the
   VOLTSTROM X9 flagship on a lit podium, which runs at twice the normal bike's speed).
-* **URBAyN Berlin** (`World/Shops.cs`): the bar at Glasbläserallee 25, set up for a first-birthday party nobody
+* **URBAyN Berlin** (`World/Shops.cs`): the bar at Glasbläserallee 25, on the long north-east side of the block
+  facing Flaschenkai and the Rummelsburger See (where OSM and the map put it), set up for a first-birthday party nobody
   came to: long oak tables with teal chairs, bunting, balloons and a pink "1", the cake, the bar with taps and a
   lit bottle wall. Deniz runs it (a free Club-Mate fills your stamina); one father came anyway.
 * **Townhouses** (`World/Facades.cs`, `Townhouse`): the 161 townhouse rows are built house by house, about 6 m
@@ -299,8 +319,10 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   balconies; the long garden front opens into the ground floor. The living room has sofas round the TV and
   two chess tables by the window; two corridors with handrails lead to 20 rooms, each with a care bed,
   nightstand, wardrobe, armchair and a name plate. 20 residents, most of them simply waiting, some playing
-  chess or watching the news; two nurses, Anja and Kwame, stay with them. The TV (`World/TvNews.cs`) runs a
-  breaking-news loop: Finland, Norway and Denmark are under water and the wave is coming to Berlin.
+  chess or watching the news; two nurses, Anja and Kwame, stay with them. The TV (`World/TvNews.cs`) shows a
+  moving 24-hour news channel, rendered live by a hidden studio camera: a map of the northern hemisphere where the
+  sea creeps over the land, helicopter pictures of a flooded city, the anchor at the desk and a Berlin map with the
+  wave coming, under a BREAKING banner and a scrolling ticker, in sync with the spoken news.
 * **The loft factory on Glasbläserallee** (`World/Factories.cs`): the old dark red-brown brick glassworks hall,
   built by hand after the photos: big white steel-grid windows, a dark steel gallery along the courtyard at the
   first floor, a recessed dark top storey with a roof terrace, railings and planters, a corten stair tower and
@@ -326,9 +348,31 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Street trees** next to every road the bus can drive get smaller crowns that start higher up, so the road stays
   visible from the driver's seat.
 * **Secret parties** (`World/SecretParties.cs`, `Gameplay/PartyCast.cs`): five buildings on the peninsula host a
-  party for the last day, in the cellar or on the roof. Each one has its own theme, decoration, outfits and music
+  party for the last day, in the cellar or on the roof. You go in through a street door and take the stairs inside
+  the building, down to the Keller or up to the roof. Each party has its own theme, decoration, outfits and music
   (a synthesized loop you can hear from the street), and 12 guests you can talk to. One guest at each party knows
-  a secret way off the island. They are not on the map: listen for the music and look for coloured lamps and stickers.
+  a secret way off the island, but it is never simply handed over: like in an old survival-horror game you have to
+  talk to the right people, read what is pinned up, find a code or an item and put it together. They are not on
+  the map: listen for the music and look for coloured lamps and stickers.
+* **The Dorfkirche** (`World/ChurchInterior.cs`, `Gameplay/ChurchCast.cs`): the west door opens into the tower and
+  the nave: pews, stained-glass windows, plaques, a hymn board, the pulpit, the font, the altar, the organ on the
+  west gallery and the stairs up to the bell. The sexton, a couple marrying today and the organist stay for the
+  last hours. The church, too, has a way off the island for whoever pays attention.
+* **The EDEKA** is much bigger inside now (30 × 24 m): long aisles, fruit and vegetables, Schäfer's counter and a
+  drinks department with a lit fridge for every drink and beer crates stacked in the aisle. Take beer, Radler, Mate,
+  Cola, water, a Brezel or chips ([E]) and pay at Kasse 1, then drink or eat anywhere ([G], [X] for the next item;
+  `Gameplay/Groceries.cs`). Beer makes the view sway a little for a minute or two, water and Mate give you breath
+  back, and the empty bottle stays where you drank it. Walk out without paying and Frau Hoffmann lets it go: last day.
+* **The police cordon** (`World/Cordon.cs`): just past the EDEKA, across the neck from the Spree to the
+  Rummelsburger See, red-and-white barriers, police vans with flashing blue lights at the streets and an officer.
+  You cannot walk, cycle, swim or drive the bus further: the only way off Stralau is by boat.
+* **The Parkwegbrücke** (`World/IronBridge.cs`): the old riveted iron footbridge beside the Ringbahn bridge, with
+  iron arch ribs on stone abutments, lattice parapets with crossed flat bars and little rings, rivet heads and
+  lanterns, in grey-green railway paint. It stands behind the cordon: you see it from the barrier.
+* **People on every street** (`Gameplay/StreetFamilies.cs`, `Characters/Dog.cs`): 87 neighbours (21 children)
+  and 21 dogs of twelve breeds on 21 streets: families with prams, dog walkers, elderly couples, teenagers, a man
+  packing his car. All of them talk (some know something useful), every dog can be petted, and two dogs have run
+  away from their families.
 * **Bridges**: the long river bridge (Elsenbrücke) now has an arched deck and heavy concrete river piers with
   cutwaters. The event ship that OSM maps in the bay behind the peninsula (Kulturschiff Paula) is left out.
 * **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
@@ -453,6 +497,9 @@ Assets/Scripts/
   World/Factories.cs         the loft factory and the Palmkernölspeicher: facades, floors, stairs, flats
   World/ShoreGardens.cs      fenced gardens, hedges, benches and houseboats on the Spree path
   World/Spreetunnel.cs       the secret hut, lift and the old tram tunnel under the Spree
+  World/ChurchInterior.cs    the Dorfkirche inside: nave, gallery, tower and bell, sacristy, the jetty
+  World/Cordon.cs            the police cordon past the EDEKA (barriers, vans, invisible wall)
+  World/IronBridge.cs        the iron Parkwegbrücke
   World/SecretParties.cs     five hidden parties (cellars and roofs), their music, lights and boats
   Gameplay/SBahn.cs          S-Bahn trains with announcements
   Gameplay/Bike.cs           rideable bikes in twelve styles, each with its own speed
@@ -460,7 +507,10 @@ Assets/Scripts/
   World/FenceColliders.cs    jumpable collision for low fences
   Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
-  Gameplay/PartyCast.cs      the party guests and the five keepers with their secret boats
+  Gameplay/PartyCast.cs      the party guests, the five keepers, their puzzles and secret boats
+  Gameplay/ChurchCast.cs     the people in the church and its puzzle
+  Gameplay/StreetFamilies.cs neighbours, children and dogs on every street
+  Gameplay/Groceries.cs      buying, drinking and eating what you get at the EDEKA
   World/MeshBuilder.cs       combined procedural meshes
   World/Mats.cs              procedural materials/textures
   Gameplay/GameManager.cs    clock, objectives, items, notes, keypad, dialogue, followers, win/lose
@@ -483,7 +533,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties and the Spreetunnel (`move_test.txt`):
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families and the care-home TV (`move_test.txt`). `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

@@ -24,6 +24,7 @@ namespace Stralau.World
             BuildTerrain();
             Shops.Plan(Data, GroundAt);
             Allotments.Plan(Data, GroundAt);
+            SecretParties.Plan(Data, GroundAt);      // the party street doors, before the facades are cut
             BuildBuildings();
             BuildRoads();
             new Places(this, root).Build();
@@ -36,6 +37,7 @@ namespace Stralau.World
             Shops.Build(root);
             BuildSurroundings();
             SecretParties.Build(this, root);
+            Cordon.Build(this, root);
         }
 
         public float GroundAt(float x, float z)
@@ -214,6 +216,7 @@ namespace Stralau.World
                 bool foot = r.hw == "footway" || r.hw == "path" || r.hw == "cycleway" || r.hw == "pedestrian" || r.hw == "track" || r.hw == "bridleway";
                 Material m = foot ? FootSurface(r) : Mats.Asphalt;
                 float lift = foot ? 0.05f : 0.08f;
+                if (r.id == IronBridge.ParkwegId) { IronBridge.Build(this, parent, r); continue; }   // the old iron footbridge over the tracks
                 if (r.bridge == 1 && RiverBridge(pts, out float total))
                 {
                     AddRiverBridge(bridges, m, pts, total, r.w, land + 0.6f + Mathf.Max(0, r.layer - 1) * 0.5f);

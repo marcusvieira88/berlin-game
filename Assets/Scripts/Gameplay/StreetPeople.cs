@@ -124,6 +124,8 @@ namespace Stralau.Gameplay
                 Vector2 p = chain[i] + n * (width / 2 + 1.6f) * side;
                 route.Add(new Vector3(p.x, ground(p.x, p.y), p.y));
             }
+            // the police cordon past the EDEKA: the runners squeeze through the checkpoint there and are gone
+            route.RemoveAll(q => World.Cordon.Past(q) > -4f);
             return route;
         }
     }

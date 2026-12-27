@@ -15,6 +15,8 @@ namespace Stralau.Player
         public float Oxygen { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
         public void RefillStamina() { Stamina = 100f; runTired = false; }
+        public void AddStamina(float v) { Stamina = Mathf.Min(100f, Stamina + v); if (Stamina > 25f) runTired = false; }
+        Vector3 lastSafe; bool lastSafeSet;
         public bool Swimming { get; private set; }
         public bool HeadUnderwater { get; private set; }
         public bool InBoat => boat != null;
@@ -145,7 +147,10 @@ namespace Stralau.Player
             bool canAct = gm.Phase == Phase.Playing && !gm.Modal;
 
             if (canAct) Look();
-            if (InVehicle) { UpdateBreath(gm, false); return; }
+            Gameplay.Groceries.Tick(Time.deltaTime);
+            if (canAct && Input.GetKeyDown(KeyCode.G)) Gameplay.Groceries.Consume();
+            if (canAct && Input.GetKeyDown(KeyCode.X)) Gameplay.Groceries.Next();
+            if (InVehicle) { UpdateBreath(gm, false); lastSafeSet = false; return; }
             // on a swing, slide, seesaw...: the toy moves you; E, Space or B gets you off
             if (Playing != null)
             {
@@ -240,6 +245,13 @@ namespace Stralau.Player
             }
 
             cc.Move(move * Time.deltaTime);
+            // the police cordon past the EDEKA: on foot, by bike or swimming you can't get off the peninsula
+            if (lastSafeSet && (transform.position - lastSafe).sqrMagnitude < 9f && World.Cordon.Beyond(transform.position) && !World.Cordon.Beyond(lastSafe))
+            {
+                cc.enabled = false; transform.position = lastSafe; cc.enabled = true;
+                World.Cordon.Turned(gm);
+            }
+            else { lastSafe = transform.position; lastSafeSet = true; }
             // climbing out of the water: swimming (or wading) into a bank, a quay or a pier pulls you up onto it
             if (Swimming && WaterDepth > 0.9f && input.z > 0.1f) TryClimbOut(level);
             if (gm.Phase == Phase.Playing) Trail.Record(transform.position);
@@ -382,7 +394,11 @@ namespace Stralau.Player
                 pitch = Mathf.Lerp(pitch, -28f * k, Time.deltaTime * 2f);
                 shake = WaveDread * WaveDread * 1.4f;
             }
-            Quaternion view = Quaternion.Euler(pitch + Mathf.Sin(Time.time * 37f) * shake, (InVehicle ? yaw + transform.eulerAngles.y : yaw) + Mathf.Sin(Time.time * 29f + 1f) * shake, 0);
+            // a few beers: the view sways slowly
+            float tip = Gameplay.Groceries.Tipsy, tt = Time.time;
+            float swayP = tip * (Mathf.Sin(tt * 0.9f) * 2.2f + Mathf.Sin(tt * 0.37f) * 1.5f);
+            float swayY = tip * Mathf.Sin(tt * 0.53f + 0.7f) * 3.5f, swayR = tip * Mathf.Sin(tt * 0.71f) * 5f;
+            Quaternion view = Quaternion.Euler(pitch + Mathf.Sin(Time.time * 37f) * shake + swayP, (InVehicle ? yaw + transform.eulerAngles.y : yaw) + Mathf.Sin(Time.time * 29f + 1f) * shake + swayY, swayR);
             Vector3 pivot = HeadTransform.position;
             if (FirstPerson && !InVehicle)
             {

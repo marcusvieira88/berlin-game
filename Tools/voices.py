@@ -85,6 +85,24 @@ PROFILES = {
     "joana":    ("Tessa", 180, 1.1, None),
     "konstantin": ("Daniel", 160, 0.92, None),
     "ewald":    ("Grandpa (German (Germany))", 128, 0.8, None),
+    "polizist": ("Rocko (German (Germany))", 172, 0.88, None),
+    # the people who stay in the Dorfkirche (Gameplay/ChurchCast.cs)
+    "matthes":  ("Grandpa (German (Germany))", 136, 0.86, None),
+    "sophie":   ("Shelley (English (UK))", 182, 1.08, None),
+    "tarek":    ("Reed (English (UK))", 170, 0.9, None),
+    "kuehn":    ("Grandma (German (Germany))", 146, 1.0, None),
+    # the street families (Gameplay/StreetFamilies.cs): generic neighbours, children and teenagers
+    "street_m1": ("Reed (German (Germany))", 172, 0.98, None),
+    "street_m2": ("Eddy (German (Germany))", 168, 0.9, None),
+    "street_m3": ("Rocko (German (Germany))", 165, 0.94, None),
+    "street_f1": ("Sandy (German (Germany))", 178, 1.02, None),
+    "street_f2": ("Shelley (German (Germany))", 172, 1.06, None),
+    "street_f3": ("Flo (German (Germany))", 180, 0.96, None),
+    "kid_1":    ("Eddy (English (US))", 182, 1.32, None),
+    "kid_2":    ("Flo (English (US))", 186, 1.26, None),
+    "kid_3":    ("Sandy (English (US))", 160, 1.42, None),
+    "teen_m":   ("Eddy (English (UK))", 190, 1.1, None),
+    "teen_f":   ("Samantha", 192, 1.14, None),
 }
 
 KEEP_CAPS = {"THW", "DG", "OK"}

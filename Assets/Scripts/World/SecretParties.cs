@@ -5,8 +5,10 @@ using UnityEngine;
 namespace Stralau.World
 {
     /// <summary>
-    /// Five secret parties for the last day: people who decided to spend it dancing. Two are in cellars (a stair down
-    /// beside the building, through a hole in the ground), three on roofs (an outside steel stair up to a wooden deck).
+    /// Five secret parties for the last day: people who decided to spend it dancing. Two are in cellars: the BUNKER is
+    /// reached through a street door, a ground-floor hallway, an inside stair and the Keller corridor with its cages; the
+    /// jazz cellar by a stair down beside the building, through a hole in the ground. Three are on roofs: a street door,
+    /// a hallway and a switchback stairwell up through the building to a roof exit that opens onto a wooden deck.
     /// Each has its own theme, decoration, lights and synthesized music. None of them is on the map: you find them by
     /// the music you hear from the street, a coloured light, a sticker.
     ///
@@ -36,6 +38,14 @@ namespace Stralau.World
             public Vector3 ShotPos, ShotLook;
             public AudioSource Music;
             public Transform Root;
+            // the street door (BUNKER and the roof parties): DoorL is the door centre in the local frame, on the facade
+            public bool HasDoor; public Vector2 DoorL; public StreetDoor Door;
+            public readonly List<Rect> Dry = new List<Rect>();           // cellars: the dry parts (local), below street level
+            public readonly Dictionary<string, (Vector3 min, Vector3 max)> Clue = new Dictionary<string, (Vector3, Vector3)>();   // puzzle props (local boxes)
+            /// <summary>World point from door-local coordinates (x along the facade, z out of the building, 0 = the door).</summary>
+            public Vector3 DW(float x, float y, float z) => W(DoorL.x + x, y, DoorL.y + z);
+            public Vector3 DL(float x, float y, float z) => new Vector3(DoorL.x + x, y, DoorL.y + z);
+            public Matrix4x4 DoorFrame => Frame * Matrix4x4.Translate(new Vector3(DoorL.x, 0, DoorL.y));
 
             public Vector3 W(float x, float y, float z) => new Vector3(O.x + X.x * x + Z.x * z, y, O.y + X.y * x + Z.y * z);
             public float Yaw(float dx, float dz) { var w = X * dx + Z * dz; return Mathf.Atan2(w.x, w.y) * Mathf.Rad2Deg; }
@@ -45,6 +55,8 @@ namespace Stralau.World
         }
 
         public static readonly List<Venue> Venues = new List<Venue>();
+        /// <summary>Extra views for the capture: the street doors, the stairwells, the Keller corridor.</summary>
+        public static readonly List<(string name, Vector3 pos, Vector3 look)> Shots = new List<(string, Vector3, Vector3)>();
 
         // drawn with seed 30 from the eligible buildings, then fixed
         static readonly (long id, string key, bool basement)[] Picks =
@@ -62,18 +74,156 @@ namespace Stralau.World
         public static bool IsPartyBuilding(long id) { foreach (var p in Picks) if (p.id == id) return true; return false; }
         public static Venue Find(string key) => Venues.Find(v => v.Key == key);
 
-        /// <summary>Inside one of the cellars (the room or the stair shaft), below street level.</summary>
+        /// <summary>Inside one of the cellars (the room, the corridor, the stairs), below street level.</summary>
         public static bool InBasement(Vector3 p)
         {
             foreach (var v in Venues)
             {
                 if (!v.Basement || p.y > v.G - 0.1f) continue;
                 var l = v.Local(p);
-                if (Grow(v.Area, 0.4f).Contains(l) || Grow(v.Shaft, 0.3f).Contains(l)) return true;
+                foreach (var r in v.Dry) if (Grow(r, 0.35f).Contains(l)) return true;
             }
             return false;
         }
         static Rect Grow(Rect r, float m) => Rect.MinMaxRect(r.xMin - m, r.yMin - m, r.xMax + m, r.yMax + m);
+
+        // ================================================================== street doors
+        // Planned before the buildings are built, so the facade can leave the opening (Facades.Walls asks Opening) and
+        // the roof and the stilt soffit a hole over the stairwell (RoofPieces). The door goes on the facade edge nearest
+        // the hint, at the hint.
+        static readonly (long id, Vector2 near)[] DoorHints =
+        {
+            (141612840, new Vector2(321.6f, 279.0f)),    // BUNKER: the north end, on the Flaschenkai promenade
+            (141612841, new Vector2(396.6f, -164.4f)),   // disco: the side towards Alt-Stralau
+            (32841188, new Vector2(216.8f, -87.2f)),     // samba: the Alt-Stralau side
+            (35585038, new Vector2(-131.4f, 99.7f)),     // gala: Dora-Benjamin-Park, between two of the stilts
+        };
+        public const float DoorHalf = 0.65f, DoorTop = 2.3f;
+        // the roof stairwell, door-local: hallway z -2.2..0, core x -1.45..1.45 from z CoreFront back, landings 1.2 deep
+        public const float CoreFront = -2.4f, CoreHalf = 1.45f, CoreWall = 0.2f, Landing = 1.2f, StepRun = 0.27f;
+
+        public class StreetDoor
+        {
+            public long Building; public bool Roof, Stilts;
+            public Vector2 A, B, Mid, Out;            // the facade edge, the door centre on it, outward
+            public float G;                            // street level (the hallway floor)
+            public float R, D;                         // roof surface, deck floor
+            public int Flights, Steps; public float Rise, CoreBack;
+            public Vector2 X => new Vector2(Out.y, -Out.x);
+            public Vector2 Local(Vector2 q) { var d = q - Mid; return new Vector2(Vector2.Dot(d, X), Vector2.Dot(d, Out)); }
+            public Vector2 World(float x, float z) => Mid + X * x + Out * z;
+        }
+        public static readonly Dictionary<long, StreetDoor> Doors = new Dictionary<long, StreetDoor>();
+
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-5f));
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        public static void Plan(WorldData data, System.Func<float, float, float> groundAt)
+        {
+            Doors.Clear();
+            foreach (var (id, near) in DoorHints)
+            {
+                BuildingData bd = null;
+                foreach (var b in data.buildings) if (b.id == id) { bd = b; break; }
+                if (bd == null) continue;
+                bool roof = true; foreach (var pk in Picks) if (pk.id == id) roof = !pk.basement;
+                var poly = WorldBuilder.Poly(bd.p);
+                int n = poly.Count; float best = float.MaxValue; Vector2 A = default, B = default;
+                for (int k = 0; k < n; k++)
+                {
+                    Vector2 a = poly[k], b = poly[(k + 1) % n];
+                    if ((b - a).magnitude < 2f * DoorHalf + 0.8f) continue;
+                    float dd = SegDist(near, a, b);
+                    if (dd < best) { best = dd; A = a; B = b; }
+                }
+                if (best == float.MaxValue) { Debug.LogWarning($"[parties] {id}: no facade edge for a door"); continue; }
+                var sd = new StreetDoor { Building = id, Roof = roof, A = A, B = B };
+                Vector2 dir = (B - A).normalized; float L = (B - A).magnitude;
+                float t = Mathf.Clamp(Vector2.Dot(near - A, dir), DoorHalf + 0.3f, L - DoorHalf - 0.3f);
+                sd.Mid = A + dir * t;
+                var nrm = new Vector2(dir.y, -dir.x);
+                if (Triangulator.PointInPolygon(sd.Mid + nrm * 0.3f, poly)) nrm = -nrm;
+                sd.Out = nrm;
+                // street level: the pavement outside and the ground under the hallway, whichever is higher
+                float g = float.MinValue;
+                foreach (var (x, z) in new[] { (0f, 1f), (0f, 0.3f), (-1f, -0.5f), (1f, -0.5f), (0f, -1.5f), (-1.5f, -2.5f), (1.5f, -2.5f), (0f, -3f), (-1.5f, -5f), (1.5f, -5f), (-1.5f, -7f), (1.5f, -7f) })
+                { var q = sd.World(x, z); g = Mathf.Max(g, groundAt(q.x, q.y)); }
+                sd.G = g + 0.03f;
+                if (roof && Facades.TryGet(id, out var f))
+                {
+                    // the flat roof as Facades.Build makes it
+                    float baseY = float.MaxValue; foreach (var q in poly) baseY = Mathf.Min(baseY, groundAt(q.x, q.y));
+                    baseY = Mathf.Max(baseY, data.terrain.landY - 1.2f) - 0.4f;
+                    float sh = f.storeyH > 0 ? f.storeyH : 3f;
+                    sd.R = baseY + 0.4f + Mathf.Max(1, f.storeys) * sh + 0.12f;
+                    sd.D = sd.R + 0.22f;
+                    sd.Stilts = f.stilts && f.storeys > 1;
+                    // an odd number of flights: the last one ends on the back landing, at the roof exit
+                    float H = sd.D - sd.G;
+                    int fl = Mathf.CeilToInt(H / 1.55f); if (fl % 2 == 0) fl++;
+                    sd.Flights = fl;
+                    sd.Steps = Mathf.CeilToInt(H / fl / 0.19f);
+                    sd.Rise = H / fl / sd.Steps;
+                    sd.CoreBack = CoreFront - 2f * Landing - sd.Steps * StepRun;
+                }
+                Doors[id] = sd;
+            }
+        }
+
+        /// <summary>The street door cut into this facade edge, if there is one (0..1 along a→b, top in world y).</summary>
+        public static bool Opening(long building, Vector2 a, Vector2 b, out float t0, out float t1, out float top)
+        {
+            t0 = t1 = top = 0;
+            if (!Doors.TryGetValue(building, out var d)) return false;
+            bool same = ((d.A - a).sqrMagnitude < 0.01f && (d.B - b).sqrMagnitude < 0.01f) || ((d.B - a).sqrMagnitude < 0.01f && (d.A - b).sqrMagnitude < 0.01f);
+            if (!same) return false;
+            var ab = b - a; float L2 = ab.sqrMagnitude;
+            float tc = Vector2.Dot(d.Mid - a, ab) / L2, h = DoorHalf / Mathf.Sqrt(L2);
+            t0 = tc - h; t1 = tc + h; top = d.G + DoorTop;
+            return true;
+        }
+
+        /// <summary>The roof (or the soffit over stilts) of a party building, with a hole where the stairwell comes up.</summary>
+        public static List<List<Vector2>> RoofPieces(long building, List<Vector2> poly)
+        {
+            var all = new List<List<Vector2>>();
+            if (!Doors.TryGetValue(building, out var d) || !d.Roof) { all.Add(poly); return all; }
+            float x0 = -CoreHalf - CoreWall, x1 = CoreHalf + CoreWall, z0 = d.CoreBack - CoreWall, z1 = CoreFront + CoreWall;
+            float LX(Vector2 q) => d.Local(q).x; float LZ(Vector2 q) => d.Local(q).y;
+            var regions = new List<System.Func<Vector2, float>[]>
+            {
+                new System.Func<Vector2, float>[] { q => x0 - LX(q) },
+                new System.Func<Vector2, float>[] { q => LX(q) - x1 },
+                new System.Func<Vector2, float>[] { q => LX(q) - x0, q => x1 - LX(q), q => LZ(q) - z1 },
+                new System.Func<Vector2, float>[] { q => LX(q) - x0, q => x1 - LX(q), q => z0 - LZ(q) },
+            };
+            foreach (var r in regions)
+            {
+                var p = poly;
+                foreach (var f in r) p = Clip(p, f);
+                var clean = new List<Vector2>();
+                foreach (var q in p) if (clean.Count == 0 || (clean[clean.Count - 1] - q).sqrMagnitude > 1e-4f) clean.Add(q);
+                while (clean.Count > 1 && (clean[0] - clean[clean.Count - 1]).sqrMagnitude < 1e-4f) clean.RemoveAt(clean.Count - 1);
+                if (clean.Count >= 3 && Mathf.Abs(Triangulator.SignedArea(clean)) > 0.01f) all.Add(clean);
+            }
+            return all;
+        }
+
+        static List<Vector2> Clip(List<Vector2> p, System.Func<Vector2, float> f)
+        {
+            var o = new List<Vector2>();
+            for (int i = 0; i < p.Count; i++)
+            {
+                Vector2 a = p[i], b = p[(i + 1) % p.Count];
+                float fa = f(a), fb = f(b);
+                if (fa >= 0) o.Add(a);
+                if ((fa >= 0) != (fb >= 0)) o.Add(a + (b - a) * (fa / (fa - fb)));
+            }
+            return o;
+        }
 
         /// <summary>The rules the five were drawn by (kept so a changed map can't silently move a party somewhere silly).</summary>
         public static bool Eligible(BuildingData bd, Vector2 c)
@@ -91,6 +241,7 @@ namespace Stralau.World
         {
             world = w;
             Venues.Clear();
+            Shots.Clear();
             root = new GameObject("Secret parties").transform;
             root.SetParent(parent, false);
             Physics.SyncTransforms();
@@ -108,7 +259,7 @@ namespace Stralau.World
                 v.Root.SetParent(root, false);
                 try
                 {
-                    bool ok = basement ? Cellar(v, poly) : RoofDeck(v, poly);
+                    bool ok = key == "techno" ? Bunker(v, poly) : basement ? Cellar(v, poly) : RoofDeck(v, poly);
                     if (!ok) { Debug.LogWarning($"[parties] no room for the {key} party at {id}"); Object.Destroy(v.Root.gameObject); continue; }
                     Decorate(v);
                     v.Music = PartyMusic.Attach(v, i++);
@@ -191,6 +342,7 @@ namespace Stralau.World
             float F = v.FloorY = G - Depth;
             v.Area = Rect.MinMaxRect(-RoomX, RoomZ0, RoomX, RoomZ1);
             v.Shaft = Rect.MinMaxRect(ShaftX0, ShaftZ0, ShaftX1, ShaftZ1);
+            v.Dry.Add(v.Area); v.Dry.Add(v.Shaft);
             v.Entrance = v.W(-3.3f, G, 1.9f);
 
             var mb = new MeshBuilder { Transform = v.Frame };
@@ -229,7 +381,7 @@ namespace Stralau.World
             mb.Build("Cellar " + v.Key, v.Root, true);
 
             // the paving round the shaft, over the hole in the ground
-            Holes(v, mb, G, poly);
+            Holes(v, G + 0.05f, poly, false);
 
             // a door leaf standing open into the room, a heavy curtain in the doorway (walk through it)
             var deco = new MeshBuilder { Transform = v.Frame };
@@ -245,7 +397,7 @@ namespace Stralau.World
             // the water plane of the Spree must not show inside while the cellar is dry
             var mask = new MeshBuilder();
             var mm = new Material(Resources.Load<Shader>("Shaders/PartyDepthMask") ?? Shader.Find("Hidden/Internal-Colored")) { renderQueue = 2999 };
-            Vector3 a = v.W(-RoomX - 0.3f, 0, RoomZ0 - 0.3f), b = v.W(RoomX + 0.3f, 0, RoomZ0 - 0.3f), c2 = v.W(RoomX + 0.3f, 0, ShaftZ1 + 0.3f), d = v.W(-RoomX - 0.3f, 0, ShaftZ1 + 0.3f);
+            Vector3 a = v.W(-RoomX - 1.2f, 0, RoomZ0 - 1.2f), b = v.W(RoomX + 1.2f, 0, RoomZ0 - 1.2f), c2 = v.W(RoomX + 1.2f, 0, ShaftZ1 + 1.2f), d = v.W(-RoomX - 1.2f, 0, ShaftZ1 + 1.2f);
             UpQuad(mask, mm, a, b, c2, d);
             var mgo = mask.Build("Dry cellar " + v.Key, v.Root, false);
             mgo.isStatic = false;
@@ -281,15 +433,17 @@ namespace Stralau.World
         /// Cuts the ground open over the stair shaft (the terrain collider and the drawn ground) and lays paving over
         /// the rest of the cut cells, so the hole is exactly the shaft.
         /// </summary>
-        static void Holes(Venue v, MeshBuilder unused, float G, List<Vector2> poly)
+        static void Holes(Venue v, float paveTop, List<Vector2> poly, bool paveInside)
         {
+            float G = paveTop - 0.05f;
+            var sh = v.Shaft;
             var t = world.Terrain; if (t == null) return;
             var td = t.terrainData;
             int res = td.holesResolution;
             Vector3 tp = t.transform.position, size = td.size;
             float cx = size.x / res, cz = size.z / res;
             float xMin = float.MaxValue, xMax = float.MinValue, zMin = float.MaxValue, zMax = float.MinValue;
-            foreach (var p in new[] { v.W(ShaftX0, 0, ShaftZ0), v.W(ShaftX1, 0, ShaftZ0), v.W(ShaftX1, 0, ShaftZ1), v.W(ShaftX0, 0, ShaftZ1) })
+            foreach (var p in new[] { v.W(sh.xMin, 0, sh.yMin), v.W(sh.xMax, 0, sh.yMin), v.W(sh.xMax, 0, sh.yMax), v.W(sh.xMin, 0, sh.yMax) })
             { xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x); zMin = Mathf.Min(zMin, p.z); zMax = Mathf.Max(zMax, p.z); }
             int i0 = Mathf.Clamp(Mathf.FloorToInt((xMin - tp.x) / cx), 0, res - 1), i1 = Mathf.Clamp(Mathf.FloorToInt((xMax - tp.x) / cx), 0, res - 1);
             int j0 = Mathf.Clamp(Mathf.FloorToInt((zMin - tp.z) / cz), 0, res - 1), j1 = Mathf.Clamp(Mathf.FloorToInt((zMax - tp.z) / cz), 0, res - 1);
@@ -302,7 +456,7 @@ namespace Stralau.World
             var mat = Mats.Sidewalk;
             const float s = 0.2f;
             int nx = Mathf.CeilToInt((x1 - x0) / s), nz = Mathf.CeilToInt((z1 - z0) / s);
-            var shaft = Rect.MinMaxRect(ShaftX0 + 0.05f, ShaftZ0 + 0.05f, ShaftX1 - 0.05f, ShaftZ1 - 0.05f);
+            var shaft = Rect.MinMaxRect(sh.xMin + 0.05f, sh.yMin + 0.05f, sh.xMax - 0.05f, sh.yMax - 0.05f);
             for (int j = 0; j < nz; j++)
             {
                 int start = -1;
@@ -312,12 +466,12 @@ namespace Stralau.World
                     if (i < nx)
                     {
                         var q = new Vector3(x0 + (i + 0.5f) * s, 0, z0 + (j + 0.5f) * s);
-                        solid = !shaft.Contains(v.Local(q)) && !Triangulator.PointInPolygon(new Vector2(q.x, q.z), poly);
+                        solid = !shaft.Contains(v.Local(q)) && (paveInside || !Triangulator.PointInPolygon(new Vector2(q.x, q.z), poly));
                     }
                     if (solid && start < 0) start = i;
                     if (!solid && start >= 0)
                     {
-                        pave.Box(mat, new Vector3(x0 + start * s, G - 0.3f, z0 + j * s), new Vector3(x0 + i * s, G + 0.05f, z0 + (j + 1) * s), 0.5f);
+                        pave.Box(mat, new Vector3(x0 + start * s, G - 0.3f, z0 + j * s), new Vector3(x0 + i * s, paveTop, z0 + (j + 1) * s), 0.5f);
                         start = -1;
                     }
                 }
@@ -325,128 +479,328 @@ namespace Stralau.World
             pave.Build("Cellar paving " + v.Key, v.Root, true);
         }
 
+        // ================================================================== the BUNKER: street door, hallway, stair down, Keller corridor
+        // The club room keeps the old cellar's local frame (X -7..7, Z -11..0.9). The street door is at local (-3, 18.8),
+        // on the facade; everything between is built door-local (x along the facade, z out of it): the hallway with the
+        // mailboxes (z -2.8..0), the stair straight down (x -0.75..0.75, sixteen steps to z -7.28), the Keller corridor
+        // (x -0.9..0.9) with cellar cages on both sides, and at its end the curtain into the club.
+        const float BDx = -3f, BDz = 18.8f, BStairTop = -2.8f, BRun = 0.28f;
+        const int BSteps = 16;
+        const float BStairBot = BStairTop - BSteps * BRun;          // -7.28
+        const float BCorr0 = RoomZ1 - BDz;                           // -17.9: the club's north wall
+
+        static void DoorFrameFor(Venue v, StreetDoor sd, Vector2 doorL)
+        {
+            v.Door = sd; v.HasDoor = true; v.DoorL = doorL;
+            v.Z = sd.Out; v.X = new Vector2(v.Z.y, -v.Z.x);
+            v.O = sd.Mid - v.X * doorL.x - v.Z * doorL.y;
+            v.Entrance = v.DW(0, sd.G, 1.0f);
+        }
+
+        static bool Bunker(Venue v, List<Vector2> poly)
+        {
+            if (!Doors.TryGetValue(v.Building, out var sd)) { Debug.LogWarning("[parties] the BUNKER has no street door"); return false; }
+            DoorFrameFor(v, sd, new Vector2(BDx, BDz));
+            float G = v.G = sd.G, F = v.FloorY = G - Depth, ceil = G - 0.35f;
+            v.Area = Rect.MinMaxRect(-RoomX, RoomZ0, RoomX, RoomZ1);
+            v.Shaft = Rect.MinMaxRect(BDx - 0.75f, BDz + BStairBot, BDx + 0.75f, BDz + BStairTop);
+            v.Dry.Add(v.Area);
+            v.Dry.Add(Rect.MinMaxRect(BDx - 4.1f, RoomZ1, BDx + 4.1f, BDz + BStairBot + 0.3f));     // corridor and cages
+            v.Dry.Add(v.Shaft);
+            var concrete = Mats.Concrete; var dark = Mats.ConcreteDark;
+
+            // ---------------------------------------------------------------- the club room (club-local)
+            var mb = new MeshBuilder { Transform = v.Frame };
+            mb.Box(dark, new Vector3(-RoomX - 0.3f, F - 0.3f, RoomZ0 - 0.3f), new Vector3(RoomX + 0.3f, F, RoomZ1 + 0.3f), 0.4f);
+            mb.Box(concrete, new Vector3(-RoomX - 0.3f, ceil, RoomZ0 - 0.3f), new Vector3(RoomX + 0.3f, ceil + 0.2f, RoomZ1 + 0.3f), 0.4f);
+            mb.Box(concrete, new Vector3(-RoomX - 0.3f, F, RoomZ0 - 0.3f), new Vector3(-RoomX, ceil, RoomZ1 + 0.3f));
+            mb.Box(concrete, new Vector3(RoomX, F, RoomZ0 - 0.3f), new Vector3(RoomX + 0.3f, ceil, RoomZ1 + 0.3f));
+            mb.Box(concrete, new Vector3(-RoomX, F, RoomZ0 - 0.3f), new Vector3(RoomX, ceil, RoomZ0));
+            float dx0 = BDx - 0.5f, dx1 = BDx + 0.5f, dTop = F + 2.2f;
+            mb.Box(concrete, new Vector3(-RoomX, F, RoomZ1), new Vector3(dx0, ceil, RoomZ1 + 0.3f));
+            mb.Box(concrete, new Vector3(dx1, F, RoomZ1), new Vector3(RoomX, ceil, RoomZ1 + 0.3f));
+            mb.Box(concrete, new Vector3(dx0, dTop, RoomZ1), new Vector3(dx1, ceil, RoomZ1 + 0.3f));
+            mb.Build("Cellar " + v.Key, v.Root, true);
+            var deco = new MeshBuilder { Transform = v.Frame };
+            deco.Box(Mats.DoorWood, new Vector3(dx0 - 0.05f, F, RoomZ1 - 0.95f), new Vector3(dx0, dTop - 0.05f, RoomZ1));
+            var velvet = Col(Color.Lerp(Color.black, Accent(v.Key), 0.35f), 0.15f);
+            for (int k = 0; k < 6; k++)
+            {
+                float x = Mathf.Lerp(dx0 + 0.02f, dx1 - 0.02f, (k + 0.5f) / 6f);
+                deco.Box(velvet, new Vector3(x - 0.075f, F + 0.05f, RoomZ1 + 0.12f + (k % 2) * 0.03f), new Vector3(x + 0.075f, dTop, RoomZ1 + 0.16f + (k % 2) * 0.03f));
+            }
+            deco.Build("Cellar door " + v.Key, v.Root, false);
+
+            // ---------------------------------------------------------------- door-local: corridor, cages, stair
+            var b = new MeshBuilder { Transform = v.DoorFrame };
+            float zs = BStairBot;
+            b.Box(dark, new Vector3(-4.1f, F - 0.3f, BCorr0), new Vector3(4.1f, F, zs + 0.3f), 0.4f);
+            b.Box(concrete, new Vector3(-4.1f, ceil, BCorr0 + 0.3f), new Vector3(4.1f, ceil + 0.2f, zs), 0.4f);
+            b.Box(concrete, new Vector3(-4.1f, F - 0.3f, BCorr0 + 0.3f), new Vector3(-3.8f, ceil, zs + 0.3f));
+            b.Box(concrete, new Vector3(3.8f, F - 0.3f, BCorr0 + 0.3f), new Vector3(4.1f, ceil, zs + 0.3f));
+            b.Box(concrete, new Vector3(-4.1f, F - 0.3f, zs), new Vector3(-0.95f, ceil, zs + 0.3f));
+            b.Box(concrete, new Vector3(0.95f, F - 0.3f, zs), new Vector3(4.1f, ceil, zs + 0.3f));
+            b.Box(concrete, new Vector3(-0.95f, ceil, zs - 0.2f), new Vector3(0.95f, G + 2.75f, zs));                 // over the stair foot
+            b.Box(concrete, new Vector3(-0.95f, F - 0.3f, zs), new Vector3(-0.75f, G + 2.75f, BStairTop));             // stair walls
+            b.Box(concrete, new Vector3(0.75f, F - 0.3f, zs), new Vector3(0.95f, G + 2.75f, BStairTop));
+            b.Box(concrete, new Vector3(-0.95f, G + 2.75f, zs - 0.2f), new Vector3(0.95f, G + 2.95f, BStairTop));      // ceiling over the stair
+            var hallWall = Col(Hex(0xe8e2d4), 0.15f);
+            b.Box(hallWall, new Vector3(-2.0f, G - 0.3f, BStairTop - 0.2f), new Vector3(-0.95f, G + 2.75f, BStairTop));  // the hallway's back wall
+            b.Box(hallWall, new Vector3(0.95f, G - 0.3f, BStairTop - 0.2f), new Vector3(2.0f, G + 2.75f, BStairTop));
+            float rise = Depth / BSteps;
+            var stepM = Col(Hex(0x77736c), 0.3f);
+            for (int k = 0; k < BSteps; k++)
+                b.Box(stepM, new Vector3(-0.75f, F - 0.3f, BStairTop - (k + 1) * BRun), new Vector3(0.75f, G - rise * (k + 1), BStairTop - k * BRun));
+            // a handrail on the left wall
+            for (int k = 0; k <= 4; k++)
+            {
+                float z = Mathf.Lerp(BStairTop - 0.2f, zs + 0.2f, k / 4f), y = Mathf.Lerp(G, F, (BStairTop - z) / (BStairTop - zs)) + 0.9f;
+                b.Box(Mats.Metal, new Vector3(-0.75f, y - 0.1f, z - 0.02f), new Vector3(-0.68f, y, z + 0.02f));
+            }
+            b.Build("Keller " + v.Key, v.Root, true);
+
+            // the cellar cages: slatted fronts along the corridor, plywood between the cages, junk inside
+            const float cz0 = -17.3f, cz1 = -8.8f;
+            var cage = new MeshBuilder { Transform = v.DoorFrame };
+            var slat = Col(Hex(0x9a7a52), 0.2f); var ply = Col(Hex(0xb89a6e), 0.15f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                float fx = sx * 0.9f;
+                for (float z = cz0; z < cz1 - 0.05f; z += 0.14f)
+                    cage.Box(slat, new Vector3(fx - 0.02f, F, z), new Vector3(fx + 0.02f, F + 2.2f, z + 0.08f));
+                cage.Box(slat, new Vector3(fx - 0.03f, F + 2.2f, cz0), new Vector3(fx + 0.03f, F + 2.28f, cz1));
+                for (int i = 0; i <= 4; i++)
+                {
+                    float z = Mathf.Lerp(cz0, cz1, i / 4f);
+                    cage.Box(ply, new Vector3(Mathf.Min(fx, sx * 3.8f), F, z - 0.015f), new Vector3(Mathf.Max(fx, sx * 3.8f), F + 2.2f, z + 0.015f));
+                }
+            }
+            var carton = Col(Hex(0xa77f52), 0.1f);
+            cage.Box(carton, new Vector3(1.4f, F, -16.9f), new Vector3(2.1f, F + 0.5f, -16.2f));
+            cage.Box(carton, new Vector3(1.5f, F + 0.5f, -16.8f), new Vector3(2.0f, F + 0.85f, -16.35f));
+            cage.Box(carton, new Vector3(-3.4f, F, -12.6f), new Vector3(-2.6f, F + 0.6f, -11.9f));
+            cage.Box(Col(Hex(0x3a5a8a), 0.4f), new Vector3(-2.2f, F, -14.6f), new Vector3(-1.4f, F + 0.55f, -14.25f));     // a suitcase
+            cage.Box(Col(Hex(0x2a2a2a), 0.4f), new Vector3(2.0f, F + 0.6f, -11.6f), new Vector3(2.05f, F + 0.65f, -9.9f)); // a bike, leaning
+            cage.Box(Col(Hex(0x2a2a2a), 0.4f), new Vector3(2.0f, F, -11.5f), new Vector3(2.05f, F + 0.6f, -11.45f));
+            cage.Box(Col(Hex(0x2a2a2a), 0.4f), new Vector3(2.0f, F, -10.0f), new Vector3(2.05f, F + 0.6f, -9.95f));
+            cage.Build("Keller cages " + v.Key, v.Root, true);
+            var cd = new MeshBuilder { Transform = v.DoorFrame };
+            for (int i = 0; i < 4; i++)
+            {
+                float z = Mathf.Lerp(cz0, cz1, (i + 0.5f) / 4f);
+                Sign(v, (i + 1).ToString(), v.DL(0.86f, F + 1.95f, z), 270f, Color.white, 0.03f);
+                Sign(v, (i + 5).ToString(), v.DL(-0.86f, F + 1.95f, z), 90f, Color.white, 0.03f);
+            }
+            // bare bulbs, a fuse box in the west niche, the club sign over the curtain
+            foreach (float z in new[] { -10f, -15f })
+            {
+                cd.Box(Mats.Black, new Vector3(-0.02f, ceil - 0.15f, z - 0.02f), new Vector3(0.02f, ceil, z + 0.02f));
+                cd.Box(Glow(new Color(1f, 0.85f, 0.6f), 2f), new Vector3(-0.05f, ceil - 0.25f, z - 0.05f), new Vector3(0.05f, ceil - 0.15f, z + 0.05f));
+            }
+            cd.Box(Col(Hex(0x8e9196), 0.5f), new Vector3(-1.5f, F + 1.3f, -8.4f), new Vector3(-1.2f, F + 1.9f, -7.8f));
+            cd.Build("Keller lights " + v.Key, v.Root, false);
+            Lamp(v.Root, v.DW(0, ceil - 0.3f, -10f), new Color(1f, 0.85f, 0.6f), 0.9f, 6f);
+            AddLight(v, v.DL(0, ceil - 0.3f, -15f), new Color(1f, 0.8f, 0.55f), 0.8f, 5f, PartyLights.Mode.Flicker, 0.07f, 0.4f);
+            Sign(v, "BUNKER", v.DL(0, F + 2.45f, BCorr0 + 0.33f), 180f, new Color(1f, 0.1f, 0.1f), 0.05f);
+            // Nadja's locker, in the niche at the foot of the stair (PartyCast puts the keypad on it)
+            v.Clue["locker"] = (v.DL(1.0f, F, -8.55f), v.DL(1.5f, F + 1.9f, -7.95f));
+
+            // ---------------------------------------------------------------- the hallway and the street door
+            Entrance(v, 1.8f, BStairTop, 2.75f);
+            Sign(v, "KELLER  -1", v.DL(-1.45f, G + 2.0f, BStairTop + 0.02f), 180f, new Color(0.15f, 0.15f, 0.15f), 0.03f);
+            var plate = new MeshBuilder { Transform = v.DoorFrame };
+            plate.Box(Col(Hex(0xf2f0e8), 0.3f), new Vector3(-1.85f, G + 1.9f, BStairTop + 0.0f), new Vector3(-1.05f, G + 2.1f, BStairTop + 0.015f));
+            plate.Build("Keller sign " + v.Key, v.Root, false);
+            Holes(v, G - 0.01f, poly, true);
+
+            // the water plane of the Spree must not show inside while the cellar is dry
+            var mask = new MeshBuilder();
+            var mm = new Material(Resources.Load<Shader>("Shaders/PartyDepthMask") ?? Shader.Find("Hidden/Internal-Colored")) { renderQueue = 2999 };
+            Vector3 a = v.W(-RoomX - 1.2f, 0, RoomZ0 - 1.2f), bb = v.W(RoomX + 1.2f, 0, RoomZ0 - 1.2f), c2 = v.W(RoomX + 1.2f, 0, BDz - 0.3f), d = v.W(-RoomX - 1.2f, 0, BDz - 0.3f);
+            UpQuad(mask, mm, a, bb, c2, d);
+            var mgo = mask.Build("Dry cellar " + v.Key, v.Root, false);
+            mgo.isStatic = false;
+            var mr = mgo.GetComponent<MeshRenderer>(); if (mr) { mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false; }
+            var inner = new MeshBuilder();
+            UpQuad(inner, Mats.InteriorWater, a, bb, c2, d);
+            var igo = inner.Build("Cellar water " + v.Key, v.Root, false);
+            igo.isStatic = false;
+            var dry = v.Root.gameObject.AddComponent<DryCellar>();
+            dry.Mask = mgo.transform; dry.Water = igo.transform; dry.Ceiling = ceil - 0.03f; dry.Street = G;
+
+            v.ShotPos = v.W(RoomX - 0.8f, F + 1.75f, RoomZ1 - 0.8f);
+            v.ShotLook = v.W(-2f, F + 0.9f, RoomZ0 + 2.5f);
+            Shots.Add(("party_techno_street_door", v.DW(2.8f, G + 1.7f, 6.5f), v.DW(0, G + 1.3f, 0)));
+            Shots.Add(("party_techno_stairwell", v.DW(1.3f, G + 1.7f, -0.7f), v.DW(0, G - 1.4f, -6.2f)));
+            Shots.Add(("party_techno_keller_corridor", v.DW(0.2f, F + 1.65f, -7.9f), v.DW(0, F + 1.0f, -17.5f)));
+            return true;
+        }
+
+        // ================================================================== street door and hallway (all four)
+        /// <summary>The door in the facade, the inner wall round it, a hallway (x ±hh, z back..0) with mailboxes and a
+        /// light, the bell panel, the coloured lamp over the door. Its back wall is the caller's.</summary>
+        static void Entrance(Venue v, float hh, float back, float ch)
+        {
+            float G = v.G;
+            var mb = new MeshBuilder { Transform = v.DoorFrame };
+            var wall = Col(Hex(0xe8e2d4), 0.15f); var terrazzo = Col(Hex(0x8d8780), 0.35f);
+            mb.Box(terrazzo, new Vector3(-hh - 0.2f, G - 0.3f, back), new Vector3(hh + 0.2f, G + 0.02f, -0.05f), 0.5f);
+            mb.Box(Mats.Concrete, new Vector3(-0.95f, G - 0.4f, -0.05f), new Vector3(0.95f, G + 0.02f, 0.45f));         // the doorstep
+            mb.Box(wall, new Vector3(-hh - 0.2f, G - 0.3f, -0.25f), new Vector3(-DoorHalf, G + ch, -0.05f));
+            mb.Box(wall, new Vector3(DoorHalf, G - 0.3f, -0.25f), new Vector3(hh + 0.2f, G + ch, -0.05f));
+            mb.Box(wall, new Vector3(-DoorHalf, G + DoorTop, -0.25f), new Vector3(DoorHalf, G + ch, -0.05f));
+            mb.Box(wall, new Vector3(-DoorHalf - 0.12f, G, -0.06f), new Vector3(-DoorHalf, G + DoorTop + 0.12f, 0.02f));   // the reveal
+            mb.Box(wall, new Vector3(DoorHalf, G, -0.06f), new Vector3(DoorHalf + 0.12f, G + DoorTop + 0.12f, 0.02f));
+            mb.Box(wall, new Vector3(-DoorHalf, G + DoorTop, -0.06f), new Vector3(DoorHalf, G + DoorTop + 0.12f, 0.02f));
+            mb.Box(wall, new Vector3(-hh - 0.2f, G - 0.3f, back), new Vector3(-hh, G + ch, -0.25f));
+            mb.Box(wall, new Vector3(hh, G - 0.3f, back), new Vector3(hh + 0.2f, G + ch, -0.25f));
+            mb.Box(wall, new Vector3(-hh - 0.2f, G + ch, back), new Vector3(hh + 0.2f, G + ch + 0.15f, -0.05f));
+            // mailboxes on the left wall
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 3; c++)
+                {
+                    float z = -0.6f - c * 0.42f, y = G + 1.05f + r * 0.17f;
+                    mb.Box(Mats.Metal, new Vector3(-hh, y, z - 0.19f), new Vector3(-hh + 0.22f, y + 0.15f, z + 0.19f));
+                }
+            mb.Build("Hallway " + v.Key, v.Root, true);
+            var d = new MeshBuilder { Transform = v.DoorFrame };
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 3; c++)
+                {
+                    float z = -0.6f - c * 0.42f, y = G + 1.05f + r * 0.17f;
+                    d.Box(Mats.Black, new Vector3(-hh + 0.221f, y + 0.09f, z - 0.12f), new Vector3(-hh + 0.226f, y + 0.11f, z + 0.12f));
+                }
+            d.Box(Glow(new Color(1f, 0.92f, 0.75f), 1.5f), new Vector3(-0.25f, G + ch - 0.06f, back * 0.5f - 0.25f), new Vector3(0.25f, G + ch, back * 0.5f + 0.25f));
+            d.Box(Glow(Accent(v.Key), 2.5f), new Vector3(0.9f, G + 2.42f, 0.03f), new Vector3(1.1f, G + 2.6f, 0.2f));     // the hint lamp
+            d.Box(Mats.Metal, new Vector3(0.96f, G + 2.6f, 0.0f), new Vector3(1.04f, G + 2.66f, 0.2f));
+            d.Box(Mats.Metal, new Vector3(-1.05f, G + 1.15f, 0.0f), new Vector3(-0.85f, G + 1.55f, 0.03f));               // the bells
+            for (int k = 0; k < 5; k++) d.Box(Col(Hex(0xf2f0e8), 0.3f), new Vector3(-1.02f, G + 1.19f + k * 0.07f, 0.03f), new Vector3(-0.88f, G + 1.23f + k * 0.07f, 0.035f));
+            d.Build("Hallway details " + v.Key, v.Root, false);
+            Lamp(v.Root, v.DW(0, G + ch - 0.3f, back * 0.5f), new Color(1f, 0.9f, 0.75f), 1.1f, 6f);
+            Lamp(v.Root, v.DW(1.0f, G + 2.3f, 0.45f), Accent(v.Key), 1.6f, 6f);
+            StreetDoorLeaf(v);
+        }
+
+        static Door StreetDoorLeaf(Venue v)
+        {
+            var frame = new GameObject("Party door " + v.Key);
+            frame.transform.SetParent(v.Root, false);
+            frame.transform.position = v.DW(-DoorHalf + 0.03f, v.G + 0.02f, -0.15f);
+            frame.transform.rotation = Quaternion.LookRotation(new Vector3(v.Z.x, 0, v.Z.y));
+            var pivot = new GameObject("Pivot");
+            pivot.transform.SetParent(frame.transform, false);
+            var mb = new MeshBuilder();
+            float w = 2f * DoorHalf - 0.06f;
+            mb.Box(Col(Hex(0x4a3a2c), 0.35f), new Vector3(0.02f, 0.01f, -0.03f), new Vector3(w - 0.02f, DoorTop - 0.04f, 0.03f));
+            mb.Box(Mats.Glass, new Vector3(0.3f, 1.25f, -0.035f), new Vector3(w - 0.3f, 2.0f, -0.03f));
+            mb.Box(Mats.Metal, new Vector3(w - 0.16f, 1.0f, -0.08f), new Vector3(w - 0.08f, 1.05f, 0.08f));
+            var panel = mb.Build("Panel", pivot.transform, true);
+            panel.isStatic = false;
+            var door = pivot.AddComponent<Door>();
+            door.Label = "front door";
+            door.OpenAngle = 95f;          // swings inwards
+            return door;
+        }
+
+        static void DoorSticker(Venue v, string text, Color c)
+        {
+            if (v.HasDoor) Sticker(v, text, v.DL(1.05f, v.G + 1.4f, 0.04f), 180f, c);
+        }
+
+        // ================================================================== the roof stairwell
+        /// <summary>
+        /// One core behind the hallway (door-local x ±1.45, z CoreFront..CoreBack): switchback flights, the odd ones in the
+        /// left lane going in, the even ones in the right lane coming back, landings at both ends; the last flight ends on
+        /// the back landing at deck height, where a doorway in the stair hut opens onto the deck.
+        /// </summary>
+        static void Stairwell(Venue v, StreetDoor sd)
+        {
+            float G = sd.G, D = sd.D, cf = CoreFront, cb = sd.CoreBack, hx = CoreHalf, w = CoreWall;
+            float fr = (D - G) / sd.Flights, rise = sd.Rise, top = D + 2.5f;
+            int k = sd.Steps;
+            var mb = new MeshBuilder { Transform = v.DoorFrame };
+            var concrete = Mats.Concrete; var paint = Col(Hex(0xdcd6c8), 0.15f); var tread = Col(Hex(0x6b6862), 0.3f);
+            mb.Box(Col(Hex(0x8d8780), 0.35f), new Vector3(-hx - w, G - 0.3f, cb - w), new Vector3(hx + w, G + 0.02f, cf + w), 0.5f);
+            mb.Box(paint, new Vector3(-hx - w, G - 0.3f, cf), new Vector3(-1.1f, top, cf + w));                  // front wall, open to the hallway
+            mb.Box(paint, new Vector3(1.1f, G - 0.3f, cf), new Vector3(hx + w, top, cf + w));
+            mb.Box(paint, new Vector3(-1.1f, G + DoorTop, cf), new Vector3(1.1f, top, cf + w));
+            mb.Box(paint, new Vector3(-hx - w, G - 0.3f, cb - w), new Vector3(-hx, top, cf + w));
+            mb.Box(paint, new Vector3(hx, G - 0.3f, cb - w), new Vector3(hx + w, top, cf + w));
+            mb.Box(paint, new Vector3(-hx - w, G - 0.3f, cb - w), new Vector3(hx + w, D, cb));                   // back wall, the exit at the top
+            mb.Box(paint, new Vector3(-hx - w, D, cb - w), new Vector3(-0.6f, top, cb));
+            mb.Box(paint, new Vector3(0.6f, D, cb - w), new Vector3(hx + w, top, cb));
+            mb.Box(paint, new Vector3(-0.6f, D + 2.2f, cb - w), new Vector3(0.6f, top, cb));
+            mb.Box(concrete, new Vector3(-hx - w - 0.1f, top, cb - w - 0.1f), new Vector3(hx + w + 0.1f, top + 0.2f, cf + w + 0.1f));   // hut roof
+            for (int m = 1; m <= sd.Flights; m++)
+            {
+                float y = G + m * fr;
+                if (m % 2 == 1) mb.Box(tread, new Vector3(-hx, y - 0.15f, cb), new Vector3(hx, y, cb + Landing));
+                else mb.Box(tread, new Vector3(-hx, y - 0.15f, cf - Landing), new Vector3(hx, y, cf));
+            }
+            for (int j = 0; j < sd.Flights; j++)
+            {
+                float y0 = G + j * fr;
+                bool laneA = j % 2 == 0;
+                for (int s = 0; s < k; s++)
+                {
+                    float ty = y0 + (s + 1) * rise;
+                    if (laneA) { float zh = cf - Landing - s * StepRun; mb.Box(tread, new Vector3(-hx, ty - 0.1f, zh - StepRun), new Vector3(-0.05f, ty, zh)); }
+                    else { float zl = cb + Landing + s * StepRun; mb.Box(tread, new Vector3(0.05f, ty - 0.1f, zl), new Vector3(hx, ty, zl + StepRun)); }
+                }
+            }
+            mb.Box(paint, new Vector3(-0.05f, G, cb + Landing), new Vector3(0.05f, D + 1.0f, cf - Landing));     // between the lanes
+            mb.Box(Mats.Metal, new Vector3(0.05f, D, cb + Landing - 0.03f), new Vector3(hx, D + 1.0f, cb + Landing + 0.03f));   // rail at the top
+            mb.Build("Stairwell " + v.Key, v.Root, true);
+            var d = new MeshBuilder { Transform = v.DoorFrame };
+            for (int m = 1; m <= sd.Flights; m += 3)
+            {
+                float y = G + m * fr + 2.1f, z = m % 2 == 1 ? cb + 0.6f : cf - 0.6f;
+                d.Box(Glow(new Color(1f, 0.92f, 0.78f), 1.5f), new Vector3(-0.3f, y, z - 0.1f), new Vector3(0.3f, y + 0.08f, z + 0.1f));
+                Lamp(v.Root, v.DW(0, y - 0.2f, z), new Color(1f, 0.9f, 0.75f), 0.9f, 5f);
+            }
+            d.Box(Glow(new Color(1f, 0.92f, 0.78f), 1.5f), new Vector3(-0.3f, D + 2.3f, cb + 0.5f), new Vector3(0.3f, D + 2.38f, cb + 0.7f));
+            d.Box(Mats.DoorWood, new Vector3(0.6f, D, cb - w - 1.15f), new Vector3(0.65f, D + 2.15f, cb - w));        // the roof door, standing open
+            d.Build("Stairwell details " + v.Key, v.Root, false);
+            Lamp(v.Root, v.DW(0, D + 2.0f, cb + 0.6f), new Color(1f, 0.9f, 0.75f), 0.9f, 5f);
+            Sign(v, "DACH", v.DL(0, D + 2.35f, cb + 0.03f), 180f, new Color(0.15f, 0.15f, 0.15f), 0.03f);
+        }
+
+        /// <summary>The deck behind the stair hut (local z up to yMax), as wide and deep as the roof allows, 1 m in from the edge.</summary>
+        static Rect DeckArea(Venue v, List<Vector2> poly, float yMax)
+        {
+            bool In(float x, float z) { var q = v.W(x, 0, z); return Triangulator.PointInPolygon(new Vector2(q.x, q.z), poly); }
+            bool Inset(float x, float z) => In(x, z) && In(x - 1f, z) && In(x + 1f, z) && In(x, z - 1f) && In(x, z + 1f);
+            float dp = 0;
+            while (dp < 14f && Inset(0, yMax - dp - 0.5f) && Inset(-1.5f, yMax - dp - 0.5f) && Inset(1.5f, yMax - dp - 0.5f)) dp += 0.5f;
+            bool Column(float x) { for (float z = yMax - 0.5f; z > yMax - dp; z -= 1f) if (!Inset(x, z)) return false; return Inset(x, yMax - dp + 0.25f); }
+            float xl = 1.5f, xr = 1.5f;
+            while (xl < 9f && Column(-xl - 0.5f)) xl += 0.5f;
+            while (xr < 9f && Column(xr + 0.5f)) xr += 0.5f;
+            return Rect.MinMaxRect(-Mathf.Max(xl, CoreHalf + CoreWall + 0.05f), yMax - dp, Mathf.Max(xr, CoreHalf + CoreWall + 0.05f), yMax);
+        }
+
         // ================================================================== roof decks
         static bool RoofDeck(Venue v, List<Vector2> poly)
         {
-            box = Roofs.Box(poly);
-            const float gap = 1.6f, inset = 1.0f;
-            // the steel stair: two lanes of switchback flights, X -1.15..1.15, from Z = gap outwards
-            float depthGuess = 2.2f + 9 * 0.27f;
-            // the deck: inside the roof edge, centred along the side, at most 18 x 14 m, and over the roof (not a courtyard)
-            Rect DeckFor()
-            {
-                Vector2 toC = box.c - v.O;
-                float cx0 = Vector2.Dot(toC, v.X), depthAll = -Vector2.Dot(toC, v.Z) * 2f;        // building depth from this side
-                float alongHalf = (v.Z == box.u || v.Z == -box.u) ? box.W : box.L;
-                float hw = Mathf.Min(alongHalf - inset, 9f), dp = Mathf.Min(depthAll - 2 * inset, 14f);
-                var a = Rect.MinMaxRect(cx0 - hw, -inset - dp, cx0 + hw, -inset);
-                if (a.xMin > -1.2f || a.xMax < 1.2f) a = Rect.MinMaxRect(Mathf.Min(a.xMin, -1.5f), a.yMin, Mathf.Max(a.xMax, 1.5f), a.yMax);
-                return a;
-            }
-            float Coverage(Rect a)
-            {
-                int ins = 0, tot = 0;
-                for (int i = 0; i <= 12; i++) for (int j = 0; j <= 12; j++)
-                    {
-                        var q = v.W(Mathf.Lerp(a.xMin, a.xMax, i / 12f), 0, Mathf.Lerp(a.yMin, a.yMax, j / 12f));
-                        tot++; if (Triangulator.PointInPolygon(new Vector2(q.x, q.z), poly)) ins++;
-                    }
-                return ins / (float)tot;
-            }
-            bool found = false;
-            float bestCov = -1f; (Vector2 n, float half, float along) bestSide = default;
-            foreach (var (n, half, along) in Sides(true))
-            {
-                float otherHalf = n == box.u || n == -box.u ? box.W : box.L;
-                if (Mathf.Abs(along) > otherHalf - 2.5f) continue;
-                SetSide(v, n, half, along);
-                float cov = Coverage(DeckFor());
-                if (cov > bestCov) { bestCov = cov; bestSide = (n, half, along); }
-                if (cov < 0.85f) continue;
-                v.G = world.GroundAt(v.O.x, v.O.y);
-                if (Clear(v, -1.4f, 1.4f, gap - 0.1f, gap + depthGuess + 0.3f, v.G + 0.3f, v.G + 9f)) { found = true; break; }
-            }
-            if (!found)
-            {
-                Debug.LogWarning($"[parties] {v.Key}: no clear side for the roof stair, using the one most over the roof");
-                SetSide(v, bestSide.n, bestSide.half, bestSide.along);
-                v.G = world.GroundAt(v.O.x, v.O.y);
-            }
-            float G = v.G = Mathf.Max(v.G, world.GroundAt(v.W(0, 0, gap + 2).x, v.W(0, 0, gap + 2).z));
-            var area = DeckFor();
-            if (area.width < 8f || area.height < 6f) return false;
-            // how high is the roof? (the building collider, never the ground)
-            float R = float.MinValue;
-            for (float x = area.xMin; x <= area.xMax + 0.01f; x += 1f)
-                for (float z = area.yMin; z <= gap; z += 1f)
-                {
-                    if (z > area.yMax && Mathf.Abs(x) > 1.2f) continue;          // beyond the deck only along the bridge
-                    var o = v.W(x, G + 80f, z);
-                    foreach (var h in Physics.RaycastAll(o, Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
-                        if (!(h.collider is TerrainCollider) && h.point.y > G + 2f) R = Mathf.Max(R, h.point.y);
-                }
-            if (R < G + 3f) return false;
-            float D = v.FloorY = R + 0.22f;
+            if (!Doors.TryGetValue(v.Building, out var sd) || !sd.Roof) { Debug.LogWarning($"[parties] {v.Key}: no street door planned"); return false; }
+            DoorFrameFor(v, sd, Vector2.zero);
+            float G = v.G = sd.G, D = v.FloorY = sd.D, R = sd.R;
+            var area = DeckArea(v, poly, sd.CoreBack - CoreWall);
+            if (area.width < 5f || area.height < 5f) { Debug.LogWarning($"[parties] {v.Key}: deck only {area.width:0.0} x {area.height:0.0}"); return false; }
             v.Area = area;
+            // the roof as built, against the plan
+            float hit = float.MinValue;
+            foreach (var h in Physics.RaycastAll(v.W(area.center.x, G + 80f, area.center.y), Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
+                if (!(h.collider is TerrainCollider)) hit = Mathf.Max(hit, h.point.y);
+            if (Mathf.Abs(hit - R) > 0.3f) Debug.LogWarning($"[parties] {v.Key}: roof at {hit:0.00}, planned {R:0.00}");
 
-            // ---------------------------------------------------------------- the stair tower
-            var mb = new MeshBuilder { Transform = v.Frame };
+            Entrance(v, 1.1f, -2.2f, 2.6f);
+            Stairwell(v, sd);
+
+            // ---------------------------------------------------------------- the deck, behind the stair hut
             var steel = Col(Hex(0x3b4046), 0.45f);
-            var tread = Mats.Metallic(Hex(0x6d7177), 0.35f, 0.6f);
-            float H = D - G;
-            int flights = 2 * Mathf.CeilToInt(H / 3.4f);
-            float fr = H / flights;
-            int k = Mathf.CeilToInt(fr / 0.19f);
-            float rise = fr / k, run = 0.27f;
-            float zn0 = gap, zn1 = gap + 1.1f, zf0 = zn1 + k * run, zf1 = zf0 + 1.1f;
-            for (int j = 0; j <= flights; j++)
-            {
-                float y = G + j * fr;
-                bool near = j % 2 == 0;
-                float a0 = near ? zn0 : zf0, a1 = near ? zn1 : zf1;
-                mb.Box(tread, new Vector3(-1.15f, y - 0.12f, a0), new Vector3(1.15f, y + (j == 0 ? 0.02f : 0f), a1));
-            }
-            for (int j = 0; j < flights; j++)
-            {
-                float y = G + j * fr;
-                bool up = j % 2 == 0;            // lane A (-X) goes out (+Z), lane B (+X) comes back
-                float lx0 = up ? -1.15f : 0.05f, lx1 = up ? -0.05f : 1.15f;
-                for (int s = 0; s < k; s++)
-                {
-                    float za = up ? zn1 + s * run : zf0 - (s + 1) * run, zb = za + run;
-                    float ty = y + (s + 1) * rise;
-                    mb.Box(tread, new Vector3(lx0, ty - 0.08f, za), new Vector3(lx1, ty, zb));
-                }
-                // stringers
-                float y0 = y, y1 = y + fr;
-                foreach (float sx in new[] { lx0, lx1 - 0.04f })
-                    mb.Ramp(steel, new Vector3(sx + 0.02f, (up ? y0 : y1) - 0.15f, up ? zn1 : zn1), new Vector3(sx + 0.02f, (up ? y1 : y0) - 0.15f, zf0), 0.04f, 0.2f);
-            }
-            float topY = D + 1.15f;
-            // corner posts, the mesh cage, the divider between the lanes
-            foreach (var (px, pz) in new[] { (-1.2f, zn0), (1.2f, zn0), (-1.2f, zf1), (1.2f, zf1), (0f, zn1), (0f, zf0) })
-                mb.Box(steel, new Vector3(px - 0.06f, G, pz - 0.06f), new Vector3(px + 0.06f, topY, pz + 0.06f));
-            var cage = Mats.Mesh;
-            mb.Box(cage, new Vector3(-0.03f, G + 0.02f, zn1), new Vector3(0.03f, D, zf0), 1.5f);
-            mb.Box(cage, new Vector3(-1.25f, G + 2.4f, zn0), new Vector3(-1.19f, topY, zn1), 1.5f);       // entrance below
-            mb.Box(cage, new Vector3(-1.25f, G + 0.02f, zn1), new Vector3(-1.19f, topY, zf1), 1.5f);
-            mb.Box(cage, new Vector3(1.19f, G + 0.02f, zn0), new Vector3(1.25f, topY, zf1), 1.5f);
-            mb.Box(cage, new Vector3(-1.25f, G + 0.02f, zf1 - 0.03f), new Vector3(1.25f, topY, zf1 + 0.03f), 1.5f);
-            mb.Box(cage, new Vector3(-1.25f, G + 0.02f, zn0 - 0.03f), new Vector3(1.25f, D - 0.15f, zn0 + 0.03f), 1.5f);
-            foreach (var (x0, x1) in new[] { (-1.25f, -1.0f), (1.0f, 1.25f) })
-                mb.Box(cage, new Vector3(x0, D, zn0 - 0.03f), new Vector3(x1, topY, zn0 + 0.03f), 1.5f);
-            // the bridge over the roof edge onto the deck, with rails
-            mb.Box(tread, new Vector3(-1.0f, D - 0.12f, area.yMax - 0.2f), new Vector3(1.0f, D, zn0 + 0.05f));
-            foreach (float sx in new[] { -1.0f, 0.96f })
-            {
-                mb.Box(steel, new Vector3(sx, D, area.yMax), new Vector3(sx + 0.04f, D + 1.1f, zn0));
-            }
-            mb.Build("Roof stair " + v.Key, v.Root, true);
-
-            // ---------------------------------------------------------------- the deck
             var deck = new MeshBuilder { Transform = v.Frame };
-            var wood = Mats.PierWood;
-            deck.Box(wood, new Vector3(area.xMin, R - 0.25f, area.yMin), new Vector3(area.xMax, D, area.yMax), 0.4f);
+            deck.Box(Mats.PierWood, new Vector3(area.xMin, R - 0.25f, area.yMin), new Vector3(area.xMax, D, area.yMax), 0.4f);
             var glass = Mats.BalconyGlass;
             void Rail(float x0, float z0, float x1, float z1)
             {
@@ -456,18 +810,15 @@ namespace Stralau.World
             Rail(area.xMin, area.yMin, area.xMax, area.yMin);
             Rail(area.xMin, area.yMin, area.xMin, area.yMax);
             Rail(area.xMax, area.yMin, area.xMax, area.yMax);
-            Rail(area.xMin, area.yMax, -1.0f, area.yMax);
-            Rail(1.0f, area.yMax, area.xMax, area.yMax);
+            float hw = CoreHalf + CoreWall;
+            if (area.xMin < -hw - 0.1f) Rail(area.xMin, area.yMax, -hw, area.yMax);
+            if (area.xMax > hw + 0.1f) Rail(hw, area.yMax, area.xMax, area.yMax);
             deck.Build("Roof deck " + v.Key, v.Root, true);
 
-            v.Entrance = v.W(-1.8f, G, zn0 + 0.55f);
             v.ShotPos = v.W(area.xMax - 0.7f, D + 2.2f, area.yMax - 0.7f);
             v.ShotLook = v.W(area.center.x - 1f, D + 0.6f, area.yMin + 1.5f);
-            // the light that gives it away from the street
-            var bulb = new MeshBuilder { Transform = v.Frame };
-            bulb.Box(Glow(Accent(v.Key), 2.5f), new Vector3(-1.45f, G + 2.5f, zn1 + 0.05f), new Vector3(-1.25f, G + 2.7f, zn1 + 0.25f));
-            bulb.Build("Stair lamp " + v.Key, v.Root, false);
-            Lamp(v.Root, v.W(-1.6f, G + 2.5f, zn1 + 0.15f), Accent(v.Key), 1.4f, 5f);
+            Shots.Add(($"party_{v.Key}_entrance", v.DW(2.6f, G + 1.7f, 6.5f), v.DW(0, G + 1.4f, 0)));
+            Shots.Add(($"party_{v.Key}_stairwell", v.DW(0.9f, G + 1.7f, CoreFront - 0.3f), v.DW(-0.6f, G + 2.8f, sd.CoreBack + 0.6f)));
             return true;
         }
 
@@ -626,7 +977,10 @@ namespace Stralau.World
             }
             d.Box(black, new Vector3(-0.3f, F + 2.2f, bz + 0.4f), new Vector3(0.3f, F + 2.45f, bz + 0.75f));
             Sign(v, "BUNKER", new Vector3(0, F + 2.15f, r.yMin + 0.05f), 180f, new Color(1f, 0.1f, 0.1f), 0.09f);
-            Sticker(v, "BUNKER  -1\nno photos", new Vector3(ShaftX0 + 0.7f, v.G + 0.7f, ShaftZ1 + 0.31f), 180f, new Color(1f, 0.15f, 0.15f));
+            DoorSticker(v, "BUNKER  -1\nno photos", new Color(1f, 0.15f, 0.15f));
+            // the setlist taped to the front of the booth, the petrol can in the gap between the bar and the fridge
+            v.Clue["setlist"] = (new Vector3(0.5f, F + 0.5f, bz + 0.45f), new Vector3(0.82f, F + 0.94f, bz + 0.47f));
+            v.Clue["canister"] = (new Vector3(bx - 0.25f, F, -2.42f), new Vector3(bx + 0.15f, F + 0.45f, -1.95f));
             // lights: red washes, a white strobe, a blue one at the bar
             AddLight(v, new Vector3(-4f, F + 2.4f, -6f), new Color(1f, 0.05f, 0.05f), 2.2f, 9f, PartyLights.Mode.Pulse, 60f / 132f);
             AddLight(v, new Vector3(4f, F + 2.4f, -3f), new Color(1f, 0.05f, 0.1f), 2.2f, 9f, PartyLights.Mode.Pulse, 60f / 132f, 0.5f);
@@ -638,6 +992,8 @@ namespace Stralau.World
                 for (int col = 0; col < 4 && n < 10; col++, n++)
                     Spot(v, -3.3f + col * 2.1f + (row % 2) * 0.8f, -7.8f + row * 1.9f, 0, bz);
             Spot(v, bx - 0.9f, -4.3f, bx, -4.3f);
+            // Mehmet keeps the door: just inside the curtain from the Keller corridor
+            if (v.HasDoor && v.Spots.Count > 2) v.Spots[2] = (v.W(BDx + 1.4f, F, RoomZ1 - 1.3f), v.Yaw(-1.4f, 1.3f), false);
             Keeper(v, 0, bz - 0.9f, 0, 0);       // the DJ, behind the decks
         }
 
@@ -702,6 +1058,17 @@ namespace Stralau.World
             AddLight(v, new Vector3(bx - 1f, F + 2.3f, -8.5f), new Color(1f, 0.55f, 0.2f), 1.0f, 4f, PartyLights.Mode.Steady);
             Sign(v, "KELLERJAZZ", new Vector3(0, ceil - 0.35f, r.yMin + 0.22f), 180f, new Color(1f, 0.75f, 0.35f), 0.05f);
             Sticker(v, "Kellerjazz\nknock twice", new Vector3(ShaftX0 + 0.7f, v.G + 0.7f, ShaftZ1 + 0.31f), 180f, new Color(1f, 0.7f, 0.3f));
+            // the cloakroom by the door: a rail of old coats and hats (PartyCast makes the rail usable)
+            v.Clue["coats"] = (new Vector3(4.0f, F + 1.62f, 0.5f), new Vector3(6.0f, F + 1.68f, 0.62f));
+            s.Box(Mats.Metal, new Vector3(3.95f, F, 0.53f), new Vector3(4.03f, F + 1.68f, 0.6f));
+            s.Box(Mats.Metal, new Vector3(5.97f, F, 0.53f), new Vector3(6.05f, F + 1.68f, 0.6f));
+            Color[] coatC = { Hex(0x2b2622), Hex(0x3b3a40), Hex(0x4a3524), Hex(0x1c1f2a), Hex(0x5b4a3a), Hex(0x2f3a2f) };
+            for (int k = 0; k < 9; k++)
+            {
+                float x = 4.15f + k * 0.21f;
+                d.Box(Col(coatC[k % coatC.Length], 0.1f), new Vector3(x - 0.08f, F + 0.55f + (k % 3) * 0.08f, 0.3f), new Vector3(x + 0.08f, F + 1.6f, 0.82f));
+            }
+            d.Box(Col(Hex(0xe8e2d0), 0.2f), new Vector3(5.0f, F + 1.32f, 0.29f), new Vector3(5.08f, F + 1.4f, 0.3f));     // the tag: 27
             // the band (bass, piano, drums), the audience at the tables, the barman
             Stool(s, chair, -2.85f, r.yMin + 1.5f, F + 0.3f, 0.46f);
             Stool(s, chair, -0.1f, r.yMin + 0.5f, F + 0.3f, 0.46f);
@@ -786,7 +1153,7 @@ namespace Stralau.World
             s.Box(plush, new Vector3(sx - 0.5f, D, cz - 2f), new Vector3(sx + 0.4f, D + 0.45f, cz + 2f));
             s.Box(plush, new Vector3(sx - 0.5f, D, cz - 2f), new Vector3(sx - 0.25f, D + 0.95f, cz + 2f));
             Sign(v, "DISCO", new Vector3(cx, D + 2.95f, r.yMin + 0.3f), 180f, new Color(1f, 0.25f, 0.85f), 0.1f);
-            Sticker(v, "DISCO 4 EVER\ntop floor", new Vector3(-1.29f, v.G + 1.5f, 3.2f), 90f, new Color(1f, 0.3f, 0.85f));
+            DoorSticker(v, "DISCO 4 EVER\ntop floor", new Color(1f, 0.3f, 0.85f));
             AddLight(v, new Vector3(cx, D + 0.6f, cz), new Color(1f, 0.3f, 0.8f), 1.6f, 7f, PartyLights.Mode.Cycle, 60f / 118f * 4f);
             AddLight(v, new Vector3(r.xMin + 1f, D + 1.5f, cz), new Color(0.6f, 0.2f, 1f), 1.2f, 5f, PartyLights.Mode.Steady);
             // dancers on the tiles, two on the sofa
@@ -857,7 +1224,13 @@ namespace Stralau.World
             d.Box(Col(Hex(0x0b7a3b), 0.2f), new Vector3(cx - 2.6f, D + 2.05f, r.yMin + 0.05f), new Vector3(cx + 2.6f, D + 2.8f, r.yMin + 0.12f));
             d.Box(Mats.Metal, new Vector3(cx - 2.65f, D, r.yMin + 0.05f), new Vector3(cx - 2.6f, D + 2.8f, r.yMin + 0.12f));
             d.Box(Mats.Metal, new Vector3(cx + 2.6f, D, r.yMin + 0.05f), new Vector3(cx + 2.65f, D + 2.8f, r.yMin + 0.12f));
-            Sticker(v, "BLOCO DO FIM\nsobe! go up!", new Vector3(-1.29f, v.G + 1.5f, 3.2f), 90f, new Color(1f, 0.85f, 0.1f));
+            DoorSticker(v, "BLOCO DO FIM\nsobe! go up!", new Color(1f, 0.85f, 0.1f));
+            // the who-has-what board by the drums, the instrument trunk by the left rail
+            float wbx = Mathf.Max(r.xMin + 0.3f, cx - 3.8f);
+            v.Clue["board"] = (new Vector3(wbx, D + 0.95f, r.yMin + 1.55f), new Vector3(wbx + 1.0f, D + 1.65f, r.yMin + 1.6f));
+            d.Box(Mats.Metal, new Vector3(wbx + 0.05f, D, r.yMin + 1.56f), new Vector3(wbx + 0.09f, D + 0.95f, r.yMin + 1.6f));
+            d.Box(Mats.Metal, new Vector3(wbx + 0.91f, D, r.yMin + 1.56f), new Vector3(wbx + 0.95f, D + 0.95f, r.yMin + 1.6f));
+            v.Clue["trunk"] = (new Vector3(r.xMin + 0.4f, D, cz - 0.35f), new Vector3(r.xMin + 1.4f, D + 0.6f, cz + 0.25f));
             AddLight(v, new Vector3(cx, D + 2.6f, cz), new Color(1f, 0.7f, 0.2f), 1.5f, 9f, PartyLights.Mode.Cycle, 60f / 100f * 8f);
             AddLight(v, new Vector3(cx, D + 1.2f, bz), new Color(0.2f, 1f, 0.4f), 1.2f, 5f, PartyLights.Mode.Pulse, 60f / 100f);
             // a ring of dancers, the drummers behind their surdos
@@ -914,11 +1287,13 @@ namespace Stralau.World
                 float w = 0.05f + k * 0.07f;
                 d.Box(gold, new Vector3(gx - w, D + 1.05f + k * 0.08f, gz + 0.05f + k * 0.08f), new Vector3(gx + w, D + 1.13f + k * 0.08f, gz + 0.09f + k * 0.08f));
             }
-            // the long table with a white cloth and the champagne tower
+            // the long table with a white cloth and the champagne tower, to one side of the roof door
             float tz = r.yMax - 1.3f;
-            s.Box(white, new Vector3(cx - 3f, D + 0.74f, tz - 0.45f), new Vector3(cx + 3f, D + 0.78f, tz + 0.45f));
-            s.Box(white, new Vector3(cx - 3f, D + 0.1f, tz - 0.46f), new Vector3(cx + 3f, D + 0.74f, tz - 0.44f));
-            foreach (float x in new[] { cx - 2.8f, cx + 2.8f })
+            float tcx = cx >= 0f ? Mathf.Max(cx, 4.3f) : Mathf.Min(cx, -4.3f);
+            if (tcx - 3f < r.xMin || tcx + 3f > r.xMax) tcx = cx;
+            s.Box(white, new Vector3(tcx - 3f, D + 0.74f, tz - 0.45f), new Vector3(tcx + 3f, D + 0.78f, tz + 0.45f));
+            s.Box(white, new Vector3(tcx - 3f, D + 0.1f, tz - 0.46f), new Vector3(tcx + 3f, D + 0.74f, tz - 0.44f));
+            foreach (float x in new[] { tcx - 2.8f, tcx + 2.8f })
                 s.Box(Mats.Black, new Vector3(x - 0.05f, D, tz - 0.05f), new Vector3(x + 0.05f, D + 0.74f, tz + 0.05f));
             var glassM = Mats.Glass; var champagne = Glow(new Color(1f, 0.85f, 0.45f), 0.7f);
             for (int lvl = 0; lvl < 4; lvl++)
@@ -926,7 +1301,7 @@ namespace Stralau.World
                 int m = 4 - lvl;
                 for (int i = 0; i < m; i++) for (int j = 0; j < m; j++)
                     {
-                        float x = cx - (m - 1) * 0.09f + i * 0.18f, z = tz - (m - 1) * 0.09f + j * 0.18f, y = D + 0.78f + lvl * 0.16f;
+                        float x = tcx - (m - 1) * 0.09f + i * 0.18f, z = tz - (m - 1) * 0.09f + j * 0.18f, y = D + 0.78f + lvl * 0.16f;
                         d.Box(glassM, new Vector3(x - 0.06f, y, z - 0.06f), new Vector3(x + 0.06f, y + 0.15f, z + 0.06f));
                         d.Box(champagne, new Vector3(x - 0.045f, y + 0.07f, z - 0.045f), new Vector3(x + 0.045f, y + 0.13f, z + 0.045f));
                     }
@@ -959,9 +1334,10 @@ namespace Stralau.World
                 }
             }
             Sign(v, "THE LAST GALA", new Vector3(cx, D + 3.35f, az + 0.1f), 180f, new Color(1f, 0.82f, 0.4f), 0.07f);
-            Sticker(v, "R.S.V.P.\nThe Last Gala\nroof, black tie", new Vector3(-1.29f, v.G + 1.5f, 3.2f), 90f, new Color(1f, 0.82f, 0.4f));
+            DoorSticker(v, "R.S.V.P.\nThe Last Gala\nroof, black tie", new Color(1f, 0.82f, 0.4f));
+            v.Clue["piano"] = (new Vector3(px - 0.7f, D + 0.98f, pz - 0.85f), new Vector3(px + 0.7f, D + 1.0f, pz + 0.85f));
             AddLight(v, new Vector3(cx, D + 2.6f, cz), new Color(1f, 0.8f, 0.5f), 1.6f, 9f, PartyLights.Mode.Steady);
-            AddLight(v, new Vector3(cx, D + 1.4f, tz), new Color(1f, 0.75f, 0.4f), 1.0f, 4f, PartyLights.Mode.Flicker, 0.2f);
+            AddLight(v, new Vector3(tcx, D + 1.4f, tz), new Color(1f, 0.75f, 0.4f), 1.0f, 4f, PartyLights.Mode.Flicker, 0.2f);
             // couples on the floor, guests at the table, a pianist
             for (int k = 0; k < 4; k++)
             {
@@ -969,10 +1345,10 @@ namespace Stralau.World
                 Spot(v, x, z, x + 0.7f, z);
                 Spot(v, x + 0.7f, z, x, z);
             }
-            Spot(v, cx - 1.8f, tz - 0.9f, cx - 1.8f, tz);
-            Spot(v, cx + 1.8f, tz - 0.9f, cx + 1.8f, tz);
+            Spot(v, tcx - 1.8f, tz - 0.9f, tcx - 1.8f, tz);
+            Spot(v, tcx + 1.8f, tz - 0.9f, tcx + 1.8f, tz);
             Spot(v, px, pz + 1.45f, px, pz, true, D);
-            Keeper(v, cx + 0.4f, tz - 0.8f, cx, cz);    // the host, at the champagne tower
+            Keeper(v, tcx + 0.4f, tz - 0.8f, cx, cz);   // the host, at the champagne tower
         }
     }
 
@@ -1071,7 +1447,7 @@ namespace Stralau.World
             };
             var host = new GameObject("Music " + v.Key);
             host.transform.SetParent(v.Root, false);
-            host.transform.position = v.Basement ? v.W(0.5f, v.G - 0.6f, 1.9f) : v.Centre + Vector3.up * 1.5f;
+            host.transform.position = v.Basement ? (v.HasDoor ? v.DW(0, v.G + 1.2f, -1.5f) : v.W(0.5f, v.G - 0.6f, 1.9f)) : v.Centre + Vector3.up * 1.5f;
             var src = host.AddComponent<AudioSource>();
             src.clip = clip; src.loop = true;
             src.volume = v.Basement ? 0.55f : 0.5f;
@@ -1081,6 +1457,7 @@ namespace Stralau.World
             src.maxDistance = 60f;
             src.dopplerLevel = 0f;
             src.time = (index * 1.37f) % Mathf.Max(0.1f, clip.length);
+            if (v.Basement && v.HasDoor) { src.maxDistance = 45f; host.AddComponent<AudioLowPassFilter>().cutoffFrequency = 1100f; }   // through the door and two floors of concrete
             src.Play();
             // and a closer, louder one inside, so the room is full of it
             var inner = new GameObject("Music inside " + v.Key);

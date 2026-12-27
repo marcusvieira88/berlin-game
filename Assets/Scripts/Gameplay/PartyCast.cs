@@ -8,14 +8,18 @@ namespace Stralau.Gameplay
     /// <summary>
     /// The people at the five secret parties (World/SecretParties.cs): eleven guests and one keeper each. The guests
     /// stay; they came to spend the last day dancing. The keeper knows a secret way off the island and, if you ask,
-    /// tells you where their boat is. Each boat only works once its keeper has told you (a flag, "party_&lt;key&gt;").
-    /// Nothing here goes on the map. All characters are fictional.
+    /// tells you where their boat is (a flag, "party_&lt;key&gt;") and what is still missing. Then a small puzzle chain:
+    /// another guest, a note, a keypad or an item, different at every party (see <see cref="Puzzles"/>). The boat only
+    /// works at the end of it (the flag "escape_&lt;key&gt;"). Nothing here goes on the map. All characters are fictional.
     /// </summary>
     public static class PartyCast
     {
         public static readonly Dictionary<string, List<Npc>> Guests = new Dictionary<string, List<Npc>>();   // keeper included
         public static readonly Dictionary<string, Npc> Keepers = new Dictionary<string, Npc>();
         public static readonly List<Boat> Vehicles = new List<Boat>();
+        /// <summary>One view of a clue per party, for the capture.</summary>
+        public static readonly List<(string name, Vector3 pos, Vector3 look)> ClueShots = new List<(string, Vector3, Vector3)>();
+        public static Boat BoatOf(string key) => Vehicles.Find(b => b.KeyFlag == "escape_" + key);
 
         static GameManager GM => GameManager.I;
 
@@ -31,7 +35,7 @@ namespace Stralau.Gameplay
 
         public static void Build(WorldBuilder world, Transform people)
         {
-            Guests.Clear(); Keepers.Clear(); Vehicles.Clear();
+            Guests.Clear(); Keepers.Clear(); Vehicles.Clear(); ClueShots.Clear();
             Physics.SyncTransforms();
             foreach (var v in SecretParties.Venues)
                 try { Party(v, world, people); }
@@ -69,8 +73,7 @@ namespace Stralau.Gameplay
                 kn.Options.Add(new DialogueOption("Is there any way off this island?", () => keeper.reveal, () =>
                 {
                     GM.Flag(flag);
-                    if (key == "techno") GM.Give("jetskikey", "Nadja's jet ski key");
-                    GM.Toast(keeper.toast, 5f);
+                    GM.Toast(keeper.toast, 6f);
                 }, null, true));
                 kn.Options.Add(new DialogueOption(keeper.q2, () => keeper.a2, null, () => GM.Is(flag), true));
                 kn.Options.Add(new DialogueOption(keeper.q3, () => keeper.a3, null, null, true));
@@ -81,6 +84,8 @@ namespace Stralau.Gameplay
 
                 var boat = Vehicle(v, world, people.parent != null ? people.parent : people);
                 if (boat != null) Vehicles.Add(boat);
+                try { Puzzles(v, list, boat); }
+                catch (System.Exception e) { Debug.LogError($"[parties] the {v.Key} puzzle failed: {e}"); }
             }
         }
 
@@ -240,8 +245,8 @@ namespace Stralau.Gameplay
                     {
                         name = "Nadja", title = "Nadja Null, 36 · DJ · has played this cellar every Saturday for eight years", voice = "nadja", woman = true,
                         greeting = "Hey. Don't stand in front of the booth, stand in the music. ... You're not here to dance, are you. You've got that look. Someone who still has plans.",
-                        reveal = "Okay. I'll say it once. My jet ski. It's tied up at the water right by this building, under the willows. Nobody knows it's there. Here's the key. It's fast, and it takes one more person behind you if they hold on tight. I'm not coming. I have three more records.",
-                        toast = "Nadja gave you the key to her jet ski. It's tied up at the water near the BUNKER.",
+                        reveal = "Okay. I'll say it once. My jet ski. It's tied up at the water right by this building, under the willows. The key's in my locker, at the foot of the stairs, and I've forgotten the code. Third night awake. Mehmet on the door knows how I pick my codes. And the tank's dry: there's a petrol can behind Petra's bar. It takes one more person behind you if they hold on tight. I'm not coming. I have three more records.",
+                        toast = "Nadja's jet ski: the key is in her locker at the foot of the Keller stairs. Ask Mehmet about the code. Petrol: behind the bar.",
                         q2 = "Why aren't you leaving?", a2 = "Because somebody has to play the last record. I'd rather it was me than the emergency radio.",
                         q3 = "What's this track?", a3 = "Something I made this morning. It doesn't have a name. Call it Thirty Minutes.",
                     });
@@ -286,8 +291,8 @@ namespace Stralau.Gameplay
                     {
                         name = "Otto", title = "Otto Lindqvist, 79 · trumpet · has played this cellar since 1972", voice = "otto", old = true,
                         greeting = "Ah, a new face. Sit, sit. Fifty years I've played this cellar, and I'm not stopping for a little water. You, though. You still look like you want to live. Good. That's correct.",
-                        reveal = "Mm. I have a rowing boat. Old, wooden, called LOTTE, after my first wife, may she forgive me. She's under a green tarp at the water, a short walk from here. The knot looks impossible: pull the short end twice, that's all. The oars are inside. Room for you and two more. Row steady and don't fight the current.",
-                        toast = "Otto's rowing boat LOTTE is under a green tarp at the water near the Kellerjazz.",
+                        reveal = "Mm. I have a rowing boat. Old, wooden, called LOTTE, after my first wife, may she forgive me. She's under a green tarp at the water, a short walk from here, chained to a ring. The key is in my coat pocket, on the rail by the door. Which coat? Ha. Wilhelm has my ticket, he keeps everybody's. The oars are inside. Room for you and two more. Row steady and don't fight the current.",
+                        toast = "Otto's rowing boat LOTTE is chained up at the water. The key is in his coat in the cloakroom; Wilhelm has the ticket.",
                         q2 = "Why don't you take it yourself?", a2 = "At seventy-nine? I'd row in circles. And who would play the last chorus? Take her. Bring her back if you can, ha.",
                         q3 = "Play something for me.", a3 = "Everything I play tonight is for somebody. The next one is yours. Go before it ends.",
                     });
@@ -332,10 +337,10 @@ namespace Stralau.Gameplay
                     {
                         name = "Dieter", title = "Dieter Wollny, 64 · dentist · roller skater · owns a swan", voice = "dieter", old = true,
                         greeting = "Welcome to the Disco Inferno! Well. Disco Flood, today. Ha! Open wide. No, I'm joking, I'm off duty. Forever, actually.",
-                        reveal = "Psst. Closer. I have a swan. A pedal boat, a big white swan. I borrowed it from a boat rental in 1998 after a very good evening and never quite gave it back. It's at the water below this house. The padlock is shaped like a tooth, the code is 1981, the year of my skates. Pedal like you're on the dance floor. One more fits on the bench.",
-                        toast = "Dieter's swan pedal boat is at the water below the Disco Inferno. Lock code 1981.",
+                        reveal = "Psst. Closer. I have a swan. A pedal boat, a big white swan. I borrowed it from a boat rental in 1998 after a very good evening and never quite gave it back. It's at the water below this house. The padlock is shaped like a tooth. Four digits: the year on my skates. Which year? Three Sekt, darling, I'm a dentist, not a historian. Ronny's wearing them, it's engraved on the heel. Pedal like you're on the dance floor. One more fits on the bench.",
+                        toast = "Dieter's swan is at the water below the Disco Inferno. The lock code is the year engraved on his skates. Ronny is wearing them.",
                         q2 = "Why not take it yourself?", a2 = "Me? I'm the host, the DJ and the floor's only electrician since Uwe had his third Sekt. The captain goes down with the disco.",
-                        q3 = "Nice skates.", a3 = "1981. Original wheels. Original knees, too. Only one of those is still any good.",
+                        q3 = "Nice suit.", a3 = "All white, so the black light makes me glow. Forty years of fluorescent teeth taught me that.",
                     });
 
                 case "samba":
@@ -378,8 +383,8 @@ namespace Stralau.Gameplay
                     {
                         name = "Joana", title = "Joana Ferreira, 39 · mestre of the bateria · whistle always ready", voice = "joana", woman = true,
                         greeting = "Hey! You! Dance or play, there's no standing still in a bloco. ... Ah. You're looking for something. Not the party. The exit.",
-                        reveal = "Okay. For you, the secret. Our kayak. Long, yellow, two seats, called COLIBRI. We paddle it on Sundays. It's in the water below this house, wedged between the stones and lashed to a ring. The lashing opens if you pull it towards you, never away. Paddle left, right, left, right, like the surdo. One friend can sit in front.",
-                        toast = "Joana's kayak COLIBRI is in the water below the Bloco do Fim.",
+                        reveal = "Okay. For you, the secret. Our kayak. Long, yellow, two seats, called COLIBRI. We paddle it on Sundays. It's in the water below this house, wedged between the stones and lashed to a ring. The lashing opens if you pull it towards you, never away. But the paddle is locked in our instrument trunk, so nobody takes her for a joke. Who has the trunk key this week? It's on the board by the drums, I can't keep track. Paddle left, right, left, right, like the surdo. One friend can sit in front.",
+                        toast = "Joana's kayak COLIBRI is below the Bloco do Fim. The paddle is in the locked instrument trunk; the board by the drums says who has the key.",
                         q2 = "Come with me!", a2 = "And leave my bateria without a mestre? Never. A bloco ends together. Go, and when you're on the water, listen. You'll still hear us.",
                         q3 = "What does Bloco do Fim mean?", a3 = "The Block of the End. We founded it this morning. Best bloco in Berlin. Also the only one left.",
                     });
@@ -424,11 +429,215 @@ namespace Stralau.Gameplay
                     {
                         name = "Konstantin", title = "Konstantin von Hasenkamp, 57 · host · white tie · a sailor, once", voice = "konstantin", old = true,
                         greeting = "Welcome, welcome to the Last Gala! Black tie, white tie, no tie, nobody minds any more. Have a glass. ... You're not staying, are you. You have the look of a guest who leaves before dessert.",
-                        reveal = "Ah. Well. Between us: my sailing dinghy, the CHARLESTON. White, with a red sail. She's moored at the water just below this house. The mooring knot is a sailor's joke: pull the tail, not the loop. Sit low, keep the wind behind you. She's quicker than she looks. Room for two friends, if they're slim.",
-                        toast = "Konstantin's dinghy CHARLESTON is moored at the water below the Last Gala.",
+                        reveal = "Ah. Well. Between us: my sailing dinghy, the CHARLESTON. White, with a red sail. She's moored at the water just below this house. Without her tiller she only sails in circles, and I hid the tiller in the grand piano, so nobody would sail off with her during the party. But Leopold won't stop playing, and one doesn't open a piano on a pianist. Bribe him. He'd do anything for a glass from the bottom of Gustav's tower. Room for two friends, if they're slim.",
+                        toast = "Konstantin's tiller is hidden in the grand piano. Leopold won't stop playing: bring him a glass from Gustav's champagne tower.",
                         q2 = "Why don't you sail away?", a2 = "A host never leaves his own party. And I've had six glasses. A drunk captain is a dead captain, and a sober host would be a sad one.",
                         q3 = "Why a gala?", a3 = "Because if the world ends, it should end with good manners and better music.",
                     });
+            }
+        }
+
+        // ================================================================== the puzzles
+        // techno  Nadja -> Mehmet (how she picks codes) -> the setlist on the booth (last track 0138 BPM) -> the locker
+        //         keypad at the foot of the Keller stairs (0138): the key; and the petrol can behind the bar
+        // jazz    Otto -> Wilhelm (the cloakroom ticket, item) -> coat 27 on the rail: the padlock key and a note from Lotte
+        // disco   Dieter -> Ronny (wears the skates: 1981 on the heel) -> the tooth-shaped padlock on the swan (keypad 1981)
+        // samba   Joana -> the who-has-what board by the drums -> Kwabena (the key in the cuíca) -> the trunk: the paddle
+        // gala    Konstantin -> Gustav (a glass from the bottom row) -> Leopold takes a break -> inside the piano: the tiller
+        public const string TechnoCode = "0138", DiscoCode = "1981";
+
+        public const string SetlistNote =
+            "SETLIST: NADJA NULL @ BUNKER\n(taped to the front of the booth, BPM in her four digits)\n\n" +
+            "01  Kellerlicht ................ 0128\n" +
+            "02  Pegel steigt ............... 0130\n" +
+            "03  Sirene (edit) .............. 0132\n" +
+            "04  Spree rückwärts ............ 0134\n" +
+            "05  Sandsack ................... 0136\n\n" +
+            "LAST:  Thirty Minutes (made this morning) ..... 0138\n\n" +
+            "'last one is for whoever is still here'";
+        public const string LotteLetter =
+            "In the pocket of coat no. 27: a small brass key on a string, and a note folded so often it is soft as cloth.\n\n" +
+            "'Otto,\nif you ever take her out without me: the padlock sticks, so jiggle the key. Pull the short end of the knot twice. " +
+            "Row with your back, not your arms. And bring her home before dark.\n- L.'";
+        public const string SambaBoard =
+            "BLOCO DO FIM: QUEM TEM O QUÊ? (who has what)\n\n" +
+            "Surdo skins ............ Paulo\n" +
+            "Whistles ............... Joana (always)\n" +
+            "Limes .................. Thiago (OUT!!)\n" +
+            "Van keys ............... Doro (gave them to a man with a dog??)\n" +
+            "Trunk key (paddle!) .... KWABENA, in the cuíca as always\n" +
+            "Sunday kayak ........... Joana + Felipe, if Felipe stops rushing\n\n" +
+            "Ensaio domingo 11:00 (cancelled, end of the world)";
+        public const string TillerCard =
+            "Lying across the strings: a varnished wooden tiller, and a card tied to it with a red ribbon.\n\n" +
+            "'Dear thief, or dear friend:\nSlot her in at the stern. The mooring knot is a sailor's joke: pull the tail, not the loop. " +
+            "Sit low, keep the wind behind you. She is quicker than she looks.\n- K. v. H.'";
+
+        static GameObject ClueBox(SecretParties.Venue v, string name, Material m, System.Func<string> prompt, System.Action use)
+        {
+            var (min, max) = v.Clue[name];
+            var mb = new MeshBuilder { Transform = v.Frame };
+            mb.Box(m, min, max);
+            var go = mb.Build($"Clue {v.Key} {name}", v.Root, true);
+            go.isStatic = false;
+            var it = go.AddComponent<Interactable>();
+            it.Prompt = prompt; it.OnUse = use;
+            return go;
+        }
+        static Vector3 ClueCentre(SecretParties.Venue v, string name) { var (a, b) = v.Clue[name]; var c = (a + b) * 0.5f; return v.W(c.x, c.y, c.z); }
+        static Vector3 Dir(SecretParties.Venue v, float x, float z) => new Vector3(v.X.x * x + v.Z.x * z, 0, v.X.y * x + v.Z.y * z);
+        static Npc Named(List<Npc> list, string name) => list.Find(n => n.Name == name);
+
+        static void Hint(Npc n, string q, System.Func<bool> show, string a, System.Action act)
+        {
+            if (n == null) { Debug.LogWarning($"[parties] no guest for '{q}'"); return; }
+            n.Options.Insert(0, new DialogueOption(q, () => a, act, show, true));
+        }
+
+        static void Keypad(string code, string ok, string wrong, Vector3 at, System.Action onOk)
+        {
+            GM.OpenKeypad(entry =>
+            {
+                if (entry == code) { GM.CloseKeypad(); GM.Toast(ok, 5f); Audio.Sfx.Play(Audio.Sfx.Pickup, at); onOk(); }
+                else { GM.Toast(wrong); Audio.Sfx.Play(Audio.Sfx.Locked, at); }
+            });
+        }
+
+        /// <summary>Sets the escape flag of every party whose last piece is in hand, and says so once.</summary>
+        public static void Check()
+        {
+            void Ready(string key, bool ok, string text) { if (ok && !GM.Is("escape_" + key)) { GM.Flag("escape_" + key); GM.Toast(text, 5f); } }
+            Ready("techno", GM.Has("jetskikey") && GM.Has("fuel"), "Key and petrol: Nadja's jet ski is ready.");
+            Ready("jazz", GM.Has("lottekey"), "With Otto's key you can take LOTTE.");
+            Ready("samba", GM.Has("paddle"), "With the paddle, COLIBRI can go.");
+            Ready("gala", GM.Has("tiller"), "With the tiller, CHARLESTON can sail.");
+        }
+
+        static void Puzzles(SecretParties.Venue v, List<Npc> people, Boat boat)
+        {
+            switch (v.Key)
+            {
+                case "techno":
+                    {
+                        Hint(Named(people, "Mehmet"), "Nadja says you know her locker code.", () => GM.Is("party_techno"),
+                            "Know it? No. Know how she picks it? Yes. Always the BPM of her last track. Four digits, a zero in front, she's a pedant about it. Her setlist is taped to the front of the booth.",
+                            () => GM.Flag("techno_code"));
+                        Hint(Named(people, "Petra"), "Nadja says there's petrol behind your bar.", () => GM.Is("party_techno") && !GM.Has("fuel"),
+                            "The red can by the fridge? Take it. I was going to throw it at the water when it comes. This is better.", null);
+                        ClueBox(v, "setlist", Mats.Paper, () => "Read the setlist taped to the booth", () => { GM.ShowNote(SetlistNote); GM.Flag("techno_setlist"); });
+                        var lk = ClueBox(v, "locker", Mats.Colored(new Color(0.55f, 0.58f, 0.6f), 0.5f),
+                            () => GM.Has("jetskikey") ? "Nadja's locker (open)" : "Steel locker \"N.N.\": enter the 4-digit code", () =>
+                            {
+                                if (GM.Has("jetskikey")) { GM.Toast("Empty, apart from earplugs and a banana."); return; }
+                                Keypad(TechnoCode, "The locker clicks open. Inside, on a neon float: the key to the jet ski SCHALL.", "Wrong code. The locker stays shut.", ClueCentre(v, "locker"), () =>
+                                {
+                                    GM.Give("jetskikey", "Nadja's jet ski key");
+                                    Check();
+                                });
+                            });
+                        var (lmin, lmax) = v.Clue["locker"];
+                        float lz = (lmin.z + lmax.z) * 0.5f, ly = lmin.y;
+                        var pad = new MeshBuilder { Transform = v.Frame };
+                        pad.Box(Mats.Black, new Vector3(lmin.x - 0.02f, ly + 1.15f, lz - 0.07f), new Vector3(lmin.x, ly + 1.35f, lz + 0.07f));
+                        pad.Box(Mats.Emissive(new Color(0.2f, 1f, 0.3f), 1.2f), new Vector3(lmin.x - 0.025f, ly + 1.3f, lz - 0.05f), new Vector3(lmin.x - 0.02f, ly + 1.33f, lz + 0.05f));
+                        pad.Box(Mats.Paper, new Vector3(lmin.x - 0.015f, ly + 1.55f, lz - 0.12f), new Vector3(lmin.x, ly + 1.65f, lz + 0.12f));
+                        pad.Build("Locker keypad", lk.transform, false);
+                        GameObject can = null;
+                        can = ClueBox(v, "canister", Mats.Colored(new Color(0.8f, 0.1f, 0.08f), 0.5f), () => "Take the petrol can", () =>
+                        {
+                            GM.Give("fuel", "Petrol can (5 l)");
+                            Check();
+                            if (can != null) can.SetActive(false);
+                        });
+                        var c = ClueCentre(v, "setlist");
+                        ClueShots.Add(("clue_techno_setlist", c + Dir(v, 0.3f, 1.4f) + Vector3.up * 0.7f, c));
+                        break;
+                    }
+                case "jazz":
+                    {
+                        Hint(Named(people, "Wilhelm"), "Otto says you have his cloakroom ticket.", () => GM.Is("party_jazz") && !GM.Has("jazzticket"),
+                            "Number twenty-seven. Fifty years he's hung his coat on the same hook, and every night he loses the ticket. So I keep it. Here. Don't touch the harmonica in the other pocket, it hasn't been cleaned since Willy Brandt.",
+                            () => GM.Give("jazzticket", "Cloakroom ticket no. 27"));
+                        ClueBox(v, "coats", Mats.Metal,
+                            () => GM.Has("lottekey") ? "The cloakroom rail" : GM.Has("jazzticket") ? "Find coat no. 27 on the rail" : "The cloakroom rail: old coats and hats", () =>
+                            {
+                                if (GM.Has("lottekey")) { GM.Toast("Coat 27 hangs there, a little lighter now."); return; }
+                                if (!GM.Has("jazzticket")) { GM.Toast("Twenty old coats, all dark, all damp. Without a ticket you'd be going through strangers' pockets."); return; }
+                                GM.Give("lottekey", "Otto's padlock key");
+                                GM.ShowNote(LotteLetter);
+                                Check();
+                            });
+                        var c = ClueCentre(v, "coats");
+                        ClueShots.Add(("clue_jazz_cloakroom", c + Dir(v, -0.6f, -2.3f) + Vector3.up * 0.0f, c + Vector3.down * 0.5f));
+                        break;
+                    }
+                case "disco":
+                    {
+                        Hint(Named(people, "Ronny"), "Dieter says you're wearing his skates.", () => GM.Is("party_disco"),
+                            "Guilty! He lent them to me at noon, said he's retired from falling. Here, look at the heel. One, nine, eight, one. Nineteen eighty-one, the year the wheels came out. I fall like a baby on them, so it fits.",
+                            () => GM.Flag("disco_code"));
+                        if (boat == null) break;
+                        // the tooth-shaped padlock on the swan's chain, at the bow
+                        var mb = new MeshBuilder();
+                        var tooth = Mats.Colored(new Color(0.97f, 0.96f, 0.92f), 0.7f);
+                        mb.Box(tooth, new Vector3(0.62f, 0.18f, 1.04f), new Vector3(0.8f, 0.38f, 1.18f));
+                        mb.Box(tooth, new Vector3(0.63f, 0.08f, 1.05f), new Vector3(0.69f, 0.18f, 1.1f));
+                        mb.Box(tooth, new Vector3(0.73f, 0.08f, 1.12f), new Vector3(0.79f, 0.18f, 1.17f));
+                        mb.Box(Mats.Metal, new Vector3(0.66f, 0.38f, 1.08f), new Vector3(0.76f, 0.46f, 1.14f));
+                        for (int k = 0; k < 6; k++) mb.Box(Mats.Metal, new Vector3(0.69f, 0.08f - k * 0.08f, 1.09f), new Vector3(0.73f, 0.13f - k * 0.08f, 1.13f));
+                        var lockGo = mb.Build("Clue disco padlock", boat.transform, true);
+                        lockGo.isStatic = false;
+                        var it = lockGo.AddComponent<Interactable>();
+                        it.Prompt = () => GM.Is("escape_disco") ? "" : "Tooth-shaped padlock: enter the 4-digit code";
+                        it.OnUse = () => Keypad(DiscoCode, "1-9-8-1. The tooth clicks open and the chain slides into the water.", "Wrong code. The tooth stays shut.", lockGo.transform.position, () =>
+                        {
+                            GM.Flag("escape_disco");
+                            lockGo.SetActive(false);
+                        });
+                        var lp = boat.transform.TransformPoint(0.71f, 0.28f, 1.11f);
+                        ClueShots.Add(("clue_disco_padlock", boat.transform.TransformPoint(2.2f, 1.1f, 2.0f), lp));
+                        break;
+                    }
+                case "samba":
+                    {
+                        ClueBox(v, "board", Mats.Colored(new Color(0.96f, 0.96f, 0.94f), 0.6f), () => "Read the board by the drums", () => { GM.ShowNote(SambaBoard); GM.Flag("samba_board"); });
+                        Hint(Named(people, "Kwabena"), "The board says you have the trunk key.", () => (GM.Is("samba_board") || GM.Is("party_samba")) && !GM.Has("trunkkey"),
+                            "The key? In the cuíca. Always. It rattles when I play, that's half the sound. Wait ... there. Take it. Now the cuíca laughs in a higher voice, listen.",
+                            () => GM.Give("trunkkey", "Bloco trunk key"));
+                        ClueBox(v, "trunk", Mats.Colored(new Color(0.12f, 0.12f, 0.13f), 0.5f),
+                            () => GM.Has("paddle") ? "The instrument trunk (open)" : GM.Has("trunkkey") ? "Open the instrument trunk" : "Instrument trunk (padlocked)", () =>
+                            {
+                                if (GM.Has("paddle")) { GM.Toast("Spare whistles, feathers, a broken tamborim."); return; }
+                                if (!GM.Has("trunkkey")) { GM.Toast("A battered flight case, BLOCO DO FIM stencilled on the lid. Padlocked."); Audio.Sfx.Play(Audio.Sfx.Locked, ClueCentre(v, "trunk")); return; }
+                                GM.Give("paddle", "Kayak paddle");
+                                GM.Toast("Under spare whistles and a tangle of feathers: a two-bladed paddle, yellow like the kayak.", 5f);
+                                Check();
+                            });
+                        var c = ClueCentre(v, "board");
+                        ClueShots.Add(("clue_samba_board", c + Dir(v, 0.2f, 1.8f) + Vector3.up * 0.1f, c));
+                        break;
+                    }
+                default:
+                    {
+                        Hint(Named(people, "Gustav"), "A glass for Leopold, please. From the bottom row.", () => GM.Is("party_gala") && !GM.Has("champagne"),
+                            "For the pianist? Then the fullest one. Hold it by the stem, not the bowl, we're not barbarians. Mind the stairs.",
+                            () => GM.Give("champagne", "Glass of champagne, bottom row"));
+                        Hint(Named(people, "Leopold"), "This is from Gustav's tower. Take a break?", () => GM.Has("champagne") && !GM.Is("gala_lid"),
+                            "From the bottom row! You understand musicians. Very well, eight bars' rest. ... There, the lid is up. Whatever Konstantin hid in there, take it before the next number.",
+                            () => GM.Flag("gala_lid"));
+                        ClueBox(v, "piano", Mats.Black,
+                            () => GM.Has("tiller") ? "The grand piano" : GM.Is("gala_lid") ? "Look inside the grand piano" : "The grand piano (Leopold is playing)", () =>
+                            {
+                                if (GM.Has("tiller")) { GM.Toast("Only strings and hammers now."); return; }
+                                if (!GM.Is("gala_lid")) { GM.Toast("Leopold is playing. One doesn't open a piano on a pianist."); return; }
+                                GM.Give("tiller", "Konstantin's tiller");
+                                GM.ShowNote(TillerCard);
+                                Check();
+                            });
+                        var c = ClueCentre(v, "piano");
+                        ClueShots.Add(("clue_gala_piano", c + Dir(v, 1.2f, 1.4f) + Vector3.up * 1.0f, c));
+                        break;
+                    }
             }
         }
 
@@ -454,19 +663,23 @@ namespace Stralau.Gameplay
                 default: name = "CHARLESTON"; top = 10f; silent = true; Dinghy(mb); seatGo.transform.localPosition = new Vector3(0, 0.03f, -1.15f); passengers.Add(new Vector3(0.45f, 0.03f, -0.2f)); passengers.Add(new Vector3(-0.45f, 0.03f, -0.2f)); break;
             }
             var hull = mb.Build("Hull", root.transform, true);
-            var b = Boat.Custom(root, hull, seatGo.transform, name, "party_" + v.Key, top, silent, world);
+            var b = Boat.Custom(root, hull, seatGo.transform, name, "escape_" + v.Key, top, silent, world);
             b.Seats = passengers;
             switch (v.Key)
             {
                 case "techno":
                     b.LockedPrompt = "A jet ski, tied to a willow"; b.ReadyPrompt = "Start Nadja's jet ski";
                     b.LockedText = "No key in the ignition. Somebody around here must have it.";
-                    b.BoardText = "The jet ski screams awake. Hold on tight.";
+                    b.BoardText = "You pour in the petrol and turn the key. The jet ski screams awake. Hold on tight.";
+                    root.AddComponent<PartyBoatHint>().Init(b, () => !GM.Has("jetskikey") ? "No key in the ignition. Somebody around here must have it."
+                        : "The key turns. The engine coughs once and dies: the tank is bone dry.");
                     break;
                 case "jazz":
                     b.LockedPrompt = "Something under a green tarp"; b.ReadyPrompt = "Take Otto's rowing boat LOTTE";
                     b.LockedText = "A boat-shaped lump under a tarp, tied with a knot you can't undo. Whose is it?";
-                    b.BoardText = "You pull the short end twice. The knot falls open. LOTTE creaks, then glides.";
+                    b.BoardText = "The brass key turns, the chain drops. You pull the short end twice and the knot falls open. LOTTE creaks, then glides.";
+                    string tarpText = b.LockedText;
+                    root.AddComponent<PartyBoatHint>().Init(b, () => GM.Is("party_jazz") ? "LOTTE is chained to an iron ring with an old padlock. The key must be somewhere." : tarpText);
                     var tarp = new MeshBuilder();
                     var canvas = Mats.Fabric(new Color(0.16f, 0.27f, 0.16f));
                     tarp.Box(canvas, new Vector3(-0.82f, 0.45f, -2.15f), new Vector3(0.82f, 0.62f, 2.25f));
@@ -480,17 +693,17 @@ namespace Stralau.Gameplay
                 case "disco":
                     b.LockedPrompt = "A plastic swan, chained to a post"; b.ReadyPrompt = "Pedal Dieter's swan";
                     b.LockedText = "The swan is chained up with a padlock shaped like a tooth. Four digits. Odd.";
-                    b.BoardText = "1-9-8-1. The tooth clicks open. You pedal; the swan glides, slow and majestic.";
+                    b.BoardText = "You climb onto the bench and pedal; the swan glides, slow and majestic.";
                     break;
                 case "samba":
                     b.LockedPrompt = "A yellow kayak, wedged between the stones"; b.ReadyPrompt = "Take Joana's kayak COLIBRI";
-                    b.LockedText = "It's wedged in tight and lashed to an iron ring. Someone tied it on purpose.";
+                    b.LockedText = "It's wedged in tight and lashed to an iron ring. And there's no paddle in it.";
                     b.BoardText = "You pull the lashing towards you and it opens. Left, right, left, right. Like the surdo.";
                     break;
                 default:
                     b.LockedPrompt = "A small sailing boat, sail furled"; b.ReadyPrompt = "Sail Konstantin's CHARLESTON";
-                    b.LockedText = "The mooring rope is knotted in a way only a sailor understands. You'd need its owner's trick.";
-                    b.BoardText = "Pull the tail, not the loop. CHARLESTON swings free and the red sail fills.";
+                    b.LockedText = "The mooring knot is a sailor's joke, and there's no tiller on the rudder. She'd only sail in circles.";
+                    b.BoardText = "You slot in the tiller. Pull the tail, not the loop. CHARLESTON swings free and the red sail fills.";
                     break;
             }
             return b;
@@ -630,6 +843,14 @@ namespace Stralau.Gameplay
             mb.Triangle(red, low, aft, top, Vector2.zero, Vector2.right, Vector2.up);
             mb.Box(Mats.Black, new Vector3(-0.02f, -0.6f, -1.85f), new Vector3(0.02f, 0.3f, -1.75f));      // rudder
         }
+    }
+
+    /// <summary>Keeps a party boat's locked message in step with how far the puzzle has got.</summary>
+    public class PartyBoatHint : MonoBehaviour
+    {
+        Boat boat; System.Func<string> text;
+        public void Init(Boat b, System.Func<string> t) { boat = b; text = t; }
+        void Update() { if (boat != null && text != null && GameManager.I != null) boat.LockedText = text(); }
     }
 
     /// <summary>The tarp comes off the rowing boat once Otto has told you about it.</summary>

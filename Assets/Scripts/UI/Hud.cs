@@ -101,6 +101,13 @@ namespace Stralau.UI
                 Shadow(new Rect(24, iy, 400, 22), "• " + name, small, new Color(0.8f, 0.95f, 0.8f));
                 iy += 20;
             }
+            // drinks and snacks from the EDEKA
+            foreach (var line in Gameplay.Groceries.HudLines())
+            {
+                Shadow(new Rect(24, iy, 420, 22), "• " + line, small, new Color(1f, 0.88f, 0.45f));
+                iy += 20;
+            }
+            if (Gameplay.Groceries.BagCount > 0) { Shadow(new Rect(24, iy, 420, 22), "[G] drink / eat · [X] next", small, new Color(0.75f, 0.75f, 0.75f)); iy += 20; }
 
             // location hint
             if (player != null)

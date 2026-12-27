@@ -391,6 +391,7 @@ namespace Stralau.World
                 Vector2 d = (b - a) / len;
                 var spans = new List<(float, float)>();
                 if (i == gateEdge) { spans.Add((0f, len / 2 - 1.6f)); spans.Add((len / 2 + 1.6f, len)); }
+                else if (ChurchInterior.WaterGate(poly, i, out float w0, out float w1)) { spans.Add((0f, w0)); spans.Add((w1, len)); }   // the Fischerpforte
                 else spans.Add((0f, len));
                 foreach (var (s0, s1) in spans)
                 {
@@ -433,7 +434,7 @@ namespace Stralau.World
                 {
                     var c = new Vector2(x + (float)(rng.NextDouble() - 0.5) * 0.4f, z);
                     if (!Triangulator.PointInPolygon(c, poly) || !Triangulator.PointInPolygon(c + new Vector2(0, -1.5f), poly)) continue;
-                    if (InBuilding(c, 3f) || rng.NextDouble() < 0.18 || count > 320) continue;
+                    if (InBuilding(c, 3f) || rng.NextDouble() < 0.18 || count > 320 || ChurchInterior.NearGate(c)) continue;
                     // keep a path from the gate
                     float gy = Ground(c.x, c.y);
                     var sm = Mats.Colored(stones[rng.Next(stones.Length)], 0.35f);
@@ -558,22 +559,12 @@ namespace Stralau.World
             Interactable.Add(host, "Read the memorial", () => GameManager.I.ShowNote(Story.KarlMarx));
         }
 
-        /// <summary>The open west door of the Dorfkirche (read about the church) and the storm bell ringing in the tower.</summary>
+        /// <summary>The Dorfkirche's walk-in interior with its west door (World/ChurchInterior.cs) and the storm bell ringing in the tower.</summary>
         void ChurchDoorAndBell()
         {
             if (!Facades.HasChurch) return;
-            Vector2 door = Facades.TowerCentre + Facades.TowerWest * (Facades.TowerSize / 2 + 0.05f);
             float g = Facades.TowerGround;
-            var wood = Mats.Colored(new Color(0.3f, 0.18f, 0.1f), 0.2f);
-            Vector2 along = new Vector2(-Facades.TowerWest.y, Facades.TowerWest.x);
-            deco.Quad(Mats.Colored(new Color(0.05f, 0.04f, 0.03f), 0.1f), V(door + along * 0.8f, g), V(door + along * 0.8f, g + 2.8f), V(door - along * 0.8f, g + 2.8f), V(door - along * 0.8f, g), 1f);
-            deco.Wall(wood, door - along * 0.8f, door - along * 0.8f + Facades.TowerWest * 0.8f, g, g + 2.7f, 0.08f);
-            var host = new GameObject("Dorfkirche door");
-            host.transform.SetParent(parent, false);
-            host.transform.position = V(door, g + 1.3f);
-            host.AddComponent<BoxCollider>().size = new Vector3(1.8f, 2.6f, 1.8f);
-            host.GetComponent<BoxCollider>().isTrigger = true;
-            Interactable.Add(host, "Look into the Dorfkirche", () => GameManager.I.ShowNote(Story.Dorfkirche));
+            ChurchInterior.Build(parent, world);   // the door you can open, the nave, the tower and the Fischerpforte (World/ChurchInterior.cs)
             // the storm bell is heard only near the church, not as a constant alarm across the peninsula
             var bell = new GameObject("Storm bell");
             bell.transform.SetParent(parent, false);

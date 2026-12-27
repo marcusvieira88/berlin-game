@@ -94,7 +94,20 @@ namespace Stralau.Audio
         });
         public static AudioClip Kick => kick ??= Make("kick", 0.18f, (t, i) => (Noise() * 0.5f + Mathf.Sin(t * 2 * Mathf.PI * (160 - 300 * t)) * 0.8f) * Mathf.Exp(-t * 30) * 0.5f);
         public static AudioClip Creak => creak ??= Make("creak", 0.6f, (t, i) => (Saw(t * (90 + 30 * Mathf.Sin(t * 20))) * 0.15f + Noise() * 0.04f) * Mathf.Sin(Mathf.PI * t / 0.6f));
-        static AudioClip kick, creak;
+        static AudioClip kick, creak, bark, yap;
+        /// <summary>A dog's "wuff-wuff": two short growly bursts with falling pitch (Characters/Dog.cs).</summary>
+        public static AudioClip Bark => bark ??= Make("bark", 0.42f, (t, i) => Woof(t, 0f, 0.13f, 330f) + Woof(t, 0.2f, 0.12f, 300f));
+        /// <summary>A small dog's yap: higher and shorter.</summary>
+        public static AudioClip Yap => yap ??= Make("yap", 0.3f, (t, i) => Woof(t, 0f, 0.08f, 720f) * 0.8f + Woof(t, 0.14f, 0.08f, 680f) * 0.8f);
+        static float Woof(float t, float start, float dur, float f0)
+        {
+            float u = t - start;
+            if (u < 0 || u > dur) return 0f;
+            float env = Mathf.Sin(Mathf.PI * u / dur);
+            float f = f0 * (1.25f - 0.6f * u / dur);
+            float tone = Saw(u * f) * 0.5f + Mathf.Sin(u * 2 * Mathf.PI * f * 2f) * 0.25f;
+            return (tone + Noise() * 0.3f) * env * env * 0.45f;
+        }
         public static AudioClip WaveRoar => wave ??= Make("wave", 6f, (t, i) => (Brown(0.05f) * 1.2f + Noise() * 0.25f) * 0.8f);
 
         static float sirenPhase, brown;

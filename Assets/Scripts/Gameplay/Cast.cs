@@ -82,10 +82,12 @@ namespace Stralau.Gameplay
             ShopPeople();
             FactoryPeople();
             PartyCast.Build(world, people);
+            ChurchCast.Build(world, people);
             TunnelPeople();
             Footballers();
             Gardener();
             Animals();
+            StreetFamilies.Build(world, people);
             Protagonists();
         }
 
@@ -572,6 +574,26 @@ namespace Stralau.Gameplay
                 hoffmann.Greeting = () => "Don't distract her, she's counting the till. We close at ten. Not one minute before.";
                 hoffmann.Options.Add(new DialogueOption("Please, there's a boat. Come with us.", () =>
                     "A boat? I get seasick on the Spreedampfer. Nee, we stay. Somebody has to keep order here, or they all walk out without paying.", null, null, true));
+            }
+
+            // ---- the police cordon past the EDEKA: one officer turns everybody back
+            if (World.Cordon.Walls.Count > 0)
+            {
+                var cop = Npc.Create("Polizist", "Polizeikommissar Yilmaz · holds the cordon", new Look
+                {
+                    Height = 1.86f, Build = 1.1f, Skin = new Color(0.78f, 0.6f, 0.47f), Hair = Hair.Short, HairColor = new Color(0.1f, 0.08f, 0.06f),
+                    Beard = true, BeardColor = new Color(0.12f, 0.1f, 0.08f), Top = new Color(0.1f, 0.14f, 0.28f), Collar = new Color(0.9f, 0.9f, 0.85f),
+                    Pants = new Color(0.08f, 0.1f, 0.2f), Shoes = new Color(0.05f, 0.05f, 0.05f), Cap = true,
+                }, World.Cordon.OfficerSpot, World.Cordon.OfficerYaw, people);
+                cop.Rescuable = false;
+                cop.Voice = "polizist";
+                cop.Greeting = () => "Stop. Here it ends. Nobody goes past this barrier, on foot, by bike, by bus. Turn around, please.";
+                cop.Options.Add(new DialogueOption("Why can't we go through? The runners did.", () =>
+                    "Those were the last ones. Markgrafendamm is breaking, the Ringbahn bridge is closed. Ten minutes from now the street behind me is a river. I'm not sending anyone into that.", null, null, true));
+                cop.Options.Add(new DialogueOption("Then how do we get off Stralau?", () =>
+                    "By water. The THW ship waits at the Spree bend, east, past the end of the peninsula. Find a boat. People here have boats. Go!", null, null, true));
+                cop.Options.Add(new DialogueOption("Are you staying here?", () =>
+                    "Until they call me back. Then I go over the barrier last. Go now, and close the gate behind you. That was a joke. Go.", null, null, true));
             }
 
             // ---- Radladen.: the owner gives every bike away, there is no tomorrow to sell them
@@ -1252,6 +1274,7 @@ namespace Stralau.Gameplay
             foreach (var t in World.TvNews.Lines) Audio.Voice.Want("tv_news", t);
             foreach (var t in Passerby.RunnerLinesM) Audio.Voice.Want("runner_m", t);
             foreach (var t in Passerby.RunnerLinesF) Audio.Voice.Want("runner_f", t);
+            StreetFamilies.WantVoiceLines();
 
             void Everyone()
             {

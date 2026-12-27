@@ -133,7 +133,7 @@ namespace Stralau.World
                 default:
                     // a planted (green) roof when the facade gives a green roof colour, else the plain roofing
                     bool green = !string.IsNullOrEmpty(f.roofColour) && roofC.g > roofC.r * 1.1f && roofC.g > roofC.b * 1.1f;
-                    mb.Polygon(green ? Mats.Colored(roofC, 0.02f) : Mats.Roof, poly, top + 0.12f, true);
+                    foreach (var rp in SecretParties.RoofPieces(f.id, poly)) mb.Polygon(green ? Mats.Colored(roofC, 0.02f) : Mats.Roof, rp, top + 0.12f, true);   // a party stairwell comes up through it
                     if (f.penthouse) Penthouse(mb, box, top + 0.12f, sh, wallC, frameC);
                     if (f.canopy) Canopy(mb, box, top + 0.12f + (f.penthouse && box.L >= 9f && box.W >= 8f ? sh - 0.2f : 0f));
                     break;
@@ -266,7 +266,8 @@ namespace Stralau.World
                 }
                 // a shop's door and windows cut into the ground floor
                 float o0 = 0, o1 = 0, openTop = 0;
-                bool shopEdge = Shops.Opening(wallId, a, b, out o0, out o1, out openTop) && y0 < openTop - 0.01f;
+                // (or a secret party's street door)
+                bool shopEdge = (Shops.Opening(wallId, a, b, out o0, out o1, out openTop) || SecretParties.Opening(wallId, a, b, out o0, out o1, out openTop) || ChurchInterior.Opening(a, b, out o0, out o1, out openTop)) && y0 < openTop - 0.01f;
                 if (shopEdge) { cuts.Add(o0); cuts.Add(o1); cuts.Sort(); }
                 int bays = Mathf.Max(1, Mathf.RoundToInt(len / bay));
                 for (int s = 0; s + 1 < cuts.Count; s++)
@@ -299,7 +300,7 @@ namespace Stralau.World
         {
             int n = poly.Count;
             var dark = Mats.Colored(new Color(0.3f, 0.3f, 0.31f), 0.1f);
-            mb.Polygon(dark, poly, y1, false);
+            foreach (var rp in SecretParties.RoofPieces(wallId, poly)) mb.Polygon(dark, rp, y1, false);
             mb.Polygon(Mats.Concrete, poly, y0 + 0.01f, true);
             for (int k = 0; k < n; k++)
             {
@@ -843,6 +844,7 @@ namespace Stralau.World
             float ts = Mathf.Min(5.6f, b.W * 1.2f);
             Vector2 tc = b.c + west * (b.L - ts / 2);
             TowerCentre = tc; TowerWest = west; TowerSize = ts; TowerGround = ground; HasChurch = true;
+            ChurchInterior.Plan(poly, b.c, west, b.L, ts, ground); wallId = f.id;   // the walk-in interior (World/ChurchInterior.cs)
 
             // the nave is the footprint east of the tower
             var navePoly = ClipHalfPlane(poly, b.c + west * (b.L - ts + 0.05f), -west);
@@ -884,7 +886,7 @@ namespace Stralau.World
             var render = Mats.Colored(new Color(0.94f, 0.93f, 0.9f), 0.08f);
             var dark = Mats.Colored(new Color(0.1f, 0.1f, 0.1f), 0.2f);
             float s1 = ground + 9f, s2 = ground + 15.5f, s3 = ground + 21f, apex = s3 + 18f;
-            TowerBox(mb, tc, west, ts / 2, baseY, s3, render);
+            ChurchInterior.TowerShell(mb, tc, west, ts / 2, baseY, s3, render);   // as TowerBox, with the west door and the arch open
             foreach (var y in new[] { s1, s2, s3 }) Band(mb, Square(tc, west, ts / 2), y - 0.12f, y + 0.12f, render, 0.14f);
             Band(mb, Square(tc, west, ts / 2), s3 - 0.1f, s3 + 0.35f, render, 0.28f);
             foreach (var dir in new[] { west, -west, side, -side })

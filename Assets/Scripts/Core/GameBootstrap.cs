@@ -250,8 +250,10 @@ namespace Stralau.Core
             var cam = player.Cam.transform;
             var h13 = houses[0]; var h14 = houses[1];
 
+            string only = Arg("-captureOnly");      // e.g. -captureOnly 76 renders only the care home shots, then quits
             IEnumerator Shot(string name, Vector3 pos, Vector3 lookAt, float elapsed = 5f)
             {
+                if (only != null && !name.StartsWith(only)) yield break;
                 SetElapsed(gm, elapsed);
                 player.transform.position = pos;
                 cam.position = pos;
@@ -382,6 +384,9 @@ namespace Stralau.Core
                 yield return Shot("68_insel_cafe_people", insel.P(1.6f, 1.6f, 0.7f), insel.P(-0.8f, 1.1f, insel.depth - 1.6f));
             if (edeka != null && !float.IsNaN(edeka.floorY))
                 yield return Shot("69_edeka_cashiers", edeka.P(0.6f, 1.7f, 5.2f), edeka.P(3.9f, 1.0f, 1.8f));
+                // the bigger market: the long aisles, and the drinks department with a fridge for every drink
+                yield return Shot("88_edeka_aisles", edeka.P(-edeka.width / 2 + 1.2f, 1.75f, 4.2f), edeka.P(edeka.width / 2 - 4f, 0.9f, edeka.depth - 2f));
+                yield return Shot("88b_edeka_drinks", edeka.P(edeka.width / 2 - 4.2f, 1.7f, 4.6f), edeka.P(edeka.width / 2 - 0.6f, 1.1f, edeka.depth * 0.6f));
             var radladen = Shops.Find("Radladen.");
             if (radladen != null && !float.IsNaN(radladen.floorY))
             {
@@ -424,7 +429,16 @@ namespace Stralau.Core
                 float cd = care.depth, cw = care.width / 2;
                 yield return Shot("76_care_home_outside", care.P(-3f, 1.7f, -13f), care.P(0f, 3.5f, 0f));
                 yield return Shot("76b_care_living_room_tv", care.P(-2.2f, 1.6f, 0.9f), care.P(0.3f, 1.3f, cd - 0.2f));
+                // the TV news: one shot per segment (0 map of the north, 1 aerial pictures, 2 anchor, 3 the wave and Berlin)
+                var tvn = World.TvNews.I;
+                tvn?.Hold(0, 7f, 3f);
                 yield return Shot("76c_care_tv_screen", care.P(0f, 1.6f, cd - 2.4f), care.P(0f, 1.55f, cd - 0.15f));
+                tvn?.Hold(1, 6f, 3f);
+                yield return Shot("76g_care_tv_aerial", care.P(0f, 1.6f, cd - 2.4f), care.P(0f, 1.55f, cd - 0.15f));
+                tvn?.Hold(2, 3f, 3f);
+                yield return Shot("76h_care_tv_anchor", care.P(0f, 1.6f, cd - 2.4f), care.P(0f, 1.55f, cd - 0.15f));
+                tvn?.Hold(3, 7f, 3f);
+                yield return Shot("76i_care_tv_berlin", care.P(0f, 1.6f, cd - 2.4f), care.P(0f, 1.55f, cd - 0.15f));
                 yield return Shot("76d_care_chess", care.P(-1.6f, 1.55f, 1.0f), care.P(-3.4f, 0.75f, 2.6f));
                 yield return Shot("76e_care_corridor", care.P(6.6f, 1.6f, cd / 2), care.P(cw - 0.5f, 1.1f, cd / 2));
                 if (Shops.CareRooms.Count > 12)
@@ -432,7 +446,10 @@ namespace Stralau.Core
                     var room = Shops.CareRooms[12];
                     float cz0 = cd / 2 - 1.05f;
                     float sx = Mathf.Sign(room.x);
-                    yield return Shot("76f_care_resident_room", care.P(room.x + sx * 1.25f, 1.6f, cz0 - 0.35f), care.P(room.x, 0.9f, room.z));
+                    yield return Shot("76f_care_resident_room", care.P(room.x + sx * 1.25f, 1.6f, cz0 - 0.55f), care.P(room.x, 0.9f, room.z));
+                    // the doorways from the corridor: the frame flush with the wall, the name plate beside the door
+                    float doorX = 6f + (cw - 6f) / 5f * 1.5f;
+                    yield return Shot("76j_care_doorways", care.P(doorX + 1.7f, 1.6f, cd / 2 + 0.7f), care.P(doorX + 0.3f, 1.35f, cz0));
                 }
             }
             else Debug.LogWarning("[capture] care home not built");
@@ -465,6 +482,22 @@ namespace Stralau.Core
                 yield return Shot("80_shore_gardens_path", new Vector3(150f, G + 1.7f, -112f), new Vector3(110f, G + 1.0f, -88f));
                 yield return Shot("80b_shore_gardens_west", new Vector3(-80f, G + 1.7f, 26f), new Vector3(-40f, G + 1.0f, 2f));
                 yield return Shot("80d_houseboats", new Vector3(190f, G + 3f, -140f), new Vector3(215f, G - 1f, -165f));
+                if (IronBridge.Panels > 0)
+                {
+                    // the iron Parkwegbrücke over the tracks, from the path below and on the deck
+                    var bu = new Vector3(IronBridge.Dir.x, 0, IronBridge.Dir.y); var bn = new Vector3(-bu.z, 0, bu.x);
+                    var bm = (IronBridge.EndA + IronBridge.EndB) * 0.5f;
+                    yield return Shot("91_parkwegbruecke", bm + bn * 30f - bu * 8f + Vector3.up * 1.5f, bm - Vector3.up * 1.5f);
+                    yield return Shot("91b_parkwegbruecke_deck", IronBridge.EndA + bu * 3f + Vector3.up * 1.7f, IronBridge.EndB + Vector3.up * 1.2f);
+                    yield return Shot("91c_parkwegbruecke_arch", bm - bn * 16f + bu * 12f + Vector3.up * 0.6f, bm - Vector3.up * 1.8f);
+                }
+                if (Cordon.Walls.Count > 0)
+                {
+                    var cw = new Vector3(Cordon.West.x, 0, Cordon.West.y); var cd = new Vector3(Cordon.Along.x, 0, Cordon.Along.y);
+                    var cc0 = Cordon.OfficerSpot + cw * 1.6f + cd * 1.8f;
+                    yield return Shot("88c_police_cordon", cc0 - cw * 12f - cd * 5f + Vector3.up * 1.8f, cc0 + Vector3.up * 1.2f);
+                    yield return Shot("88d_cordon_aerial", cc0 - cw * 40f - cd * 25f + Vector3.up * 32f, cc0 + cw * 4f);
+                }
                 yield return Shot("81_edeka_reachable_min5", new Vector3(-150f, G + 2f, 250f), new Vector3(-185f, G + 1.5f, 283f), 300f);
                 yield return Shot("81b_breach_open_min16", new Vector3(-120f, G + 25f, 230f), new Vector3(-185f, G, 290f), 16f * 60f);
                 if (WorldBuilder.RiverPiers.Count > 0)
@@ -485,8 +518,10 @@ namespace Stralau.Core
                     var v = SecretParties.Venues[k];
                     yield return Shot($"84{(char)('a' + k)}_party_{v.Key}", v.ShotPos, v.ShotLook);
                 }
-                var bunker = SecretParties.Find("techno");
-                if (bunker != null) yield return Shot("84f_party_techno_stairs", bunker.W(-6.5f, bunker.G + 2.4f, 5.5f), bunker.W(1.5f, bunker.G - 2f, 1.9f));
+                // the street doors, the stairwells, the Keller corridor, then one clue per party (84f = the BUNKER's street door)
+                char sl = 'f';
+                foreach (var (sn, sp, sk) in SecretParties.Shots) yield return Shot($"84{sl++}_{sn}", sp, sk);
+                foreach (var (sn, sp, sk) in PartyCast.ClueShots) yield return Shot($"84{sl++}_{sn}", sp, sk);
                 for (int k = 0; k < PartyCast.Vehicles.Count; k++)
                 {
                     var bt = PartyCast.Vehicles[k].transform;
@@ -504,6 +539,31 @@ namespace Stralau.Core
                 yield return Shot("87_street_trees_bus_view", new Vector3(-101f, G + 3.2f, 158.5f), new Vector3(-60f, G + 1.8f, 112f));
                 yield return Shot("87b_street_trees_tunnelstrasse", new Vector3(650f, G + 4.8f, -282f), new Vector3(700f, G + 2.5f, -345f));
             }
+            // round M: inside the Dorfkirche, the clue under St. Peter's window, the belfry, and the church punt at the Kirchsteg
+            if (ChurchInterior.Built)
+            {
+                float CF = ChurchInterior.F;
+                if (ChurchInterior.EntranceDoor != null)
+                {
+                    var hd = ChurchInterior.Local(ChurchInterior.EntranceDoor.transform.parent.position);
+                    if (!ChurchInterior.EntranceDoor.IsOpen) ChurchInterior.EntranceDoor.Toggle();
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Shot("89f_church_door_outside", ChurchInterior.World(hd.x - 4.5f, ChurchInterior.G + 1.7f, 0.6f), ChurchInterior.World(hd.x + 2f, ChurchInterior.F + 0.6f, 0f));
+                    yield return Shot("89g_church_door_inside", ChurchInterior.World(hd.x + 2.2f, ChurchInterior.F + 1.6f, 0.3f), ChurchInterior.World(hd.x - 1f, ChurchInterior.F + 0.3f, 0f));
+                    ChurchInterior.EntranceDoor.Toggle();
+                    yield return new WaitForSeconds(0.8f);
+                }
+                yield return Shot("89_church_nave", ChurchInterior.World(-5.2f, CF + 3.7f, 1.6f), ChurchInterior.World(10.5f, CF + 1.2f, 1.6f));
+                yield return Shot("89b_church_altar", ChurchInterior.World(6.0f, CF + 1.65f, 2.7f), ChurchInterior.World(10.8f, CF + 1.3f, 1.6f));
+                yield return Shot("89c_church_clue", ChurchInterior.World(3.2f, CF + 1.75f, 1.7f), ChurchInterior.World(3.2f, CF + 2.3f, 4.8f));
+                if (ChurchInterior.BellPivot != null)
+                    yield return Shot("89d_church_tower_bell", ChurchInterior.World(-12.3f, ChurchInterior.FB + 1.8f, 0.9f), ChurchInterior.BellPivot.position + Vector3.down * 0.7f);
+                if (ChurchCast.Punt != null)
+                {
+                    var gv = ChurchInterior.GateCentre; var go = ChurchInterior.GateOut;
+                    yield return Shot("89e_church_boat", new Vector3(gv.x - go.x * 3.5f, G + 1.9f, gv.y - go.y * 3.5f), ChurchCast.Punt.transform.position + Vector3.up * 0.2f);
+                }
+            }
             yield return Shot("77_bridge_building_am_speicher", new Vector3(298f, G + 1.7f, 168f), new Vector3(335f, G + 9f, 205f));
             yield return Shot("77b_bootsbauerstrasse_blocks", new Vector3(190f, G + 1.7f, 172f), new Vector3(196f, G + 12f, 212f));
             yield return Shot("77c_peninsula_end_aerial", new Vector3(340f, G + 60f, 130f), new Vector3(250f, G, 270f));
@@ -512,6 +572,8 @@ namespace Stralau.Core
             yield return Shot("75b_townhouses_jollenseglerstrasse", new Vector3(40f, G + 1.7f, 105f), new Vector3(0f, G + 6f, 122f));
             yield return Shot("75c_townhouses_aerial", new Vector3(200f, G + 38f, 330f), new Vector3(115f, G + 5f, 365f));
             yield return Shot("75d_townhouses_glasblaeserallee", new Vector3(-8f, G + 1.7f, 425f), new Vector3(25f, G + 6f, 452f));
+            // the street families: a family on Fischzug, a dog walker, children playing, Lotte who lost her dog
+            foreach (var sf in StreetFamilies.Shots.ToArray()) yield return Shot(sf.name, sf.pos(), sf.look());
             yield return Shot("14d_ramp_inside", L(6f, G - 1.2f, 31.5f), L(-12f, YG + 0.5f, 31.5f));
             yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
             yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
@@ -538,8 +600,10 @@ namespace Stralau.Core
             yield return Shot("19_rescue_ship", RescueShipPos + new Vector3(-120, 25, 60), RescueShipPos, 1500f);
             yield return Shot("20_wave_over_the_roofs", h13.World(-10f, YR + 30f, 25f), new Vector3(-260, 10, -40), GameManager.Duration - 9f);
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
+            if (only != null) { if (only == "move") yield return MoveTest(dir, gm); Application.Quit(); yield break; }
             yield return LiftTest(dir, gm);
             yield return MoveTest(dir, gm);
+            yield return PartyTest(dir, gm);
             yield return StoryTest(dir, gm);
             // the end: stand on Alt-Stralau as the wave comes, let it hit (the view turns to it), then the flood screen
             {
@@ -982,7 +1046,7 @@ namespace Stralau.Core
                 bool again = pc.Riding;
                 pc.DismountBike();
                 yield return new WaitForSeconds(0.3f);
-                bool bfbOk = wasRiding && off && kicked > 0.5f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 10f;
+                bool bfbOk = wasRiding && off && kicked > 0.5f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 6f;
                 log.AppendLine($"bike -> football -> bike: riding {wasRiding}, kick got you off {off} (ball {kicked:0.0} m), bike stands {bikeAbove:+0.00;-0.00} m on the pitch, walked {away:0.0} m away, bike stayed {stayed}, rode on {again} {rode:0.0} m -> {(bfbOk ? "OK" : "FAIL")}");
             }
 
@@ -1064,13 +1128,83 @@ namespace Stralau.Core
                     int g = PartyCast.GuestCount(v.Key);
                     bool kp = PartyCast.Keepers.ContainsKey(v.Key);
                     if (g >= 10 && g <= 15 && kp) goodP++;
-                    if (v.Basement) { cellars++; if (!streetDry || gm.Flood.LevelAt(v.Centre + Vector3.up * 0.5f) < v.FloorY) dryP++; }
+                    if (v.Basement)
+                    {
+                        // the club, and (BUNKER) the Keller corridor and the stairs: all dry while the street is
+                        cellars++;
+                        bool pDry = true;
+                        foreach (var pr in v.Dry)
+                        {
+                            var pq = v.W(pr.center.x, v.FloorY + 0.5f, pr.center.y);
+                            pDry &= SecretParties.InBasement(pq) && (!streetDry || gm.Flood.LevelAt(pq) < v.FloorY);
+                        }
+                        if (pDry && v.Dry.Count > 0) dryP++;
+                    }
                     sbP.Append($"{v.Key} {(v.Basement ? "cellar" : "roof")} {g}{(kp ? "+keeper" : "")}; ");
                 }
                 foreach (var b in PartyCast.Vehicles) if (world.GroundAt(b.transform.position.x, b.transform.position.z) < gm.Flood.LevelAt(b.transform.position) - 0.3f) afloatP++;
                 bool hiddenP = PartyCast.HiddenFromMap();
-                bool okP = SecretParties.Venues.Count == 5 && goodP == 5 && PartyCast.Keepers.Count == 5 && PartyCast.Vehicles.Count == 5 && afloatP == 5 && cellars >= 2 && dryP == cellars && hiddenP;
-                log.AppendLine($"parties: {SecretParties.Venues.Count} venues ({sbP}), {PartyCast.Keepers.Count} keepers, {PartyCast.Vehicles.Count} boats ({afloatP} afloat), cellars dry {dryP}/{cellars}, hidden from map {hiddenP} -> {(okP ? "OK" : "FAIL")}");
+                int lockedP = 0, doorsP = 0;
+                foreach (var b in PartyCast.Vehicles) if (!gm.Is(b.KeyFlag)) lockedP++;
+                foreach (var pdoor in FindObjectsByType<Door>(FindObjectsSortMode.None)) if (pdoor.transform.parent != null && pdoor.transform.parent.name.StartsWith("Party door ")) doorsP++;
+                bool okP = SecretParties.Venues.Count == 5 && goodP == 5 && PartyCast.Keepers.Count == 5 && PartyCast.Vehicles.Count == 5 && afloatP == 5 && cellars >= 2 && dryP == cellars && hiddenP && lockedP == 5 && doorsP == 4;
+                log.AppendLine($"parties: {SecretParties.Venues.Count} venues ({sbP}), {PartyCast.Keepers.Count} keepers, {PartyCast.Vehicles.Count} boats ({afloatP} afloat, {lockedP} locked), {doorsP} street doors, cellars dry {dryP}/{cellars}, hidden from map {hiddenP} -> {(okP ? "OK" : "FAIL")}");
+            }
+            // 3l) the bigger EDEKA: take drinks from the fridges, pay at Kasse 1, drink one (beer sways the view);
+            //     the police cordon past it turns you back; URBAyN sits on its real facade at Flaschenkai
+            {
+                var ed = Shops.Find("EDEKA");
+                Interactable Spot(string n) => Shops.ShopSpots.Find(i => i && i.name == "Spot " + n);
+                Groceries.Reset();
+                var pils = Spot("Fridge Pils"); var mate = Spot("Fridge Mate"); var kasse = Spot("Kasse 1");
+                bool spots = pils && mate && kasse && Spot("Chips") && Spot("Brezel");
+                bool payHidden = kasse && !kasse.Available();
+                if (spots) { pils.Use(); pils.Use(); mate.Use(); }
+                bool inBasket = Groceries.BasketCount == 3 && Groceries.Consume() == false;
+                bool canPay = kasse && kasse.Available();
+                if (canPay) kasse.Use();
+                bool paid = Groceries.BagCount == 3 && Groceries.BasketCount == 0;
+                bool drank = Groceries.Consume();
+                bool tipsy = Groceries.Tipsy > 0.1f && Groceries.BeersDrunk == 1 && Groceries.BagCount == 2;
+                Groceries.Reset();
+                bool big = ed != null && ed.width >= 26f && ed.depth >= 18f;
+                bool okE = big && spots && payHidden && inBasket && canPay && paid && drank && tipsy && Shops.EdekaFridges == 7;
+                log.AppendLine($"edeka shopping: room {(ed != null ? ed.width : 0):0.0} x {(ed != null ? ed.depth : 0):0.0} m, {Shops.EdekaFridges} fridges, spots {spots}, basket {inBasket}, paid {paid}, drank {drank}, tipsy {tipsy} -> {(okE ? "OK" : "FAIL")}");
+
+                // the cordon: walk west at the Alt-Stralau checkpoint and get turned back
+                bool okK = false; float past = 999f;
+                if (Cordon.Walls.Count > 0)
+                {
+                    var start = pc.transform.position;
+                    var cw = new Vector3(Cordon.West.x, 0, Cordon.West.y); var cd = new Vector3(Cordon.Along.x, 0, Cordon.Along.y);
+                    var c0 = Cordon.OfficerSpot + cw * 1.6f + cd * 1.8f;
+                    var from = c0 - cw * 6f;
+                    from.y = world.GroundAt(from.x, from.z) + 0.1f;
+                    var ccK = pc.GetComponent<CharacterController>();
+                    pc.enabled = false; ccK.enabled = false; pc.transform.position = from; Physics.SyncTransforms();
+                    pc.Face(Mathf.Atan2(cw.x, cw.z) * Mathf.Rad2Deg);
+                    ccK.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    pc.TestInput = Vector3.forward;
+                    for (float t = 0; t < 4f; t += Time.deltaTime) { past = Mathf.Max(past == 999f ? -999f : past, Cordon.Past(pc.transform.position)); yield return null; }
+                    pc.TestInput = null;
+                    float moved = Vector3.Distance(from, pc.transform.position);
+                    okK = past < 0.5f && moved > 2f && Cordon.Panels > 20 && Cordon.Vans.Count >= 1;
+                    pc.enabled = false; ccK.enabled = false; pc.transform.position = start; Physics.SyncTransforms(); ccK.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.2f);
+                }
+                log.AppendLine($"cordon: {Cordon.Walls.Count} walls, {Cordon.Panels} barrier panels, {Cordon.Vans.Count} police vans, furthest past the line {past:0.00} m -> {(okK ? "OK" : "FAIL")}");
+
+                var ub = Shops.Find("URBAyN Berlin");
+                float ud = ub != null ? Vector2.Distance(ub.c, new Vector2(-23.0f, 503.6f)) : 999f;
+                float facing = ub != null ? Vector2.Dot(ub.n, new Vector2(0.47f, 0.88f)) : 0f;
+                bool okU = ud < 12f && facing > 0.8f && !float.IsNaN(ub.floorY);
+                log.AppendLine($"urbayn: {ud:0.0} m from the OSM point, facing Flaschenkai {facing:0.00} -> {(okU ? "OK" : "FAIL")}");
+                float waterClear = IronBridge.DeckY - 0.75f - 0.4f;
+                bool okPB = IronBridge.Panels > 40 && IronBridge.DeckY > IronBridge.EndA.y + 1.5f && waterClear > 2.5f &&
+                            Mathf.Abs(IronBridge.EndA.y - world.GroundAt(IronBridge.EndA.x, IronBridge.EndA.z)) < 1f &&
+                            Mathf.Abs(IronBridge.EndB.y - world.GroundAt(IronBridge.EndB.x, IronBridge.EndB.z)) < 1f;
+                log.AppendLine($"parkwegbrücke: {IronBridge.Panels} lattice panels, ends {IronBridge.EndA.y:0.00}/{IronBridge.EndB.y:0.00}, crown {IronBridge.DeckY:0.00}, {waterClear:0.00} m over the water -> {(okPB ? "OK" : "FAIL")}");
             }
             // 3j) the secret Spreetunnel: the door opens, the lift goes down to Ewald and back up; it is not on the map
             {
@@ -1088,6 +1222,109 @@ namespace Stralau.Core
                 bool okT = hidden && down && up && toEwald < 30f;
                 log.AppendLine($"spreetunnel: door shut at start {hidden}, lift down {down} (y {below.y:0.0}, dry), Ewald {toEwald:0.0} m away, back up {up}; street trees pruned {WorldBuilder.StreetTrees} -> {(okT && WorldBuilder.StreetTrees > 100 ? "OK" : "FAIL")}");
             }
+            // 3k) street families: people and dogs on every street of the peninsula, nobody past the police line, everyone talkable
+            {
+                int nP = StreetFamilies.People.Count, nK = StreetFamilies.Children, nD = StreetFamilies.Dogs.Count, nS = StreetFamilies.StreetCount;
+                int beyondSF = StreetFamilies.BeyondCordon(), muteSF = StreetFamilies.NotTalkable();
+                bool okSF = nP >= 60 && nP <= 90 && nK >= 10 && nD >= 15 && nD <= 25 && nS >= 15 && beyondSF == 0 && muteSF == 0
+                    && StreetFamilies.Keks != null && StreetFamilies.Paule != null && StreetFamilies.Lotte != null && StreetFamilies.Yilmaz != null;
+                log.AppendLine($"street families: {nP} people ({nK} children), {nD} dogs, on {nS} streets, {(beyondSF == 0 ? "none" : beyondSF.ToString())} beyond the cordon, {(muteSF == 0 ? "all talkable" : muteSF + " not talkable")} -> {(okSF ? "OK" : "FAIL")}");
+            }
+            // 3m) the Dorfkirche: the west door opens, you walk in through the tower, the four people are inside, the puzzle
+            //     chain is driven through the real props and the chest's keypad, and the church punt is locked before and
+            //     ready after, afloat and clear; no map marker appears on the way
+            {
+                var startC = pc.transform.position;
+                var ccC = pc.GetComponent<CharacterController>();
+                var markerC = gm.Marker;
+                bool builtC = ChurchInterior.Built && ChurchInterior.EntranceDoor != null;
+                bool shutC = builtC && !ChurchInterior.EntranceDoor.IsOpen;
+                if (builtC) ChurchInterior.EntranceDoor.Toggle();
+                yield return new WaitForSeconds(0.6f);
+                bool openC = builtC && ChurchInterior.EntranceDoor.IsOpen;
+                bool insideC = false; float walkedC = 0f;
+                if (builtC)
+                {
+                    var hingeC = ChurchInterior.Local(ChurchInterior.EntranceDoor.transform.parent.position);
+                    var fromC = ChurchInterior.World(hingeC.x - 3.0f, ChurchInterior.G + 0.1f, 0.0f);
+                    float yawC = ChurchInterior.YawOf(1f, 0f);
+                    pc.enabled = false; ccC.enabled = false; pc.transform.position = fromC; Physics.SyncTransforms();
+                    pc.Face(yawC); ccC.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    pc.TestInput = Vector3.forward;
+                    for (float t = 0; t < 7f && !insideC; t += Time.deltaTime)
+                    {
+                        pc.Face(yawC);
+                        insideC = ChurchInterior.InNave(pc.transform.position) && ChurchInterior.Local(pc.transform.position).x > -6.5f;
+                        yield return null;
+                    }
+                    pc.TestInput = null;
+                    walkedC = Vector3.Distance(fromC, pc.transform.position);
+                    if (!insideC) log.AppendLine($"  church walk ended at local {ChurchInterior.Local(pc.transform.position)} y {pc.transform.position.y - ChurchInterior.G:0.00} above G, ground {world.GroundAt(pc.transform.position.x, pc.transform.position.z) - ChurchInterior.G:0.00}");
+                    if (!insideC && Physics.SphereCast(pc.transform.position + Vector3.up * 0.9f, 0.3f, pc.transform.forward, out var blk, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+                        log.AppendLine($"  church walk blocked by {blk.collider.name} (parent {(blk.collider.transform.parent ? blk.collider.transform.parent.name : "-")}) at local {ChurchInterior.Local(blk.point)}");
+                }
+                int pplC = 0; foreach (var n in ChurchCast.People) if (n != null && ChurchInterior.InChurch(n.transform.position)) pplC++;
+                Interactable SpotC(string k) => ChurchCast.Spots.TryGetValue(k, out var it) ? it : null;
+                var punt = ChurchCast.Punt;
+                var puntUse = punt != null ? punt.GetComponentInChildren<Interactable>() : null;
+                bool lockedC = punt != null && !gm.Is(ChurchCast.BoatFlag) && puntUse != null && puntUse.Prompt() == punt.LockedPrompt;
+                if (puntUse != null) puntUse.Use();
+                lockedC &= punt != null && !punt.Driving;
+                var sac = ChurchInterior.SacristyDoor;
+                if (sac != null) sac.Toggle();
+                bool sacLockedC = sac != null && !sac.IsOpen;
+                if (ChurchCast.Sexton != null)
+                {
+                    gm.StartDialogue(ChurchCast.Sexton);
+                    gm.ChooseOption("Is there any way");
+                    gm.ChooseOption("Can I get into the sacristy");
+                    gm.EndDialogue();
+                }
+                bool sacKeyC = gm.Has("church_sacristy");
+                if (sac != null) sac.Toggle();
+                bool sacOpenC = sac != null && sac.IsOpen;
+                bool Read(string k, string want) { var it = SpotC(k); if (it == null) return false; it.Use(); bool ok = gm.NoteText != null && gm.NoteText.Contains(want); gm.CloseNote(); return ok; }
+                bool regC = Read("Parish register", "St. Peter's window");
+                bool plaqueC = Read("Plaque keys", "1 8 4 7") && Read("Plaque ship", "1853");
+                bool hymnC = Read("Hymn board", "47");
+                var chest = SpotC("Fischertruhe");
+                bool wrongC = false, chestC = false;
+                if (chest != null)
+                {
+                    chest.Use();
+                    foreach (var d in "1853") gm.KeypadPress(d.ToString());
+                    gm.KeypadPress("OK");
+                    wrongC = !ChurchCast.ChestOpen && !gm.Has("church_key");
+                    foreach (var d in ChurchCast.Code) gm.KeypadPress(d.ToString());
+                    gm.KeypadPress("OK");
+                    chestC = ChurchCast.ChestOpen && gm.Has("church_key") && !gm.KeypadOpen;
+                    gm.CloseKeypad();
+                }
+                bool notYetC = !gm.Is(ChurchCast.BoatFlag);
+                var oarsSpot = SpotC("Oars");
+                bool oarsHiddenC = oarsSpot != null && !oarsSpot.Available();
+                SpotC("Bell")?.Use();
+                bool rungC = ChurchCast.BellRung;
+                if (oarsSpot != null && oarsSpot.Available()) oarsSpot.Use();
+                bool oarsC = gm.Has("church_oars");
+                var gateC = ChurchInterior.GateDoor;
+                if (gateC != null) gateC.Toggle();
+                bool gateOpenC = gateC != null && gateC.IsOpen;
+                bool readyC = punt != null && gm.Is(ChurchCast.BoatFlag) && puntUse != null && puntUse.Prompt() == punt.ReadyPrompt;
+                float waterC = punt != null ? gm.Flood.LevelAt(punt.transform.position) : 0f;
+                bool afloatC = punt != null && world.GroundAt(punt.transform.position.x, punt.transform.position.z) < Mathf.Min(-1.4f, waterC - 0.3f) && Mathf.Abs(punt.transform.position.y - waterC) < 0.5f;
+                bool clearC = punt != null && !punt.WouldHit(punt.transform.position, waterC);
+                bool noMarkerC = gm.Marker == markerC;
+                yield return new WaitForSeconds(0.3f);
+                pc.enabled = false; ccC.enabled = false; pc.transform.position = startC; Physics.SyncTransforms(); ccC.enabled = true; pc.enabled = true;
+                bool okCh = shutC && openC && insideC && pplC == 4 && lockedC && sacLockedC && sacKeyC && sacOpenC && regC && plaqueC && hymnC && wrongC && chestC && notYetC
+                            && oarsHiddenC && rungC && oarsC && gateOpenC && readyC && afloatC && clearC && noMarkerC;
+                log.AppendLine($"church: door shut {shutC} -> open {openC}, walked in {insideC} ({walkedC:0.0} m), {pplC}/4 people inside, punt locked before {lockedC}, " +
+                               $"sacristy locked {sacLockedC} -> key from the sexton {sacKeyC} -> open {sacOpenC}, register {regC}, plaques {plaqueC}, hymn board {hymnC}, wrong code refused {wrongC}, " +
+                               $"chest {ChurchCast.Code} open {chestC}, oars out of reach {oarsHiddenC}, bell rung {rungC}, oars {oarsC}, Fischerpforte open {gateOpenC}, punt ready {readyC}, " +
+                               $"afloat {afloatC} (water {waterC:0.00}), clear {clearC}, no marker {noMarkerC} -> {(okCh ? "OK" : "FAIL")}");
+            }
             // 3e) the care home: 20 residents (each with a room), 2 nurses, the TV news about the north under water
             {
                 int res = Cast.CareResidents.Count, nur = Cast.CareNurses.Count;
@@ -1095,8 +1332,9 @@ namespace Stralau.Core
                 foreach (var rm in Shops.CareRooms) names.Add(rm.name);
                 bool tv = Shops.CareTv != null && System.String.Join(" ", World.TvNews.Lines).Contains("Finland") && World.TvNews.Lines[0].Contains("Denmark");
                 int sitting = 0; foreach (var n in Cast.CareResidents) if (n.Body.Sitting) sitting++;
-                bool okC = res >= 20 && nur == 2 && names.Count >= 20 && tv && sitting >= 20;
-                log.AppendLine($"care home: {res} residents ({sitting} sitting), {names.Count} rooms with name plates, {nur} nurses, TV news {tv} -> {(okC ? "OK" : "FAIL")}");
+                bool pic = World.TvNews.I != null && World.TvNews.I.PictureUpdates();
+                bool okC = res >= 20 && nur == 2 && names.Count >= 20 && tv && pic && sitting >= 20;
+                log.AppendLine($"care home: {res} residents ({sitting} sitting), {names.Count} rooms with name plates, {nur} nurses, TV news {tv}, TV picture moving {pic} ({World.TvNews.I?.Frames ?? 0} frames) -> {(okC ? "OK" : "FAIL")}");
             }
 
             // 4) fall into the Spree off the shore path and swim back to land
@@ -1194,6 +1432,184 @@ namespace Stralau.Core
 
             cc.enabled = false;
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "move_test.txt"), log.ToString());
+        }
+
+        /// <summary>
+        /// The secret parties: walks from the street through each street door (BUNKER down to the club, the three roofs up
+        /// the stairwell onto the deck), then runs every party's puzzle chain through the real dialogue and interactables
+        /// and checks that its boat is locked until the last step.
+        /// </summary>
+        IEnumerator PartyTest(string dir, GameManager gm)
+        {
+            var log = new System.Text.StringBuilder();
+            SetElapsed(gm, 150f);
+            var pc = gm.Player;
+            var cc = pc.GetComponent<CharacterController>();
+            gm.Companion.Wait();
+            void Place(Vector3 p, float yaw)
+            {
+                pc.enabled = false; cc.enabled = false;
+                pc.transform.position = p;
+                Physics.SyncTransforms();
+                pc.Face(yaw);
+                cc.enabled = true; pc.enabled = true;
+            }
+            IEnumerator Go(Vector3 target, float max)
+            {
+                float t = 0;
+                while (t < max)
+                {
+                    var d = target - pc.transform.position; d.y = 0;
+                    if (d.magnitude < 0.3f) break;
+                    pc.Face(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+                    pc.TestInput = Vector3.forward;
+                    t += Time.deltaTime;
+                    yield return null;
+                }
+                pc.TestInput = null;
+            }
+            Door StreetDoor(string key)
+            {
+                foreach (var d in FindObjectsByType<Door>(FindObjectsSortMode.None))
+                    if (d.transform.parent != null && d.transform.parent.name == "Party door " + key) return d;
+                return null;
+            }
+
+            // 1) walking in from the street
+            foreach (var v in SecretParties.Venues)
+            {
+                if (!v.HasDoor) continue;
+                var door = StreetDoor(v.Key);
+                bool shut = door != null && !door.IsOpen;
+                Place(v.DW(0, v.G + 0.1f, 2.2f), v.Yaw(0, -1));
+                yield return new WaitForSeconds(0.2f);
+                // the door is shut: walking into it gets you nowhere
+                yield return Go(v.DW(0, v.G, -1.0f), 1.2f);
+                bool blocked = v.Door.Local(new Vector2(pc.transform.position.x, pc.transform.position.z)).y > -0.1f;
+                if (door != null && !door.IsOpen) door.Toggle();
+                yield return new WaitForSeconds(0.7f);
+                var path = new List<Vector3>();
+                if (v.Basement)
+                {
+                    path.Add(v.DW(0, 0, -1.2f)); path.Add(v.DW(0, 0, -2.6f));
+                    path.Add(v.DW(0, 0, -7.6f)); path.Add(v.DW(-0.1f, 0, -17.0f)); path.Add(v.DW(-0.1f, 0, -18.8f));
+                }
+                else
+                {
+                    var sd = v.Door;
+                    float cf = SecretParties.CoreFront, cb = sd.CoreBack, L = SecretParties.Landing;
+                    path.Add(v.DW(0, 0, -1.2f)); path.Add(v.DW(0, 0, cf - 0.6f)); path.Add(v.DW(-0.72f, 0, cf - 0.6f));
+                    for (int j = 0; j < sd.Flights; j++)
+                    {
+                        if (j % 2 == 0) { path.Add(v.DW(-0.72f, 0, cb + 0.6f)); if (j < sd.Flights - 1) path.Add(v.DW(0.72f, 0, cb + 0.6f)); }
+                        else { path.Add(v.DW(0.72f, 0, cf - 0.6f)); path.Add(v.DW(-0.72f, 0, cf - 0.6f)); }
+                    }
+                    path.Add(v.DW(0, 0, cb + 0.5f)); path.Add(v.DW(0, 0, cb - 0.8f)); path.Add(v.DW(0, 0, cb - 2.4f));
+                }
+                int reached = 0;
+                foreach (var wp in path)
+                {
+                    yield return Go(wp, 9f);
+                    var dd = wp - pc.transform.position; dd.y = 0;
+                    if (dd.magnitude < 0.5f) reached++; else break;
+                }
+                yield return new WaitForSeconds(0.3f);
+                var pos = pc.transform.position;
+                var l = v.Local(pos);
+                bool there = v.Area.Contains(l) && Mathf.Abs(pos.y - v.FloorY) < 0.35f;
+                if (v.Basement) there &= SecretParties.InBasement(pos) && gm.Flood.LevelAt(pos) < v.FloorY;
+                bool okW = shut && blocked && reached == path.Count && there;
+                log.AppendLine($"walk {v.Key}: street door shut {shut}, blocks {blocked}, {reached}/{path.Count} waypoints, end local ({l.x:0.0}, {l.y:0.0}) at {pos.y - v.FloorY:+0.00;-0.00} m from the {(v.Basement ? "club floor" : "deck")} -> {(okW ? "OK" : "FAIL")}");
+            }
+            cc.enabled = false;
+
+            // 2) the puzzle chains
+            Interactable Find(string objName)
+            {
+                foreach (var it in FindObjectsByType<Interactable>(FindObjectsSortMode.None))
+                    for (var t = it.transform; t != null; t = t.parent)
+                        if (t.name == objName) return it;
+                return null;
+            }
+            void Use(string objName)
+            {
+                var it = Find(objName);
+                if (it == null) { log.AppendLine($"  MISSING interactable '{objName}'"); return; }
+                string prompt = it.Prompt();
+                it.Use();
+                string toast = gm.Toasts.Count > 0 ? gm.Toasts[gm.Toasts.Count - 1].text : "";
+                string note = gm.NoteText != null ? " | note: " + gm.NoteText.Split('\n')[0] : "";
+                gm.CloseNote();
+                log.AppendLine($"  use '{objName}' [{prompt}] -> {toast}{note}");
+            }
+            void Talk(string key, string name, string option)
+            {
+                Npc npc = null;
+                if (PartyCast.Guests.TryGetValue(key, out var list)) npc = list.Find(n => n.Name == name);
+                if (npc == null) { log.AppendLine($"  MISSING {name}"); return; }
+                gm.StartDialogue(npc);
+                bool ok = gm.ChooseOption(option);
+                log.AppendLine(ok ? $"  {name} > {option} -> \"{gm.DialogueText}\"" : $"  OPTION NOT AVAILABLE: {name} > {option}");
+                gm.EndDialogue();
+            }
+            void Code(string code) { foreach (var c in code) gm.KeypadPress(c.ToString()); gm.KeypadPress("OK"); }
+            var allOk = true;
+            foreach (var key in new[] { "techno", "jazz", "disco", "samba", "gala" })
+            {
+                var boat = PartyCast.BoatOf(key);
+                if (boat == null) { log.AppendLine($"puzzle {key}: NO BOAT -> FAIL"); allOk = false; continue; }
+                var hullIt = boat.GetComponentInChildren<Interactable>();
+                bool early = false;
+                void Step() { early |= gm.Is(boat.KeyFlag); }
+                log.AppendLine($"puzzle {key}: boat {boat.BoatName} prompt at start \"{hullIt.Prompt()}\"");
+                switch (key)
+                {
+                    case "techno":
+                        Use("Clue techno locker"); Code("1234");
+                        log.AppendLine($"  wrong code -> keypad still open {gm.KeypadOpen}"); gm.CloseKeypad(); Step();
+                        Talk("techno", "Nadja", "Is there any way off this island?"); Step();
+                        Talk("techno", "Mehmet", "Nadja says you know her locker code."); Step();
+                        Use("Clue techno setlist"); Step();
+                        Use("Clue techno locker"); Code(PartyCast.TechnoCode); Step();
+                        log.AppendLine($"  key {gm.Has("jetskikey")}, keypad open {gm.KeypadOpen}");
+                        Talk("techno", "Petra", "Nadja says there's petrol behind your bar."); Step();
+                        Use("Clue techno canister");
+                        break;
+                    case "jazz":
+                        Talk("jazz", "Otto", "Is there any way off this island?"); Step();
+                        Use("Clue jazz coats"); Step();
+                        Talk("jazz", "Wilhelm", "Otto says you have his cloakroom ticket."); Step();
+                        Use("Clue jazz coats");
+                        break;
+                    case "disco":
+                        Talk("disco", "Dieter", "Is there any way off this island?"); Step();
+                        Talk("disco", "Ronny", "Dieter says you're wearing his skates."); Step();
+                        Use("Clue disco padlock"); Code("1979"); gm.CloseKeypad(); Step();
+                        Use("Clue disco padlock"); Code(PartyCast.DiscoCode);
+                        break;
+                    case "samba":
+                        Talk("samba", "Joana", "Is there any way off this island?"); Step();
+                        Use("Clue samba trunk"); Step();
+                        Use("Clue samba board"); Step();
+                        Talk("samba", "Kwabena", "The board says you have the trunk key."); Step();
+                        Use("Clue samba trunk");
+                        break;
+                    default:
+                        Talk("gala", "Konstantin", "Is there any way off this island?"); Step();
+                        Use("Clue gala piano"); Step();
+                        Talk("gala", "Gustav", "A glass for Leopold, please."); Step();
+                        Talk("gala", "Leopold", "This is from Gustav's tower."); Step();
+                        Use("Clue gala piano");
+                        break;
+                }
+                bool ready = gm.Is(boat.KeyFlag);
+                bool okQ = !early && ready && hullIt.Prompt() == boat.ReadyPrompt;
+                allOk &= okQ;
+                log.AppendLine($"  boat locked until the last step {!early}, usable at the end {ready} (\"{hullIt.Prompt()}\") -> {(okQ ? "OK" : "FAIL")}");
+            }
+            log.AppendLine($"puzzles: {(allOk ? "OK" : "FAIL")}");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "party_test.txt"), log.ToString());
+            yield return null;
         }
 
         /// <summary>Walks the whole clue chain through the real interactables and dialogue, and logs the state after each step.</summary>

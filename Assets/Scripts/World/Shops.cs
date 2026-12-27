@@ -31,11 +31,12 @@ namespace Stralau.World
         {
             ("Kap Frida", "cafe", new Vector2(-112.9f, 192.7f), 9f, 8f, "Alt-Stralau"),
             ("Insel Cafe", "bakery", new Vector2(-73.7f, 150.0f), 8f, 7f, "Alt-Stralau"),
-            ("EDEKA", "supermarket", new Vector2(-182.8f, 283.5f), 22f, 16f, "Alt-Stralau"),
+            ("EDEKA", "supermarket", new Vector2(-182.8f, 283.5f), 30f, 24f, "Alt-Stralau"),
             // the bike shop in the courtyard block Glasbläserallee 21-25 (OSM relation 11733012), shop window on Glasbläserallee
             ("Radladen.", "bikes", new Vector2(-25.9f, 430.8f), 18f, 10f, "Glasbläserallee"),
-            // the bar on the ground floor of Glasbläserallee 25, the block at the end of the street, windows to the water
-            ("URBAyN Berlin", "bar", new Vector2(-24f, 490f), 14f, 9f, "Glasbläserallee"),
+            // the bar on the ground floor of Glasbläserallee 25 (OSM node 9862655130, "Urbayn"): on the long north-east
+            // side of the block, facing Flaschenkai and the Rummelsburger See, near its west corner
+            ("URBAyN Berlin", "bar", new Vector2(-23.0f, 503.6f), 14f, 9f, "Flaschenkai"),
             // the care home Senioren- und Therapiezentrum Haus an der Spree, Bootsbauerstraße 17: living room + 20 rooms
             ("Haus an der Spree", "nursing", new Vector2(202.1f, 279.7f), 44f, 14f, "(garden path)"),   // the long garden front on the west side
         };
@@ -94,7 +95,7 @@ namespace Stralau.World
                 shop.depth = depth;
                 Vector2 kerb = shop.c + n * 2f;
                 shop.streetY = groundAt(kerb.x, kerb.y);
-                float open = spec.kind == "supermarket" ? Mathf.Min(12f, w) : spec.kind == "nursing" ? Mathf.Min(12f, w) : w;
+                float open = spec.kind == "supermarket" ? Mathf.Min(16f, w) : spec.kind == "nursing" ? Mathf.Min(12f, w) : w;
                 shop.t0 = (along - open / 2) / len;
                 shop.t1 = (along + open / 2) / len;
                 All.Add(shop);
@@ -152,6 +153,7 @@ namespace Stralau.World
         public static void Build(Transform root)
         {
             rng = new System.Random(66);
+            ShopSpots.Clear();
             foreach (var s in All)
             {
                 if (float.IsNaN(s.floorY)) continue;
@@ -711,9 +713,19 @@ namespace Stralau.World
                     {
                         FixBox(solid, wall, s, side * ra, side * (rc - 0.5f), 0, H, zc - 0.06f, zc + 0.06f);
                         FixBox(solid, wall, s, side * (rc + 0.5f), side * rb, 0, H, zc - 0.06f, zc + 0.06f);
-                        FixBox(solid, wall, s, side * (rc - 0.5f), side * (rc + 0.5f), 2.15f, H, zc - 0.06f, zc + 0.06f);
-                        FixBox(deco, wood, s, side * (rc - 0.55f), side * (rc - 0.5f), 0, 2.2f, zc - 0.08f, zc + 0.08f);
-                        FixBox(deco, wood, s, side * (rc + 0.5f), side * (rc + 0.55f), 0, 2.2f, zc - 0.08f, zc + 0.08f);
+                        FixBox(solid, wall, s, side * (rc - 0.5f), side * (rc + 0.5f), 2.1f, H, zc - 0.06f, zc + 0.06f);
+                        // the door frame lines the opening flush with both wall faces (jambs and head, so the
+                        // underside of the lintel is not a dark overhang), with a slim casing 1 cm proud of each face
+                        FixBox(deco, wood, s, side * (rc - 0.5f), side * (rc - 0.46f), 0, 2.1f, zc - 0.06f, zc + 0.06f);
+                        FixBox(deco, wood, s, side * (rc + 0.46f), side * (rc + 0.5f), 0, 2.1f, zc - 0.06f, zc + 0.06f);
+                        FixBox(deco, wood, s, side * (rc - 0.5f), side * (rc + 0.5f), 2.06f, 2.1f, zc - 0.06f, zc + 0.06f);
+                        foreach (var f in new[] { -1f, 1f })
+                        {
+                            float fz0 = zc + f * 0.06f, fz1 = zc + f * 0.07f;
+                            FixBox(deco, wood, s, side * (rc - 0.56f), side * (rc - 0.5f), 0, 2.16f, fz0, fz1);
+                            FixBox(deco, wood, s, side * (rc + 0.5f), side * (rc + 0.56f), 0, 2.16f, fz0, fz1);
+                            FixBox(deco, wood, s, side * (rc - 0.56f), side * (rc + 0.56f), 2.1f, 2.16f, fz0, fz1);
+                        }
                     }
                     // walls between the rooms
                     if (k > 0)
@@ -763,17 +775,25 @@ namespace Stralau.World
                         string who = Residents[idx];
                         CareRooms.Add((side * (ra + 0.75f), az, front, who));
                         float tz = zDoor + dir * 0.06f;                               // the corridor face of the wall
-                        FixBox(deco, white, s, side * (rc + 0.62f), side * (rc + 1.42f), 1.45f, 1.62f, tz, tz + dir * 0.02f);
-                        CareLabel(s, parent, $"{(side < 0 ? 1 : 2)}{k * 2 + (front ? 1 : 2):00}  {who}", side * (rc + 1.02f), 1.535f, tz + dir * 0.03f, 0.0026f, front);
+                        FixBox(deco, white, s, side * (rc + 0.62f), side * (rc + 0.98f), 1.43f, 1.61f, tz, tz + dir * 0.012f);   // a small plate beside the door
+                        CareLabel(s, parent, $"{(side < 0 ? 1 : 2)}{k * 2 + (front ? 1 : 2):00}\n{who}", side * (rc + 0.8f), 1.52f, tz + dir * 0.016f, 0.0052f, front);
                     }
                     // a ceiling light per room and in the corridor
                     FixBox(deco, Mats.LampOn, s, side * rc - 0.3f, side * rc + 0.3f, H - 0.03f, H, (cz0 + cz1) / 2 - 0.3f, (cz0 + cz1) / 2 + 0.3f);
                     FixBox(deco, Mats.LampOn, s, side * rc - 0.25f, side * rc + 0.25f, H - 0.03f, H, cz0 / 2 - 0.25f, cz0 / 2 + 0.25f);
                     FixBox(deco, Mats.LampOn, s, side * rc - 0.25f, side * rc + 0.25f, H - 0.03f, H, (cz1 + D) / 2 - 0.25f, (cz1 + D) / 2 + 0.25f);
                 }
-                // corridor handrails in wood on both walls
-                FixBox(deco, wood, s, side * lw, side * (w - 0.1f), 0.88f, 0.94f, cz0 + 0.06f, cz0 + 0.12f);
-                FixBox(deco, wood, s, side * lw, side * (w - 0.1f), 0.88f, 0.94f, cz1 - 0.12f, cz1 - 0.06f);
+                // corridor handrails in wood on both walls, broken at every door so nothing crosses a doorway
+                for (int k = 0; k < per; k++)
+                {
+                    float ra = lw + k * rw, rb = Mathf.Min(ra + rw, w - 0.1f), rc = (lw + k * rw + lw + (k + 1) * rw) / 2;
+                    foreach (var (x0r, x1r) in new[] { (ra + 0.1f, rc - 0.62f), (rc + 0.62f, rb - 0.1f) })
+                    {
+                        if (x1r - x0r < 0.2f) continue;
+                        FixBox(deco, wood, s, side * x0r, side * x1r, 0.88f, 0.94f, cz0 + 0.06f, cz0 + 0.12f);
+                        FixBox(deco, wood, s, side * x0r, side * x1r, 0.88f, 0.94f, cz1 - 0.12f, cz1 - 0.06f);
+                    }
+                }
                 var l = new GameObject("Corridor light").AddComponent<Light>();
                 l.transform.SetParent(parent, false);
                 l.type = LightType.Point; l.range = wing + 2f; l.intensity = 1.0f; l.color = new Color(1f, 0.93f, 0.82f); l.shadows = LightShadows.None;
@@ -861,6 +881,16 @@ namespace Stralau.World
             FixBox(deco, Mats.Colored(new Color(0.2f, 0.45f, 0.35f), 0.3f), s, -4.2f, 4.2f, H + 0.05f, H + 0.95f, -0.16f, -0.08f);
             Label(s, parent, "Haus an der Spree", 0, H + 0.62f, -0.18f, 0.03f, Color.white, true);
             Label(s, parent, "Senioren- und Therapiezentrum", 0, H + 0.25f, -0.18f, 0.014f, new Color(0.88f, 0.95f, 0.9f), true);
+            // the sign outside with depth-tested text, so it does not show through the walls into the rooms
+            foreach (var n in new[] { "Label Haus an der Spree", "Label Senioren- und Therapiezentrum" })
+                if (parent.Find(n) is Transform lt && lt.GetComponent<TextMesh>() is TextMesh ltm) CareText(ltm);
+        }
+
+        /// <summary>The project's depth-tested text material (the default font material draws through walls).</summary>
+        static void CareText(TextMesh tm)
+        {
+            var t = Resources.Load<Material>("Materials/Text");
+            if (t != null) tm.GetComponent<MeshRenderer>().sharedMaterial = new Material(t) { mainTexture = tm.font.material.mainTexture };
         }
 
         /// <summary>A wall across the shop (constant x) from z0 to z1.</summary>
@@ -877,6 +907,7 @@ namespace Stralau.World
             var tm = go.AddComponent<TextMesh>();
             tm.text = text; tm.characterSize = size; tm.fontSize = 64;
             tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = new Color(0.15f, 0.2f, 0.3f);
+            CareText(tm);
         }
 
         static void Storefront(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
@@ -1036,9 +1067,11 @@ namespace Stralau.World
 
             // four double-sided shelf gondolas, end caps in EDEKA yellow; some gaps where people grabbed everything
             float g0 = 5.0f, g1 = D - 2.5f;
-            for (int gi = 0; gi < 4; gi++)
+            float gl = -w + 3.5f, gr = w - 6.2f;
+            int gn = Mathf.Max(2, Mathf.FloorToInt((gr - gl) / 2.9f) + 1);
+            for (int gi = 0; gi < gn; gi++)
             {
-                float x = -w + 3.5f + gi * ((w * 2 - 7f) / 3f);
+                float x = gl + gi * ((gr - gl) / (gn - 1));
                 if (g1 - g0 < 2f) break;
                 FixBox(solid, shelfGrey, s, x - 0.5f, x + 0.5f, 0, 0.15f, g0, g1);
                 FixBox(solid, shelfGrey, s, x - 0.06f, x + 0.06f, 0, 1.9f, g0, g1);
@@ -1100,6 +1133,139 @@ namespace Stralau.World
                 FixBox(deco, Mats.Mesh, s, x - 0.28f, x + 0.28f, 0.3f, 1.0f, 0.4f, 1.3f);
                 FixBox(deco, Mats.Metal, s, x - 0.3f, x + 0.3f, 0, 0.08f, 0.4f, 1.3f);
             }
+            EdekaShopping(s, solid, deco, parent, gl, g0, g1);
+        }
+
+        /// <summary>
+        /// The drinks department along the right-hand wall (a lit glass-door fridge for each drink, beer crates stacked
+        /// in front), chips on the first end cap, Brezeln at Schäfer's, and Kasse 1 where you pay. See Gameplay/Groceries.
+        /// </summary>
+        static void EdekaShopping(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent, float firstGondola, float g0, float g1)
+        {
+            float w = s.width / 2, D = s.depth, H = s.height;
+            var white = Mats.Colored(new Color(0.93f, 0.93f, 0.93f), 0.3f);
+            var yellow = Mats.Colored(EdekaYellow, 0.3f);
+            var drinks = System.Array.FindAll(Gameplay.Groceries.Products, p => p.Bottle);
+            float f0 = 5.5f, f1 = D - 1.6f, len = (f1 - f0) / drinks.Length;
+            float fx = w - 0.9f;                                        // front of the fridge cabinet
+            FixBox(solid, white, s, fx, w - 0.02f, 0, 2.25f, f0 - 0.1f, f1 + 0.1f);
+            for (int i = 0; i < drinks.Length; i++)
+            {
+                var p = drinks[i];
+                float z0 = f0 + i * len, z1 = z0 + len;
+                var bottle = Mats.Colored(p.Color, 0.8f);
+                var cap = Mats.Colored(Color.Lerp(p.Color, Color.white, 0.5f), 0.5f);
+                // shelves full of bottles behind a lit glass door
+                FixBox(deco, Mats.LampOn, s, fx - 0.02f, fx, 2.1f, 2.2f, z0 + 0.05f, z1 - 0.05f);
+                for (int k = 0; k < 4; k++)
+                {
+                    float y = 0.25f + k * 0.48f;
+                    FixBox(deco, white, s, fx - 0.06f, fx + 0.05f, y - 0.03f, y, z0 + 0.06f, z1 - 0.06f);
+                    for (float z = z0 + 0.14f; z < z1 - 0.1f; z += 0.11f)
+                    {
+                        if (rng.NextDouble() < 0.12) continue;
+                        FixBox(deco, bottle, s, fx - 0.05f, fx + 0.02f, y, y + 0.24f, z - 0.035f, z + 0.035f);
+                        FixBox(deco, cap, s, fx - 0.03f, fx, y + 0.24f, y + 0.31f, z - 0.015f, z + 0.015f);
+                    }
+                }
+                FixBox(deco, Mats.Glass, s, fx - 0.1f, fx - 0.08f, 0.1f, 2.1f, z0 + 0.03f, z1 - 0.03f);
+                FixBox(deco, Mats.Metal, s, fx - 0.16f, fx - 0.1f, 0.9f, 1.4f, z1 - 0.2f, z1 - 0.15f);       // door handle
+                // price label on the fridge header
+                var lbl = Label2(s, parent, $"{p.Name}\n{Gameplay.Groceries.Euro(p.Price)}", fx - 0.12f, 2.42f, (z0 + z1) / 2, 0.016f, EdekaBlue);
+                lbl.transform.rotation = Quaternion.LookRotation(-new Vector3(-s.u.x, 0, -s.u.y));          // faces the aisle
+                FixBox(deco, yellow, s, fx - 0.11f, fx - 0.09f, 2.27f, 2.57f, z0 + 0.1f, z1 - 0.1f);
+                ShopSpot(s, parent, "Fridge " + p.Name, fx - 0.5f, 1.2f, (z0 + z1) / 2, 0.8f, 2.0f, len * 0.9f,
+                    () => $"Take a {p.Name} · {Gameplay.Groceries.Euro(p.Price)}", () => Gameplay.Groceries.Take(p));
+            }
+            // beer crates stacked in the drinks aisle: 20 bottles each, a few towers
+            float cx = w - 3.3f;
+            for (float z = g0 + 0.5f; z < g1 - 0.5f; z += 0.95f)
+            {
+                var p = drinks[rng.Next(4)];
+                var crate = Mats.Colored(Color.Lerp(p.Color, Color.black, 0.15f), 0.4f);
+                int n = 2 + rng.Next(4);
+                for (int k = 0; k < n; k++)
+                {
+                    float y = k * 0.31f;
+                    FixBox(k == 0 ? solid : deco, crate, s, cx - 0.2f, cx + 0.2f, y, y + 0.3f, z - 0.3f, z + 0.3f);
+                    FixBox(deco, Mats.Colored(new Color(0.9f, 0.9f, 0.85f), 0.4f), s, cx - 0.17f, cx + 0.17f, y + 0.3f, y + 0.31f, z - 0.27f, z + 0.27f);
+                }
+                if (n > 1) FixBox(solid, crate, s, cx - 0.2f, cx + 0.2f, 0.3f, n * 0.31f, z - 0.3f, z + 0.3f);
+            }
+            // hanging department signs
+            void Hanging(string text, float x, float z)
+            {
+                FixBox(deco, yellow, s, x - 1.3f, x + 1.3f, H - 0.75f, H - 0.35f, z - 0.02f, z + 0.02f);
+                FixBox(deco, Mats.Metal, s, x - 0.01f, x + 0.01f, H - 0.35f, H, z - 0.01f, z + 0.01f);
+                Label(s, parent, text, x, H - 0.55f, z - 0.04f, 0.022f, EdekaBlue, true);
+            }
+            Hanging("GETRÄNKE", w - 2.4f, 5.2f);
+            Hanging("OBST & GEMÜSE", -w + 3.4f, 1.2f);
+            Hanging("SÜSSWAREN · KNABBERN", firstGondola, g0 - 0.4f);
+            // chips piled on the first end cap
+            var chips = Gameplay.Groceries.Find("chips");
+            var bagM = Mats.Colored(chips.Color, 0.5f);
+            for (int k = 0; k < 3; k++)
+                for (float x = firstGondola - 0.42f; x < firstGondola + 0.42f; x += 0.21f)
+                    FixBox(deco, bagM, s, x - 0.09f, x + 0.09f, 0.25f + k * 0.45f, 0.55f + k * 0.45f, g0 - 0.22f, g0 - 0.1f);
+            ShopSpot(s, parent, "Chips", firstGondola, 1.0f, g0 - 0.45f, 1.1f, 1.8f, 0.5f,
+                () => $"Take Chips · {Gameplay.Groceries.Euro(chips.Price)}", () => Gameplay.Groceries.Take(chips));
+            // Brezeln at Schäfer's counter
+            var brezel = Gameplay.Groceries.Find("brezel");
+            ShopSpot(s, parent, "Brezel", -w + 1.7f, 1.2f, 2.6f, 0.6f, 0.6f, 3.6f,
+                () => $"Take a Brezel · {Gameplay.Groceries.Euro(brezel.Price)}", () => Gameplay.Groceries.Take(brezel));
+            // pay at Kasse 1
+            var pay = ShopSpot(s, parent, "Kasse 1", 2.4f, 1.0f, 3.0f, 0.9f, 0.6f, 2.0f,
+                () => $"Pay at Kasse 1 · {Gameplay.Groceries.BasketCount} item(s) · {Gameplay.Groceries.Euro(Gameplay.Groceries.BasketTotal)}", Gameplay.Groceries.Pay);
+            pay.Available = () => Gameplay.Groceries.BasketCount > 0;
+            var watch = parent.gameObject.AddComponent<ShopWatch>();
+            watch.Shop = s;
+            EdekaFridges = drinks.Length;
+        }
+        public static int EdekaFridges;
+
+        /// <summary>An invisible [E] spot in the shop's frame (a trigger, so it never blocks you).</summary>
+        static Gameplay.Interactable ShopSpot(Shop s, Transform parent, string name, float x, float y, float z, float sx, float sy, float sz, System.Func<string> prompt, System.Action use)
+        {
+            var go = new GameObject("Spot " + name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = s.P(x, y, z);
+            Vector3 inward = -new Vector3(s.n.x, 0, s.n.y);
+            go.transform.rotation = Quaternion.LookRotation(inward, Vector3.up);
+            // local x must run along u; the box is symmetric in x so only the size order matters
+            var bc = go.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = new Vector3(sx, sy, sz);
+            var it = go.AddComponent<Gameplay.Interactable>();
+            it.Prompt = prompt;
+            it.OnUse = use;
+            ShopSpots.Add(it);
+            return it;
+        }
+        public static readonly List<Gameplay.Interactable> ShopSpots = new List<Gameplay.Interactable>();
+
+        /// <summary>True when a point is inside a shop's room (or its glass front volume).</summary>
+        public static bool InRoom(Shop s, Vector3 p, float front = 3.8f)
+        {
+            Vector2 q = new Vector2(p.x, p.z) - s.c;
+            float x = Vector2.Dot(q, s.u), z = -Vector2.Dot(q, s.n);
+            return Mathf.Abs(x) < s.width / 2 && z > -front && z < s.depth && p.y > s.floorY - 1f && p.y < s.floorY + s.height + 0.5f;
         }
     }
+
+    /// <summary>Leaving the EDEKA with an unpaid basket.</summary>
+    public class ShopWatch : MonoBehaviour
+    {
+        public Shops.Shop Shop;
+        bool wasIn;
+        void Update()
+        {
+            var gm = Gameplay.GameManager.I;
+            if (gm == null || gm.Player == null || Shop == null) return;
+            bool inside = Shops.InRoom(Shop, gm.Player.transform.position);
+            if (wasIn && !inside) Gameplay.Groceries.WalkedOut();
+            wasIn = inside;
+        }
+    }
+
 }
