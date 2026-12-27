@@ -215,7 +215,7 @@ namespace Stralau.World
             solid.Box(body, new Vector3(-W / 2 + 0.08f, 1.45f, cabinBack), new Vector3(W / 2 - 0.08f, 1.52f, 0.9f));
             foreach (var sx in new[] { -1f, 1f })
                 foreach (var sz in new[] { -1f, 1f })
-                    deco.Box(Mats.Black, new Vector3(sx * W / 2 - 0.12f, 0, sz * (L / 2 - 0.8f) - 0.33f), new Vector3(sx * W / 2 + 0.12f, 0.62f, sz * (L / 2 - 0.8f) + 0.33f));
+                    deco.Wheel(Mats.Black, Mats.Metallic(new Color(0.7f, 0.71f, 0.72f), 0.8f, 0.9f), sx, sx * (W / 2 - 0.12f), sx * (W / 2 + 0.1f), 0.31f, sz * (L / 2 - 0.8f), 0.31f);
             deco.Box(Mats.LampOn, new Vector3(-W / 2 + 0.15f, 0.65f, L / 2), new Vector3(-W / 2 + 0.45f, 0.8f, L / 2 + 0.02f));
             deco.Box(Mats.LampOn, new Vector3(W / 2 - 0.45f, 0.65f, L / 2), new Vector3(W / 2 - 0.15f, 0.8f, L / 2 + 0.02f));
             solid.Transform = saved;

@@ -38,9 +38,7 @@ namespace Stralau.Core
 
         void Awake()
         {
-            Application.targetFrameRate = 120;
-            QualitySettings.shadowDistance = 140f;
-            QualitySettings.pixelLightCount = 6;
+            gameObject.AddComponent<Performance>();
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.gameObject.SetActive(false);
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.gameObject.SetActive(false);
 
@@ -104,6 +102,7 @@ namespace Stralau.Core
             {
                 Application.runInBackground = true;
                 GameManager.Unattended = true;   // stray key presses (Esc) must not pause the automated run
+                Performance.Apply(Performance.Level.High);   // screenshots always at full quality
                 StartCoroutine(Capture(capture, gm));
             }
         }
@@ -299,6 +298,33 @@ namespace Stralau.Core
                 var fwd = Quaternion.Euler(0, byaw, 0) * Vector3.forward;
                 var sideV = Quaternion.Euler(0, byaw, 0) * Vector3.left;
                 yield return Shot("55_bus_" + line, bpos + fwd * 13f + sideV * 5f + Vector3.up * 1.8f, bpos + Vector3.up * 1.8f);
+            }
+            if (World.StreetLife.ParkedBuses.Count > 0)
+            {
+                var (_, bpos, byaw) = World.StreetLife.ParkedBuses[0];
+                var q = Quaternion.Euler(0, byaw, 0);
+                yield return Shot("55b_bus_wheel", bpos + q * new Vector3(-4.2f, 0.9f, 6.2f), bpos + q * new Vector3(-1.3f, 0.5f, 3.4f));
+            }
+            if (World.StreetLife.FirstCar is (Vector3 cpos, float cyaw))
+            {
+                var q = Quaternion.Euler(0, cyaw, 0);
+                yield return Shot("33b_car_wheel", cpos + q * new Vector3(-3.2f, 0.9f, 3.4f), cpos + q * new Vector3(-0.9f, 0.35f, 1.45f));
+            }
+            {
+                // portraits of the two protagonists on the lawn in front of number 13
+                var spot = L(30f, G, 31f);
+                var fwdP = (L(30f, G, 40f) - spot).normalized;
+                var rightP = Vector3.Cross(Vector3.up, fwdP);
+                var m = Humanoid.Create("Portrait Marcus", Humanoid.Marcus);
+                var a = Humanoid.Create("Portrait Avgu", Humanoid.Avgu);
+                m.transform.SetPositionAndRotation(spot - rightP * 0.45f, Quaternion.LookRotation(fwdP));
+                a.transform.SetPositionAndRotation(spot + rightP * 0.45f, Quaternion.LookRotation(fwdP));
+                yield return Shot("63_marcus_avgu", spot + fwdP * 3.4f + Vector3.up * 1.4f, spot + Vector3.up * 1.05f);
+                yield return Shot("63b_marcus_face", m.transform.position + fwdP * 0.75f + rightP * 0.15f + Vector3.up * 1.72f, m.transform.position + Vector3.up * 1.68f);
+                yield return Shot("63c_avgu_face", a.transform.position + fwdP * 0.75f - rightP * 0.15f + Vector3.up * 1.72f, a.transform.position + Vector3.up * 1.68f);
+                m.transform.rotation = a.transform.rotation = Quaternion.LookRotation(-fwdP);
+                yield return Shot("63d_back_view", spot + fwdP * 3.4f + Vector3.up * 1.4f, spot + Vector3.up * 1.05f);
+                Destroy(m.gameObject); Destroy(a.gameObject);
             }
             yield return Shot("57_locke_glatze", Wd(-43f, 1.7f, 372f), Wd(-71f, 6f, 389f));
             yield return Shot("58_palmkernoelspeicher", Wd(372f, 1.7f, 222f), Wd(407f, 8f, 246f));

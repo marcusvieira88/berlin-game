@@ -84,6 +84,44 @@ namespace Stralau.World
             _ = sx; _ = sy; _ = sz;
         }
 
+        /// <summary>Closed cylinder along the builder's x axis (x0..x1) around (y, z) = (cy, cz): wheels, drums.</summary>
+        public void CylinderX(Material m, float x0, float x1, float cy, float cz, float r, int sides = 20, bool caps = true)
+        {
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                Vector3 r0 = new Vector3(0, Mathf.Sin(a0), Mathf.Cos(a0)), r1 = new Vector3(0, Mathf.Sin(a1), Mathf.Cos(a1));
+                Vector3 c0 = new Vector3(x0, cy, cz), c1 = new Vector3(x1, cy, cz);
+                Vector3 p00 = c0 + r0 * r, p01 = c0 + r1 * r, p10 = c1 + r0 * r, p11 = c1 + r1 * r;
+                Outward(m, p00, p01, p11, p10, (r0 + r1) * 0.5f);
+                if (!caps) continue;
+                OutwardTri(m, c0, p00, p01, Vector3.left);
+                OutwardTri(m, c1, p10, p11, Vector3.right);
+            }
+        }
+
+        /// <summary>A wheel on the x axis: round tyre, a silver rim disc and hub on the outer side (outer = sign of side).</summary>
+        public void Wheel(Material tyre, Material rim, float side, float xIn, float xOut, float cy, float cz, float r)
+        {
+            float a = Mathf.Min(xIn, xOut), b = Mathf.Max(xIn, xOut);
+            CylinderX(tyre, a, b, cy, cz, r, 20);
+            float face = side > 0 ? b : a, s = Mathf.Sign(side);
+            CylinderX(rim, face, face + s * 0.012f, cy, cz, r * 0.62f, 16);
+            CylinderX(rim, face, face + s * 0.03f, cy, cz, r * 0.16f, 10);
+        }
+
+        void Outward(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 hint)
+        {
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), hint) < 0) Quad(m, a, d, c, b, 1f);
+            else Quad(m, a, b, c, d, 1f);
+        }
+
+        void OutwardTri(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 hint)
+        {
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), hint) < 0) (b, c) = (c, b);
+            Triangle(m, a, b, c, Vector2.zero, Vector2.zero, Vector2.zero);
+        }
+
         /// <summary>Box spanning the segment a→b on the ground plane (thickness across, height up).</summary>
         public void Wall(Material m, Vector2 a, Vector2 b, float y0, float y1, float thickness, float uvScale = 0.5f)
         {

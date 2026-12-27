@@ -162,6 +162,8 @@ namespace Stralau.UI
                 Shadow(new Rect(0, H * 0.34f, W, 60), "PAUSED", title, Color.white);
                 if (GUI.Button(new Rect(W * 0.5f - 330, H * 0.47f, 310, 70), "RESUME\nEsc", choice)) gm.Paused = false;
                 if (GUI.Button(new Rect(W * 0.5f + 20, H * 0.47f, 310, 70), "RESTART\nR · back to the start", choice)) gm.Restart();
+                if (GUI.Button(new Rect(W * 0.5f - 200, H * 0.47f + 90, 400, 60), "GRAPHICS: " + Performance.Current.ToString().ToUpper() + "\nG · Low / Medium / High", choice))
+                    Performance.Cycle();
             }
 
             if (gm.Phase == Phase.Dead || gm.Phase == Phase.Won)

@@ -571,13 +571,14 @@ namespace Stralau.World
             host.AddComponent<BoxCollider>().size = new Vector3(1.8f, 2.6f, 1.8f);
             host.GetComponent<BoxCollider>().isTrigger = true;
             Interactable.Add(host, "Look into the Dorfkirche", () => GameManager.I.ShowNote(Story.Dorfkirche));
+            // the storm bell is heard only near the church, not as a constant alarm across the peninsula
             var bell = new GameObject("Storm bell");
             bell.transform.SetParent(parent, false);
             bell.transform.position = V(Facades.TowerCentre, g + 19f);
-            var src = Audio.Sfx.Loop(bell, Audio.Sfx.Bell, 0.9f, true);
+            var src = Audio.Sfx.Loop(bell, Audio.Sfx.Bell, 0.55f, true);
             src.rolloffMode = AudioRolloffMode.Linear;
-            src.minDistance = 30f;
-            src.maxDistance = 900f;
+            src.minDistance = 10f;
+            src.maxDistance = 70f;
         }
 
         void Board(Vector2 pos, string name, string sub)

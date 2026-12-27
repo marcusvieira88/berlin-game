@@ -203,6 +203,8 @@ namespace Stralau.World
         }
 
         /// <summary>Where the parked buses stand (for the automated screenshots).</summary>
+        /// <summary>First parked car (position, yaw) for the close-up capture.</summary>
+        public static (Vector3 pos, float yaw)? FirstCar;
         public static readonly List<(string line, Vector3 pos, float yaw)> ParkedBuses = new List<(string, Vector3, float)>();
 
         void Bus(Vector2 p, float yaw, float g, string line, string destination)
@@ -223,7 +225,7 @@ namespace Stralau.World
             deco.Box(Mats.Highlight, new Vector3(-0.85f, 2.45f, L / 2 + 0.02f), new Vector3(0.85f, 2.7f, L / 2 + 0.03f));
             foreach (var z in new[] { -L / 2 + 2.4f, L / 2 - 2.6f })
                 foreach (var sx in new[] { -1f, 1f })
-                    deco.Box(Mats.Black, new Vector3(sx * W / 2 - 0.15f, 0, z - 0.5f), new Vector3(sx * W / 2 + 0.15f, 1.0f, z + 0.5f));
+                    deco.Wheel(Mats.Black, Mats.Metallic(new Color(0.7f, 0.71f, 0.72f), 0.8f, 0.9f), sx, sx * (W / 2 - 0.15f), sx * (W / 2 + 0.06f), 0.5f, z, 0.5f);
             // destination displays: front (orange LEDs on black), side by the door, rear line number
             solid.Box(Mats.Black, new Vector3(-W / 2 - 0.02f, 2.35f, L / 2 - 4.2f), new Vector3(-W / 2 + 0.02f, 2.65f, L / 2 - 2.6f));
             solid.Box(Mats.Black, new Vector3(-0.5f, 2.4f, -L / 2 - 0.02f), new Vector3(0.5f, 2.75f, -L / 2 + 0.02f));
@@ -360,6 +362,7 @@ namespace Stralau.World
         /// <summary>A parked car: body, glasshouse with sloped screens, wheels, lights and a Berlin number plate.</summary>
         void Car(Vector3 p, float yaw, Model model, Color paint, string make)
         {
+            if (FirstCar == null && model == Model.Sedan) FirstCar = (p, yaw);
             float L, W, sill = 0.32f, belt, roof, hood, tail, rakeF, rakeR;
             switch (model)
             {
@@ -406,8 +409,7 @@ namespace Stralau.World
             foreach (var sx in new[] { -1f, 1f })
                 foreach (var sz in new[] { -axle, axle })
                 {
-                    deco.Box(tyre, new Vector3(sx * hw - 0.13f, 0, sz - wr), new Vector3(sx * hw + 0.11f * sx * 0f + 0.11f, wr * 2, sz + wr));
-                    deco.Box(rim, new Vector3(sx * (hw + 0.115f) - 0.01f, wr * 0.45f, sz - wr * 0.55f), new Vector3(sx * (hw + 0.115f) + 0.01f, wr * 1.55f, sz + wr * 0.55f));
+                    deco.Wheel(tyre, rim, sx, sx * (hw - 0.13f), sx * (hw + 0.11f), wr, sz, wr);
                 }
             // lights: LED strips in front, red at the back (911 and Taycan: one red bar across)
             var lampF = Mats.Colored(new Color(0.9f, 0.92f, 0.95f), 0.9f);

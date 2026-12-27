@@ -18,6 +18,10 @@ arrives.
 | Flat 407: living room and the glass front | Flat 407 from the Spree side: the same balcony as every flat |
 |---|---|
 | ![](Docs/screenshots/10a_flat_407_living_glass.jpg) | ![](Docs/screenshots/10d_flat_407_from_outside.jpg) |
+| **Marcus and Avgu** | **Faces: eyes, brows, ears, lips; Marcus's big curls** |
+| ![](Docs/screenshots/63_marcus_avgu.jpg) | ![](Docs/screenshots/63b_marcus_face.jpg) |
+| **Parked cars and buses on round wheels** | |
+| ![](Docs/screenshots/33b_car_wheel.jpg) | |
 | **Third person in flat 407** | **Alt-Stralau 13, 14 and 15 from the street** |
 | ![](Docs/screenshots/01_third_person_flat_407.jpg) | ![](Docs/screenshots/03_houses_street_side.jpg) |
 | **Spree side** | **From above: three houses, shared garage, two ramps** |
@@ -98,7 +102,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E | use / open / read / talk |
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
-| Esc | pause: resume or **restart** (R) |
+| Esc | pause: resume, **restart** (R) or change the graphics (G: Low / Medium / High) |
 | F9 | debug: fast-forward time ×15 |
 | E on a bike (Fahrradraum, Tiefgarage) | ride it: W pedal, A/D steer, about twice your running speed |
 | B | get off the bike |
@@ -267,7 +271,7 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Dorfkirche and churchyard:** a fieldstone nave (grey, brown and rust stones) with red-brick
   round-arched windows under a red tile roof, and a white three-stage west tower with clock faces, an
   arched louvre and a dark slate spire with four pinnacles; the cemetery from its OSM outline, with an iron fence, gate and
-  rows of graves. The storm bell rings across the peninsula.
+  rows of graves. The storm bell rings in the tower; you hear it near the church.
 * **Other houses on Alt-Stralau:** every OSM building now gets its own roof (gabled, hipped, pyramidal,
   skillion or flat, from `roof:shape`, or gabled/hipped for small houses), its OSM roof and facade
   colour when mapped, and a tinted facade, so the villas and small houses along the street look

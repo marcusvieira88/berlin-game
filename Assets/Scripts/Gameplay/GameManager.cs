@@ -116,7 +116,7 @@ namespace Stralau.Gameplay
             if (Talking != null) DialogueInput();
             else if (Input.GetKeyDown(KeyCode.Escape) && !Unattended) Paused = !Paused;
             if (Input.GetKeyDown(KeyCode.F9)) TimeScale = TimeScale > 1f ? 1f : 15f;
-            if (Paused) { if (Input.GetKeyDown(KeyCode.R)) Restart(); return; }
+            if (Paused) { if (Input.GetKeyDown(KeyCode.R)) Restart(); if (Input.GetKeyDown(KeyCode.G)) Performance.Cycle(); return; }
 
             Elapsed += Time.deltaTime * TimeScale;
 
