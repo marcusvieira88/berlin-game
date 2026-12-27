@@ -81,6 +81,8 @@ namespace Stralau.Gameplay
             StreetPeople();
             ShopPeople();
             FactoryPeople();
+            PartyCast.Build(world, people);
+            TunnelPeople();
             Footballers();
             Gardener();
             Animals();
@@ -727,6 +729,40 @@ namespace Stralau.Gameplay
                     "Honestly? Paddle board. There are two downstairs at the quay. My followers say lie flat on it if the waves get big, and use your hands. Engines need keys, paddles don't.",
                     () => { if (!GM.Is("sup")) { GM.Flag("sup"); GM.Toast("The paddle boards are marked on your map (M).", 3f); } }, null, true));
             }
+        }
+
+        // ===================================================================================== the secret Spreetunnel
+        public static Npc TunnelMan;
+
+        /// <summary>Ewald, 94, who sheltered in the tunnel as a boy in the war and now lives down there.</summary>
+        void TunnelPeople()
+        {
+            var ewald = Npc.Create("Ewald", "Ewald Stankowiak, 94 · lives in the old Spreetunnel", new Look
+            {
+                Height = 1.66f, Build = 0.85f, Skin = new Color(0.86f, 0.74f, 0.66f), Hair = Hair.Short, HairColor = new Color(0.88f, 0.88f, 0.86f),
+                Beard = true, BeardColor = new Color(0.82f, 0.82f, 0.8f), Top = new Color(0.27f, 0.25f, 0.2f), Plaid = new Color(0.35f, 0.3f, 0.22f),
+                Under = new Color(0.5f, 0.48f, 0.42f), Pants = new Color(0.22f, 0.2f, 0.18f), Shoes = new Color(0.2f, 0.15f, 0.1f), Cap = true, Cane = true,
+            }, World.Spreetunnel.OldManSpot, World.Spreetunnel.OldManYaw, people);
+            ewald.Rescuable = false;
+            ewald.Voice = "ewald";
+            ewald.Body.Sitting = true;
+            TunnelMan = ewald;
+            ewald.Greeting = () => "Careful, the floor is wet. Well, well. Nobody has found my door in years. Sit, sit. I'm Ewald. Ninety-four. Down here nobody asks for rent.";
+            ewald.Options.Add(new DialogueOption("What is this place?", () =>
+                "The Spreetunnel, Stralau to Treptow, under the river. Finished in 1899, the first tunnel in Germany dug with a shield. Little blue trams, one track. " +
+                "Only the driver who held the wooden staff, the Knüppel, was allowed in. So no two trams met in the dark. They closed it in 1932. Cracks, and nobody wanted to pay.", null, null, true));
+            ewald.Options.Add(new DialogueOption("Were you down here in the war?", () =>
+                "Nineteen forty-three. I was eleven. When the sirens went, my mother pulled us down the ramp. They had made this end a shelter, with a concrete wall across under the river. " +
+                "Benches, a first-aid box, one bulb. A hundred and fifty people breathing. We sang so we wouldn't hear the bombs. My little sister slept on that bench.", null, null, true));
+            ewald.Options.Add(new DialogueOption("What happened to the tunnel after?", () =>
+                "After the war the water came in. Some say a bomb had cracked it, some say they flooded it on purpose in forty-eight, so it wouldn't collapse. " +
+                "In sixty-eight they tore down the Treptow ramp and filled in ours. Only the street names stayed. But the service lift, they forgot. I didn't.", null, null, true));
+            ewald.Options.Add(new DialogueOption("Can we get through to Treptow?", () =>
+                "No, child. Eighty metres on there is the wall, and behind it is the Spree. This tunnel doesn't save anybody any more. " +
+                "Go up and find a boat. Or anything that floats. People are leaving from the jetties at Alt-Stralau.", null, null, true));
+            ewald.Options.Add(new DialogueOption("Come up with us, the wave is coming.", () =>
+                "Once in my life I hid from the water and the fire down here, and I came out again. This time I'll stay and keep the tunnel company. " +
+                "Take a candle if you like. And go, quickly. Don't look back.", null, null, true));
         }
 
         // ===================================================================================== care home

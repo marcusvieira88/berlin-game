@@ -72,6 +72,19 @@ PROFILES = {
     "bernd":    ("Grandpa (German (Germany))", 145, 0.92, None),
     "ruth":     ("Moira", 172, 0.95, None),
     "kofi":     ("Eddy (English (US))", 192, 1.02, None),
+    # the secret parties (Gameplay/PartyCast.cs): generic guest voices, and one for each keeper
+    "party_m1": ("Eddy (English (UK))", 182, 1.0, None),
+    "party_m2": ("Rocko (English (US))", 170, 0.9, None),
+    "party_m3": ("Reed (English (US))", 176, 1.06, None),
+    "party_f1": ("Samantha", 186, 1.1, None),
+    "party_f2": ("Shelley (English (UK))", 172, 1.02, None),
+    "party_f3": ("Moira", 176, 1.12, None),
+    "nadja":    ("Karen", 172, 0.9, None),
+    "otto":     ("Rocko (English (UK))", 140, 0.8, None),
+    "dieter":   ("Reed (English (UK))", 178, 1.08, None),
+    "joana":    ("Tessa", 180, 1.1, None),
+    "konstantin": ("Daniel", 160, 0.92, None),
+    "ewald":    ("Grandpa (German (Germany))", 128, 0.8, None),
 }
 
 KEEP_CAPS = {"THW", "DG", "OK"}

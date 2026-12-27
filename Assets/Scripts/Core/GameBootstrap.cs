@@ -478,6 +478,32 @@ namespace Stralau.Core
                     yield return Shot("83_sup_at_the_quay", sp + new Vector3(4f, 2.6f, 4f), sp);
                 }
             }
+            // the five secret parties (not on the map): a wide shot inside each, the stair down to the BUNKER, each keeper's boat
+            {
+                for (int k = 0; k < SecretParties.Venues.Count; k++)
+                {
+                    var v = SecretParties.Venues[k];
+                    yield return Shot($"84{(char)('a' + k)}_party_{v.Key}", v.ShotPos, v.ShotLook);
+                }
+                var bunker = SecretParties.Find("techno");
+                if (bunker != null) yield return Shot("84f_party_techno_stairs", bunker.W(-6.5f, bunker.G + 2.4f, 5.5f), bunker.W(1.5f, bunker.G - 2f, 1.9f));
+                for (int k = 0; k < PartyCast.Vehicles.Count; k++)
+                {
+                    var bt = PartyCast.Vehicles[k].transform;
+                    yield return Shot($"85{(char)('a' + k)}_party_boat_{PartyCast.Vehicles[k].BoatName.ToLowerInvariant()}", bt.position + bt.right * 5.5f + bt.forward * 3f + Vector3.up * 2.6f, bt.position + Vector3.up * 0.5f);
+                }
+            }
+            // round L: the secret Spreetunnel under Tunnelstraße, and street trees pruned for the bus
+            {
+                yield return Shot("86_spreetunnel_hut", Spreetunnel.DoorOutside + new Vector3(0, 1.6f, 0) + (Spreetunnel.DoorOutside - Spreetunnel.TopLift).normalized * 3f, Spreetunnel.TopLift + Vector3.up * 1.4f);
+                yield return Shot("86b_spreetunnel_shelter", Spreetunnel.ShelterView, Spreetunnel.Along(14f, Spreetunnel.Floor + 1.0f));
+                yield return Shot("86c_spreetunnel_ewald", Spreetunnel.Along(15.5f, Spreetunnel.Floor + 1.6f) + (Spreetunnel.OldManSpot - Spreetunnel.Along(18.4f, Spreetunnel.Floor)) * 0.2f, Spreetunnel.OldManSpot + Vector3.up * 0.8f);
+                yield return Shot("86d_spreetunnel_track", Spreetunnel.TrackView, Spreetunnel.Along(60f, Spreetunnel.Floor + 1.4f));
+                yield return Shot("86e_spreetunnel_wall", Spreetunnel.WallView, Spreetunnel.Along(Spreetunnel.WallAt, Spreetunnel.Floor + 1.4f));
+                // the view from behind a bus on Alt-Stralau: the crowns sit above the camera now
+                yield return Shot("87_street_trees_bus_view", new Vector3(-101f, G + 3.2f, 158.5f), new Vector3(-60f, G + 1.8f, 112f));
+                yield return Shot("87b_street_trees_tunnelstrasse", new Vector3(650f, G + 4.8f, -282f), new Vector3(700f, G + 2.5f, -345f));
+            }
             yield return Shot("77_bridge_building_am_speicher", new Vector3(298f, G + 1.7f, 168f), new Vector3(335f, G + 9f, 205f));
             yield return Shot("77b_bootsbauerstrasse_blocks", new Vector3(190f, G + 1.7f, 172f), new Vector3(196f, G + 12f, 212f));
             yield return Shot("77c_peninsula_end_aerial", new Vector3(340f, G + 60f, 130f), new Vector3(250f, G, 270f));
@@ -1026,6 +1052,41 @@ namespace Stralau.Core
                 foreach (var b in Boat.Sups) if (world.GroundAt(b.transform.position.x, b.transform.position.z) < gm.Flood.LevelAt(b.transform.position) - 0.2f) floating++;
                 bool okS = Boat.Sups.Count == 3 && floating == 3 && ShoreGardens.Fences > 40 && ShoreGardens.Hedges > 20 && ShoreGardens.Benches > 4 && ShoreGardens.Houseboats == 3;
                 log.AppendLine($"shore: {Boat.Sups.Count} paddle boards ({floating} afloat), {ShoreGardens.Fences} fence panels, {ShoreGardens.Hedges} hedge pieces, {ShoreGardens.Benches} benches, {ShoreGardens.Houseboats} houseboats -> {(okS ? "OK" : "FAIL")}");
+            }
+            // 3k) the secret parties: five venues with 10-15 people and a keeper each, five boats afloat, the cellars dry
+            //     while the street is, and none of it on the map
+            {
+                var sbP = new System.Text.StringBuilder();
+                int goodP = 0, afloatP = 0, dryP = 0, cellars = 0;
+                bool streetDry = gm.Flood.Outer <= Site.GroundY;
+                foreach (var v in SecretParties.Venues)
+                {
+                    int g = PartyCast.GuestCount(v.Key);
+                    bool kp = PartyCast.Keepers.ContainsKey(v.Key);
+                    if (g >= 10 && g <= 15 && kp) goodP++;
+                    if (v.Basement) { cellars++; if (!streetDry || gm.Flood.LevelAt(v.Centre + Vector3.up * 0.5f) < v.FloorY) dryP++; }
+                    sbP.Append($"{v.Key} {(v.Basement ? "cellar" : "roof")} {g}{(kp ? "+keeper" : "")}; ");
+                }
+                foreach (var b in PartyCast.Vehicles) if (world.GroundAt(b.transform.position.x, b.transform.position.z) < gm.Flood.LevelAt(b.transform.position) - 0.3f) afloatP++;
+                bool hiddenP = PartyCast.HiddenFromMap();
+                bool okP = SecretParties.Venues.Count == 5 && goodP == 5 && PartyCast.Keepers.Count == 5 && PartyCast.Vehicles.Count == 5 && afloatP == 5 && cellars >= 2 && dryP == cellars && hiddenP;
+                log.AppendLine($"parties: {SecretParties.Venues.Count} venues ({sbP}), {PartyCast.Keepers.Count} keepers, {PartyCast.Vehicles.Count} boats ({afloatP} afloat), cellars dry {dryP}/{cellars}, hidden from map {hiddenP} -> {(okP ? "OK" : "FAIL")}");
+            }
+            // 3j) the secret Spreetunnel: the door opens, the lift goes down to Ewald and back up; it is not on the map
+            {
+                var start = pc.transform.position;
+                bool hidden = !Spreetunnel.DoorOpen;
+                Spreetunnel.Ride(true);
+                yield return new WaitForSeconds(0.4f);
+                var below = pc.transform.position;
+                bool down = below.y < Spreetunnel.Floor + 1f && Spreetunnel.Inside(below) && gm.Flood.LevelAt(below) < below.y - 1f;
+                float toEwald = Cast.TunnelMan != null ? Vector3.Distance(below, Cast.TunnelMan.transform.position) : 999f;
+                Spreetunnel.Ride(false);
+                yield return new WaitForSeconds(0.4f);
+                bool up = pc.transform.position.y > Site.GroundY - 1f;
+                { var ccT = pc.GetComponent<CharacterController>(); pc.enabled = false; ccT.enabled = false; pc.transform.position = start; Physics.SyncTransforms(); ccT.enabled = true; pc.enabled = true; }
+                bool okT = hidden && down && up && toEwald < 30f;
+                log.AppendLine($"spreetunnel: door shut at start {hidden}, lift down {down} (y {below.y:0.0}, dry), Ewald {toEwald:0.0} m away, back up {up}; street trees pruned {WorldBuilder.StreetTrees} -> {(okT && WorldBuilder.StreetTrees > 100 ? "OK" : "FAIL")}");
             }
             // 3e) the care home: 20 residents (each with a room), 2 nurses, the TV news about the north under water
             {

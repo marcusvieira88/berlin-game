@@ -149,6 +149,11 @@ namespace Stralau.Gameplay
         /// <summary>Water surface height at a world position (includes the wave once it has passed).</summary>
         public float LevelAt(Vector3 p)
         {
+            // the old Spreetunnel deep under Tunnelstraße stays dry until the streets go under, then fills in a minute
+            if (World.Spreetunnel.Inside(p))
+                return Outer > Site.GroundY + 0.2f ? Mathf.Lerp(World.Spreetunnel.Floor - 2f, Outer, Mathf.Clamp01((Outer - Site.GroundY - 0.2f) / 0.6f)) : World.Spreetunnel.Floor - 2f;
+            // the secret-party cellars stay dry until the streets go under (or the wave comes)
+            if (Outer <= Site.GroundY && World.SecretParties.InBasement(p) && !(GameManager.I && GameManager.I.Wave != null && GameManager.I.Wave.Active)) return -9f;
             float level = Site.InUnderground(p) ? Underground : Outer;
             var wave = GameManager.I ? GameManager.I.Wave : null;
             if (wave != null && wave.Active && p.x < wave.FrontX) level = Mathf.Max(level, wave.Height);

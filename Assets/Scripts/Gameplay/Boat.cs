@@ -14,6 +14,12 @@ namespace Stralau.Gameplay
         Transform paddleTf;
         public static readonly List<Boat> Sups = new List<Boat>();
         public Transform Seat;
+        // secret-party boats (Gameplay/PartyCast.cs): usable once someone has told you about them (a GameManager flag)
+        public string KeyFlag;                           // null: an ordinary boat
+        public string LockedPrompt, ReadyPrompt, LockedText, BoardText;
+        public float TopSpeed;                           // 0: the default for the kind
+        public bool Silent;                              // rowed, pedalled or sailed: no engine
+        public List<Vector3> Seats;                      // passenger places (boat-local); null: the SPREEPERLE's
         public bool Driving { get; private set; }
         float speed, yawVel;
         public float? TestThrottle, TestSteer;          // capture tests drive the boat without a keyboard
@@ -152,6 +158,23 @@ namespace Stralau.Gameplay
             return b;
         }
 
+        /// <summary>
+        /// Turns a hand-built vessel into a boat you can take once its <paramref name="keyFlag"/> is set: the root
+        /// gets a kinematic body, <paramref name="hull"/> (with its collider) the prompt.
+        /// </summary>
+        public static Boat Custom(GameObject root, GameObject hull, Transform seat, string name, string keyFlag, float topSpeed, bool silent, WorldBuilder world)
+        {
+            var rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None;
+            var b = root.AddComponent<Boat>();
+            b.BoatName = name; b.KeyFlag = keyFlag; b.TopSpeed = topSpeed; b.Silent = silent; b.world = world; b.Seat = seat;
+            hull.isStatic = false;
+            var inter = hull.AddComponent<Interactable>();
+            inter.Prompt = () => b.Driving ? "" : GameManager.I != null && GameManager.I.Is(b.KeyFlag) ? b.ReadyPrompt : b.LockedPrompt;
+            inter.OnUse = b.TryBoard;
+            return b;
+        }
+
         static void BuildHull(MeshBuilder mb, float L, float B, Material side)
         {
             // simple planing hull: box aft section + wedge bow, deck at y=0.6, keel at -0.5
@@ -202,6 +225,7 @@ namespace Stralau.Gameplay
         /// </summary>
         public List<Vector3> PassengerSeats()
         {
+            if (Seats != null) return new List<Vector3>(Seats);
             var seats = new List<Vector3>();
             float sternZ = -3.8f + 0.35f;                                   // escape boat: L 7.6
             foreach (var x in new[] { -0.85f, -0.28f, 0.28f, 0.85f }) seats.Add(new Vector3(x, 0.5f, sternZ));   // on the stern bench (hips 0.5 m above the root)
@@ -218,6 +242,23 @@ namespace Stralau.Gameplay
         {
             var gm = GameManager.I;
             if (Driving) return;
+            if (KeyFlag != null)
+            {
+                if (!gm.Is(KeyFlag))
+                {
+                    gm.Toast(LockedText);
+                    Audio.Sfx.Play(Audio.Sfx.Locked, transform.position);
+                    return;
+                }
+                Driving = true;
+                rescue = gm.RescuePoint;
+                if (!Silent) engine = Audio.Sfx.Loop(gameObject, Audio.Sfx.Engine, 0.4f, true);
+                gm.Player.EnterBoat(this);
+                if (Seats != null && Seats.Count > 0) gm.BoardFollowers(this, 15f);
+                gm.SetObjective("Get to the rescue ship on the Spree, east of Insel der Jugend.\nW/S forward/back · A/D steer", rescue, "Rescue ship");
+                gm.Toast(BoardText, 5f);
+                return;
+            }
             if (Paddle)
             {
                 Driving = true;
@@ -304,7 +345,7 @@ namespace Stralau.Gameplay
             {
                 float throttle = TestThrottle ?? (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 0.5f : 0f);
                 float steer = TestSteer ?? (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-                float top = Paddle ? 4.2f : 21f;
+                float top = TopSpeed > 0f ? TopSpeed : Paddle ? 4.2f : 21f;
                 speed = Mathf.MoveTowards(speed, throttle * top, (throttle != 0 ? (Paddle ? 1.6f : 6f) : (Paddle ? 0.8f : 3f)) * Time.deltaTime);
                 float turn = Paddle ? 38f : Mathf.Lerp(25f, 55f, Mathf.Abs(speed) / 21f);
                 yawVel = Mathf.Lerp(yawVel, steer * turn * (Paddle ? 1f : Mathf.Sign(speed + 0.01f)), 4f * Time.deltaTime);

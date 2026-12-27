@@ -109,6 +109,12 @@ arrives.
 | ![](Docs/screenshots/80_shore_gardens_path.jpg) | ![](Docs/screenshots/80d_houseboats.jpg) |
 | **Markgrafendamm breaks at minute 15** | **A paddle board at the Speicher quay** |
 | ![](Docs/screenshots/81b_breach_open_min16.jpg) | ![](Docs/screenshots/83_sup_at_the_quay.jpg) |
+| **A rusty door in the Tunnelstraße median** | **The old Spreetunnel, an air-raid shelter in 1943** |
+| ![](Docs/screenshots/86_spreetunnel_hut.jpg) | ![](Docs/screenshots/86b_spreetunnel_shelter.jpg) |
+| **Ewald, 94, still lives down there** | **Street trees pruned: the bus driver can see the road** |
+| ![](Docs/screenshots/86c_spreetunnel_ewald.jpg) | ![](Docs/screenshots/87_street_trees_bus_view.jpg) |
+| **A secret party, somewhere underground** | **Another one, somewhere up high** |
+| ![](Docs/screenshots/84b_party_jazz.jpg) | ![](Docs/screenshots/84c_party_disco.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -310,6 +316,19 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Hafen Treptow, each block's garden is fenced off from the earth path with green wire mesh, mostly with a dense
   hedge behind and shrubs in the lawn; gates where paths come down. Benches face the water, three houseboats are
   moored at the bank (they float up with the flood).
+* **The old Spreetunnel** (`World/Spreetunnel.cs`): the tram tunnel under the Spree to Treptow, opened in 1899,
+  closed in 1932, used as an air-raid shelter, flooded after the war and filled in at the ends. A little brick hut
+  with a rusty door stands in the Tunnelstraße median; behind it an old lift cage goes down 12 m into the tube:
+  shelter benches, a first-aid box, the old track with its overhead wire, lanterns, and a concrete wall where the
+  tunnel ends under the river. Ewald, 94, lives there and tells you what the tunnel was used for. There is no way
+  through to Treptow. The tube stays dry until the streets go under. It is a lift, not a stair, because the
+  terrain is a heightfield.
+* **Street trees** next to every road the bus can drive get smaller crowns that start higher up, so the road stays
+  visible from the driver's seat.
+* **Secret parties** (`World/SecretParties.cs`, `Gameplay/PartyCast.cs`): five buildings on the peninsula host a
+  party for the last day, in the cellar or on the roof. Each one has its own theme, decoration, outfits and music
+  (a synthesized loop you can hear from the street), and 12 guests you can talk to. One guest at each party knows
+  a secret way off the island. They are not on the map: listen for the music and look for coloured lamps and stickers.
 * **Bridges**: the long river bridge (Elsenbrücke) now has an arched deck and heavy concrete river piers with
   cutwaters. The event ship that OSM maps in the bay behind the peninsula (Kulturschiff Paula) is left out.
 * **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
@@ -433,12 +452,15 @@ Assets/Scripts/
   World/TvNews.cs            the care home's TV: breaking news, map, ticker, the anchor's voice
   World/Factories.cs         the loft factory and the Palmkernölspeicher: facades, floors, stairs, flats
   World/ShoreGardens.cs      fenced gardens, hedges, benches and houseboats on the Spree path
+  World/Spreetunnel.cs       the secret hut, lift and the old tram tunnel under the Spree
+  World/SecretParties.cs     five hidden parties (cellars and roofs), their music, lights and boats
   Gameplay/SBahn.cs          S-Bahn trains with announcements
   Gameplay/Bike.cs           rideable bikes in twelve styles, each with its own speed
   Gameplay/DrivableBus.cs    get into a parked bus and drive it, with passengers
   World/FenceColliders.cs    jumpable collision for low fences
   Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
+  Gameplay/PartyCast.cs      the party guests and the five keepers with their secret boats
   World/MeshBuilder.cs       combined procedural meshes
   World/Mats.cs              procedural materials/textures
   Gameplay/GameManager.cs    clock, objectives, items, notes, keypad, dialogue, followers, win/lose
@@ -461,7 +483,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, and swims out of the Spree back onto the shore path (`move_test.txt`):
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties and the Spreetunnel (`move_test.txt`):
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

@@ -30,10 +30,12 @@ namespace Stralau.World
             Allotments.Build(root);
             BuildPiers();
             ShoreGardens.Build(Data, root, GroundAt);
+            Spreetunnel.Build(root, GroundAt);
             BuildTrees();
             new StreetLife(this, root).Build();
             Shops.Build(root);
             BuildSurroundings();
+            SecretParties.Build(this, root);
         }
 
         public float GroundAt(float x, float z)
@@ -388,11 +390,45 @@ namespace Stralau.World
         // ------------------------------------------------------------------ trees
         void BuildTrees()
         {
+            StreetTrees = 0;
             var parent = new GameObject("Trees").transform;
             parent.SetParent(root, false);
             var chunks = new Dictionary<Vector2Int, MeshBuilder>();
             var t = Data.trees;
             var rng = new System.Random(3);
+            // street trees beside drivable roads: smaller crowns, lifted high, so the view from the bus stays clear
+            var grid = new Dictionary<Vector2Int, List<(Vector2 a, Vector2 b, float r)>>();
+            foreach (var r in Data.roads)
+            {
+                if (r.area == 1 || !(r.hw == "residential" || r.hw == "tertiary" || r.hw == "secondary" || r.hw == "primary" ||
+                                     r.hw == "living_street" || r.hw == "unclassified" || r.hw == "service")) continue;
+                for (int i = 0; i + 3 < r.p.Length; i += 2)
+                {
+                    var a = new Vector2(r.p[i], r.p[i + 1]); var b = new Vector2(r.p[i + 2], r.p[i + 3]);
+                    float reach = r.w * 0.5f + 6f;
+                    int x0 = Mathf.FloorToInt((Mathf.Min(a.x, b.x) - reach) / 20f), x1 = Mathf.FloorToInt((Mathf.Max(a.x, b.x) + reach) / 20f);
+                    int z0 = Mathf.FloorToInt((Mathf.Min(a.y, b.y) - reach) / 20f), z1 = Mathf.FloorToInt((Mathf.Max(a.y, b.y) + reach) / 20f);
+                    for (int gx = x0; gx <= x1; gx++)
+                        for (int gz = z0; gz <= z1; gz++)
+                        {
+                            var k = new Vector2Int(gx, gz);
+                            if (!grid.TryGetValue(k, out var l)) grid[k] = l = new List<(Vector2, Vector2, float)>();
+                            l.Add((a, b, reach));
+                        }
+                }
+            }
+            bool ByRoad(float x, float z)
+            {
+                if (!grid.TryGetValue(new Vector2Int(Mathf.FloorToInt(x / 20f), Mathf.FloorToInt(z / 20f)), out var l)) return false;
+                var p = new Vector2(x, z);
+                foreach (var (a, b, reach) in l)
+                {
+                    Vector2 ab = b - a;
+                    float tt = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+                    if ((p - (a + ab * tt)).sqrMagnitude < reach * reach) return true;
+                }
+                return false;
+            }
             for (int i = 0; i + 3 < t.Length; i += 4)
             {
                 float x = t[i], z = t[i + 1], s = t[i + 2];
@@ -404,6 +440,7 @@ namespace Stralau.World
                 float y = Site.InSlab(tw) ? Data.terrain.landY - 0.03f : GroundAt(x, z);
                 if (y < Data.terrain.landY - 1.0f) continue;
                 Trees.Add(tw);
+                if (kind != 2 && ByRoad(x, z)) { AddStreetTree(mb, new Vector3(x, y, z), Mathf.Max(0.6f, s), rng.Next(3), (float)rng.NextDouble() * 360f); StreetTrees++; continue; }
                 switch (kind)
                 {
                     case 1: AddBirch(mb, new Vector3(x, y, z), s * 1.1f, (float)rng.NextDouble() * 360f); break;
@@ -425,6 +462,25 @@ namespace Stralau.World
             Blob(mb, Mats.Leaves(variant), new Vector3(0, trunkH + 2.6f * s, 0), new Vector3(3.2f, 2.9f, 3.2f) * s);
             Blob(mb, Mats.Leaves(variant + 1), new Vector3(1.3f * s, trunkH + 1.8f * s, 0.6f * s), new Vector3(2.2f, 2.0f, 2.2f) * s);
             Blob(mb, Mats.Leaves(variant), new Vector3(-1.1f * s, trunkH + 2.0f * s, -0.9f * s), new Vector3(2.3f, 2.1f, 2.3f) * s);
+            mb.Transform = saved;
+        }
+
+        public static int StreetTrees;
+
+        /// <summary>
+        /// A pruned street tree: a tall clean trunk and a compact crown starting about 5.5 m up, about half as wide as a
+        /// park tree, so the driver's view down the street (and the camera behind the bus) is not buried in leaves.
+        /// </summary>
+        public static void AddStreetTree(MeshBuilder mb, Vector3 p, float s, int variant, float yaw)
+        {
+            float k = Mathf.Clamp(s, 0.7f, 1.2f);
+            float crownBase = 5.6f, r = 0.2f * k;
+            var saved = mb.Transform;
+            mb.Transform = saved * Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
+            Prism(mb, Mats.Trunk, Vector3.zero, r, crownBase + 1.2f, 5);
+            Blob(mb, Mats.Leaves(variant), new Vector3(0, crownBase + 1.6f * k, 0), new Vector3(1.6f, 1.8f, 1.6f) * k);
+            Blob(mb, Mats.Leaves(variant + 1), new Vector3(0.6f * k, crownBase + 1.0f * k, 0.3f * k), new Vector3(1.1f, 1.2f, 1.1f) * k);
+            Blob(mb, Mats.Leaves(variant), new Vector3(-0.5f * k, crownBase + 1.2f * k, -0.4f * k), new Vector3(1.2f, 1.3f, 1.2f) * k);
             mb.Transform = saved;
         }
 

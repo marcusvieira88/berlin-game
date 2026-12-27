@@ -29,6 +29,6 @@ used 'Boat box' -> objective: Take the boat key to the SPREEPERLE at the jetty e
 used 'Boat MÖWE' -> objective: Take the boat key to the SPREEPERLE at the jetty east of Alt-Stralau 15. Bring as many neighbours as you can: they board if they are close to you. | last toast: The MÖWE is locked. No key, no chance.
 followers: Avgu, Frau Schulz, Gordon
 used 'Boat SPREEPERLE' -> objective: Get to the rescue ship on the Spree, east of Insel der Jugend. W/S throttle · A/D steer | last toast: 2 neighbours on board, and Avgu.
-boat drive: moved 77.1 m in 5.5 s, height 0.06..0.17, 3 people on board, 12990 frames
+boat drive: moved 76.8 m in 5.5 s, height 0.06..0.17, 3 people on board, 15990 frames
 items: Spare key flat 128 (Krüger), Boat key SPREEPERLE, Life jacket
 player in boat: True, partner saved: True, neighbours saved: 2/16, dogs: 1, phase: Playing
