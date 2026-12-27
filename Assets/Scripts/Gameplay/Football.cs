@@ -81,10 +81,13 @@ namespace Stralau.Gameplay
 
         public Vector3 BallPosition => ball.position;
 
+        public void TestShoot() => Shoot();
+
         /// <summary>E next to the ball: a hard shot in the direction you are looking.</summary>
         void Shoot()
         {
             var pc = GameManager.I.Player;
+            if (pc.Riding) pc.DismountBike();   // play on foot; the bike waits at the pitch
             Vector3 f = pc.Cam.transform.forward; f.y = 0; f.Normalize();
             ball.linearVelocity = f * 15f + Vector3.up * 3.2f;
             PlayerKicks++;

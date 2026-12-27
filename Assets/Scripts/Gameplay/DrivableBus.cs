@@ -12,6 +12,8 @@ namespace Stralau.Gameplay
     public class DrivableBus : MonoBehaviour
     {
         public static readonly List<DrivableBus> All = new List<DrivableBus>();
+        /// <summary>The bus you drove last: it stays where you got out (shown on the map).</summary>
+        public static DrivableBus LastDriven;
         public string Line;
         public bool Driving { get; private set; }
         public float Speed => speed;
@@ -50,6 +52,7 @@ namespace Stralau.Gameplay
             if (gm == null || gm.Player == null || Driving) return;
             if (Flooded()) { gm.Toast("The engine is under water. This bus is going nowhere."); return; }
             Driving = true;
+            LastDriven = this;
             enteredFrame = Time.frameCount;
             gm.Player.EnterBus(this, seat);
             engine = engine ?? Audio.Sfx.Loop(gameObject, Audio.Sfx.Engine, 0f, true);
@@ -88,6 +91,7 @@ namespace Stralau.Gameplay
                 k++;
             }
             passengers.Clear();
+            gm.Toast($"You leave the {Line} here, engine off. [E] at the driver's door to drive on.", 3.5f);
         }
 
         bool Flooded()

@@ -106,8 +106,9 @@ namespace Stralau.World
             float a = Mathf.Min(xIn, xOut), b = Mathf.Max(xIn, xOut);
             CylinderX(tyre, a, b, cy, cz, r, 20);
             float face = side > 0 ? b : a, s = Mathf.Sign(side);
-            CylinderX(rim, face, face + s * 0.012f, cy, cz, r * 0.62f, 16);
-            CylinderX(rim, face, face + s * 0.03f, cy, cz, r * 0.16f, 10);
+            // the rim starts a few mm out from the tyre's side face: sharing that plane made them flicker (z-fighting)
+            CylinderX(rim, face + s * 0.004f, face + s * 0.016f, cy, cz, r * 0.62f, 16);
+            CylinderX(rim, face + s * 0.016f, face + s * 0.034f, cy, cz, r * 0.16f, 10);
         }
 
         void Outward(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 hint)

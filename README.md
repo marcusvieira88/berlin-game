@@ -88,6 +88,16 @@ arrives.
 | ![](Docs/screenshots/71c_radladen_bikes.jpg) | ![](Docs/screenshots/71d_radladen_flagship.jpg) |
 | **Escaping in the SPREEPERLE** | **The map (M)** |
 | ![](Docs/screenshots/70_boat_escape_helm.jpg) | ![](Docs/screenshots/73_map.jpg) |
+| **Map zoomed in: street names, shops** | **URBAyN Berlin, set up for a party** |
+| ![](Docs/screenshots/73b_map_zoom.jpg) | ![](Docs/screenshots/74b_urbayn_inside.jpg) |
+| **Townhouses on Fischzug** | **Townhouse rows from above** |
+| ![](Docs/screenshots/75_townhouses_fischzug.jpg) | ![](Docs/screenshots/75c_townhouses_aerial.jpg) |
+| **Haus an der Spree: the living room** | **The news: the north is under water** |
+| ![](Docs/screenshots/76b_care_living_room_tv.jpg) | ![](Docs/screenshots/76c_care_tv_screen.jpg) |
+| **Chess at two, as every day** | **Waiting in their rooms** |
+| ![](Docs/screenshots/76d_care_chess.jpg) | ![](Docs/screenshots/76f_care_resident_room.jpg) |
+| **Bootsbauerstraße: steel roof canopies** | **The end of the peninsula from above** |
+| ![](Docs/screenshots/77b_bootsbauerstrasse_blocks.jpg) | ![](Docs/screenshots/77c_peninsula_end_aerial.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -119,10 +129,10 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
 | Esc | pause: resume, **restart** (R), the **map** or change the graphics (G: Low / Medium / High) |
-| M | map of the peninsula: streets, buildings, shops and places, with you on it. Scroll to zoom, drag to move |
+| M | map of the peninsula: streets (with names), buildings, shops and places, you, your parked bike and bus. Arrows/WASD move, +/− or Q/E or scroll zoom (to 10×), C centres on you, drag with the mouse |
 | F9 | debug: fast-forward time ×15 |
 | E on a bike (Fahrradraum, Tiefgarage, Radladen.) | ride it: W pedal, A/D steer, about twice your running speed. The VOLTSTROM X9 e-bike in the Radladen. is twice as fast again |
-| B | get off the bike |
+| B | get off the bike: it stays where you leave it (and shows on the map). Kicking the ball or using a swing gets you off too; E on the bike to ride on |
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
 | W/S, A/D (in the boat) | throttle, steer |
@@ -248,6 +258,23 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Glasbläserallee 21. Owner Jörg Lindemann gives every bike away: the wave is coming anyway. Twelve
   styles (city, road, mountain, e-bike, cargo, fat, BMX, folding, Dutch, gravel, kids and the
   VOLTSTROM X9 flagship on a lit podium, which runs at twice the normal bike's speed).
+* **URBAyN Berlin** (`World/Shops.cs`): the bar at Glasbläserallee 25, set up for a first-birthday party nobody
+  came to: long oak tables with teal chairs, bunting, balloons and a pink "1", the cake, the bar with taps and a
+  lit bottle wall. Deniz runs it (a free Club-Mate fills your stamina); one father came anyway.
+* **Townhouses** (`World/Facades.cs`, `Townhouse`): the 161 townhouse rows are built house by house, about 6 m
+  each, after Street View on Fischzug and Jollenseglerstraße: every house its own render colour (white,
+  terracotta, red, anthracite, grey, sand), garage door and front door with canopy on the street side, tall
+  French windows with Juliet railings, downpipes, flat roofs with coping and set-back top storeys with roof
+  terraces (glass railing, privacy walls, pergolas on the dark houses); glass doors and balconies on the garden
+  side. Narrow deep houses (Glasbläserallee) face the street with their short end.
+* **The end of the peninsula**: the late-1990s blocks on Bootsbauerstraße and Am Speicher got their steel louvre
+  roof canopies, glazed stair towers on the brick blocks, and rounded pod balconies on the waterfront block.
+* **Haus an der Spree** (Senioren- und Therapiezentrum, Bootsbauerstraße 17): salmon render with continuous white
+  balconies; the long garden front opens into the ground floor. The living room has sofas round the TV and
+  two chess tables by the window; two corridors with handrails lead to 20 rooms, each with a care bed,
+  nightstand, wardrobe, armchair and a name plate. 20 residents, most of them simply waiting, some playing
+  chess or watching the news; two nurses, Anja and Kwame, stay with them. The TV (`World/TvNews.cs`) runs a
+  breaking-news loop: Finland, Norway and Denmark are under water and the wave is coming to Berlin.
 * **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
   surrounds the three houses on top of the shared garage. Paved paths lead to the doors and the garage
   driveways. There are clipped hedges, small round-crowned trees and shrubs, and a low (1 m) anthracite
@@ -365,7 +392,8 @@ Assets/Scripts/
   Gameplay/Football.cs       the ball, the kids' match, goals and score
   Gameplay/PlayThing.cs      swings, slides, seesaws, spring rockers, climbing frames you can use
   UI/WaveEnd.cs              the underwater end screen
-  World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA and the Radladen. cut into their buildings
+  World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA, the Radladen., URBAyN and the care home
+  World/TvNews.cs            the care home's TV: breaking news, map, ticker, the anchor's voice
   Gameplay/SBahn.cs          S-Bahn trains with announcements
   Gameplay/Bike.cs           rideable bikes in twelve styles, each with its own speed
   Gameplay/DrivableBus.cs    get into a parked bus and drive it, with passengers

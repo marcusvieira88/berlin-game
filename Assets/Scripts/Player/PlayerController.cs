@@ -14,6 +14,7 @@ namespace Stralau.Player
         public float Health { get; private set; } = 100f;
         public float Oxygen { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
+        public void RefillStamina() { Stamina = 100f; runTired = false; }
         public bool Swimming { get; private set; }
         public bool HeadUnderwater { get; private set; }
         public bool InBoat => boat != null;
@@ -428,7 +429,9 @@ namespace Stralau.Player
         public void DismountBike()
         {
             if (Bike == null) return;
-            Bike.Park();
+            Bike.Park(true);
+            var gmd = GameManager.I;
+            if (gmd != null && gmd.Phase == Phase.Playing) gmd.Toast("You leave the bike here. It waits for you: [E] on it to ride again (it's on the map, M).", 3.5f);
             Bike = null;
             rideSpeed = 0;
             var c = GameManager.I != null ? GameManager.I.Companion : null;

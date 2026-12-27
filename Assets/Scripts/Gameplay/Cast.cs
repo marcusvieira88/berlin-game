@@ -591,6 +591,168 @@ namespace Stralau.Gameplay
                 joerg.Options.Add(new DialogueOption("Come with us, there's a boat.", () =>
                     "Thirty years I fix bikes on this island. Every chain, every puncture on Stralau went through these hands. I stay with my shop. Somebody has to switch off the lights. Now ride, ride!", null, null, true));
             }
+
+            // ---- Haus an der Spree: 20 residents and the two nurses who stay with them
+            var care = Shops.Find("Haus an der Spree");
+            if (care != null && !float.IsNaN(care.floorY) && Shops.CareRooms.Count >= 20) CareHome(care);
+
+            // ---- URBAyN Berlin: the bar was set up for a first-birthday party. The guests never came.
+            var bar = Shops.Find("URBAyN Berlin");
+            if (bar != null && !float.IsNaN(bar.floorY))
+            {
+                float w = bar.width / 2, D = bar.depth;
+                var deniz = ShopNpc(bar, "Deniz", "Deniz Aydın, 29 · runs the bar at URBAyN · staying", new Look
+                {
+                    Height = 1.7f, Build = 0.95f, Skin = new Color(0.82f, 0.64f, 0.5f), Hair = Hair.Ponytail, HairColor = new Color(0.12f, 0.08f, 0.06f),
+                    Woman = true, Top = new Color(0.06f, 0.36f, 0.4f), Apron = true, ApronColor = new Color(0.1f, 0.1f, 0.11f), Pants = new Color(0.12f, 0.12f, 0.14f),
+                    Earrings = true, Shoes = new Color(0.9f, 0.9f, 0.88f), ChunkyShoes = true,
+                }, w - 0.95f, D * 0.5f, false, false);
+                // behind the counter, facing the room
+                deniz.transform.rotation = Quaternion.LookRotation(new Vector3(-bar.u.x, 0, -bar.u.y));
+                deniz.Greeting = () => "Hey, welcome to URBAyN! Sorry about the mess. Thirty kids and their parents booked us for a first birthday at four. Then the sirens started. The cake is still here.";
+                deniz.Options.Add(new DialogueOption("Can I get something to drink?", () =>
+                    "On the house, everything is on the house today. Here, a cold Club-Mate. Drink, you look like you have a long run ahead of you.",
+                    () => { var pc = GameManager.I.Player; if (pc != null) pc.RefillStamina(); GameManager.I.Toast("Club-Mate: stamina full again.", 2.5f); }, null, true));
+                deniz.Options.Add(new DialogueOption("Why are you still here?", () =>
+                    "My bar, my first own thing, opened two years ago. I put up every flag on that ceiling myself this morning. If the water wants it, it has to come in and get it. I'll be on the roof with the bottle of good gin.", null, null, true));
+                deniz.Options.Add(new DialogueOption("What's around here?", () =>
+                    "Radladen next door gives away bikes, Jörg has gone completely crazy. The water side is Flaschenkai, you can walk along it to the Spree. And the boats are on the other side of the island, at Alt-Stralau.", null, null, true));
+
+                // two of the parents who came anyway, sitting at the party table with the cake
+                var dad = ShopNpc(bar, "Tobias", "Tobias, 38 · came for the party anyway", new Look
+                {
+                    Height = 1.86f, Skin = new Color(0.93f, 0.8f, 0.72f), Hair = Hair.Short, HairColor = new Color(0.55f, 0.4f, 0.25f), Beard = true,
+                    BeardColor = new Color(0.5f, 0.36f, 0.22f), Top = new Color(0.85f, 0.85f, 0.8f), Pants = new Color(0.25f, 0.3f, 0.4f),
+                }, -w + 1.6f - 0.72f, 1.6f + 0.4f + 0.62f * 2, true, false);
+                dad.Body.Sitting = true;
+                dad.transform.rotation = Quaternion.LookRotation(new Vector3(bar.u.x, 0, bar.u.y));
+                dad.Greeting = () => "Our little Emil turns one today. He's asleep in the stroller, he doesn't know anything. We just wanted ten minutes with the cake, then we run. Promise.";
+                dad.Options.Add(new DialogueOption("Run now. The boats are at Alt-Stralau.", () => "Ja, ja. Ten minutes. Happy birthday, Emil.", null, null, true));
+            }
+        }
+
+        // ===================================================================================== care home
+        public static readonly List<Npc> CareResidents = new List<Npc>();
+        public static readonly List<Npc> CareNurses = new List<Npc>();
+
+        static readonly HashSet<string> CareWomen = new HashSet<string> { "Gertrud", "Ilse", "Hildegard", "Ursula", "Margot", "Elfriede", "Waltraud", "Renate", "Brigitte", "Edith" };
+
+        static readonly string[] Waiting =
+        {
+            "Sit down for a moment, young man. Everybody is in such a hurry today. I have waited ninety-one years, I can wait half an hour more.",
+            "My daughter lives in Munich. She called. She cried. I told her: Mama has had a good life, now let me watch my programme.",
+            "I was born in Friedrichshain in 1938. I survived the bombs, the Wall and two husbands. A little water? Pfft.",
+            "They say the sea is coming. I always wanted to live by the sea.",
+            "Is it lunch already? No? Then I'll just sit here. Sitting is what I do best now.",
+            "I put on my good dress this morning. I had a feeling.",
+            "Don't look so worried. When you are as old as I am, every day is a gift. Today is just the last one in the box.",
+            "My Hans died in this room, two years ago. I would like to stay with him. Close the door a little on your way out, ja?",
+            "The nurses are good people. They stayed. You should go, you are young. Go on.",
+            "I can't walk to any boat. My legs gave up in 2019. My head is still fine, though. I know exactly what's coming.",
+        };
+        static readonly string[] Watching =
+        {
+            "Finland, Norway, Denmark. Gone. And now they show Berlin on the map. Turn it up, Anja!",
+            "I went to Copenhagen once, on my honeymoon, 1961. Such a beautiful city. Now only the church towers.",
+            "Psst! I want to hear what they say. They always say Berlin is next. Berlin was always next for everything.",
+            "Sixty years I watched the news in this country. This is the first time I believe every word.",
+            "At least we have a good seat. The best seat in the house, ha.",
+            "The weatherman looks like he hasn't slept. Poor boy.",
+        };
+        static readonly string[] Chess =
+        {
+            "Shh. Rudolf is thinking. He has been thinking since 1987.",
+            "Check! ... Ach, no. Not check. My eyes. Never mind.",
+            "If the water comes before he moves, I win. That's the rule now.",
+            "We play every day at two. Why should today be different?",
+        };
+
+        void CareHome(Shops.Shop care)
+        {
+            CareResidents.Clear(); CareNurses.Clear();
+            float D = care.depth;
+            Look Senior(string full, int i)
+            {
+                string first = full.Split(' ')[0];
+                bool woman = CareWomen.Contains(first);
+                Color[] tops = { new Color(0.55f, 0.6f, 0.75f), new Color(0.7f, 0.45f, 0.5f), new Color(0.45f, 0.5f, 0.38f), new Color(0.8f, 0.78f, 0.7f), new Color(0.35f, 0.38f, 0.5f), new Color(0.65f, 0.55f, 0.42f) };
+                Color[] hair = { new Color(0.9f, 0.9f, 0.9f), new Color(0.78f, 0.77f, 0.75f), new Color(0.65f, 0.63f, 0.6f), new Color(0.95f, 0.94f, 0.92f) };
+                var look = Old(woman, tops[i % tops.Length], hair[(i * 3) % hair.Length], woman ? 1.55f + (i % 3) * 0.04f : 1.68f + (i % 4) * 0.03f);
+                look.Glasses = i % 3 != 2;
+                look.Cane = !woman && i % 4 == 1;
+                look.Belly = i % 5 == 0 ? 0.5f : 0f;
+                if (!woman && i % 3 == 0) { look.Hair = Hair.None; }
+                look.Shoes = new Color(0.3f, 0.25f, 0.22f);
+                return look;
+            }
+            Npc Resident(int roomIdx, float x, float z, float yawWorld, string greeting, bool talkative)
+            {
+                var room = Shops.CareRooms[roomIdx];
+                string name = room.name;
+                bool woman = CareWomen.Contains(name.Split(' ')[0]);
+                int age = 79 + (roomIdx * 7) % 18;
+                var n = ShopNpc(care, name, $"{name}, {age} · Haus an der Spree, room {(room.x < 0 ? 1 : 2)}{(Mathf.Abs(roomIdx % 10) + 1):00}", Senior(name, roomIdx), x, z, true, false);
+                n.transform.rotation = Quaternion.Euler(0, yawWorld, 0);
+                n.Body.Sitting = true;
+                n.Voice = (woman ? "senior_f" : "senior_m") + (roomIdx % 3 + 1);
+                n.Greeting = () => greeting;
+                n.Options.Add(new DialogueOption("There is a boat. Come with us!", () => woman
+                    ? "Ach, Kind. Look at me. I need twenty minutes to get to the toilet. You go. And take the cake from the kitchen, it would be a shame."
+                    : "With these legs? I would sink the boat. No, no. I stay here with the others. Go, before the nurses make you stay for lunch.", null, null, true));
+                CareResidents.Add(n);
+                return n;
+            }
+            float Yaw(Vector2 d) => Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+            Vector2 inward = -care.n, outward = care.n, along = care.u;
+
+            // living room: the left wing's residents (rooms 0-9)
+            int r = 0;
+            // chess: two tables by the window, two players each
+            foreach (var cx in new[] { -3.4f, 3.4f })
+            {
+                Resident(r, cx, 2.6f - 0.75f, Yaw(inward), Chess[r % Chess.Length], true); r++;
+                Resident(r, cx, 2.6f + 0.75f, Yaw(outward), Chess[r % Chess.Length], true); r++;
+            }
+            // watching TV: three on the long sofa, two on the left sofa, one on the right
+            foreach (var x in new[] { -0.75f, 0f, 0.75f }) { Resident(r, x, D - 4.4f + 0.05f, Yaw(inward), Watching[r % Watching.Length], true); r++; }
+            foreach (var z in new[] { D - 3.6f, D - 2.8f }) { Resident(r, -3.2f + 0.05f, z, Yaw(along), Watching[r % Watching.Length], true); r++; }
+            Resident(r, 3.2f - 0.05f, D - 3.2f, Yaw(-along), Watching[r % Watching.Length], true); r++;
+            // in their rooms, in the armchair facing the door: the right wing's residents (rooms 10-19)
+            for (int k = 10; k < 20; k++)
+            {
+                var room = Shops.CareRooms[k];
+                Resident(k, room.x, room.z, Yaw(room.front ? inward : outward), Waiting[k % Waiting.Length], false);
+            }
+
+            // the two nurses
+            var anja = ShopNpc(care, "Anja", "Anja Wolter, 44 · nurse · staying with the residents", new Look
+            {
+                Height = 1.68f, Skin = new Color(0.9f, 0.76f, 0.66f), Hair = Hair.Ponytail, HairColor = new Color(0.5f, 0.35f, 0.2f), Woman = true,
+                Top = new Color(0.55f, 0.78f, 0.85f), ShortSleeves = true, Pants = new Color(0.55f, 0.78f, 0.85f), Shoes = new Color(0.95f, 0.95f, 0.95f), ChunkyShoes = true,
+            }, 5f - 1.0f, D - 2.7f, true, false);
+            anja.transform.rotation = Quaternion.Euler(0, Yaw(-along), 0);
+            anja.Voice = "nurse_anja";
+            anja.Greeting = () => "Hello, can I help you? Please keep your voice down, Frau Marquardt is asleep on the sofa. ... We know. We saw it on the TV like everybody.";
+            anja.Options.Add(new DialogueOption("Why don't you leave?", () =>
+                "Twenty residents. Eleven can't walk, four don't know what year it is. No bus is coming for them, I called everyone. So I stay. Somebody has to hold their hands.", null, null, true));
+            anja.Options.Add(new DialogueOption("Is there anything I can do?", () =>
+                "You already did: you came in and said hello. Most of them haven't had a visitor in months. Now go, please. Run. And don't look back at the windows.", null, null, true));
+            CareNurses.Add(anja);
+
+            var kwame = ShopNpc(care, "Kwame", "Kwame Mensah, 31 · nurse · staying", new Look
+            {
+                Height = 1.84f, Build = 1.05f, Skin = new Color(0.36f, 0.24f, 0.17f), Hair = Hair.Short, HairColor = new Color(0.08f, 0.06f, 0.05f), Woman = false,
+                Top = new Color(0.25f, 0.45f, 0.7f), ShortSleeves = true, Pants = new Color(0.25f, 0.45f, 0.7f), Shoes = new Color(0.95f, 0.95f, 0.95f), ChunkyShoes = true,
+            }, care.width / 2 - 4f, D / 2, true, false);
+            kwame.transform.rotation = Quaternion.Euler(0, Yaw(-along), 0);
+            kwame.Voice = "nurse_kwame";
+            kwame.Greeting = () => "Hey. Visiting someone? Frau Kühn is in 201, Herr Ramdohr in 202. The ones in this wing are all in their rooms, ready. Washed, dressed in their best. I did their hair myself.";
+            kwame.Options.Add(new DialogueOption("You could still get out.", () =>
+                "My mother is in a home like this one, in Kumasi. I hope somebody stays with her when her day comes. So: I stay with them. Simple.", null, null, true));
+            kwame.Options.Add(new DialogueOption("What will you do?", () =>
+                "Make tea. Put on music, Frau Fink wants Hildegard Knef. Open the windows so they can smell the Spree one last time.", null, null, true));
+            CareNurses.Add(kwame);
+            Debug.Log($"[cast] Haus an der Spree: {CareResidents.Count} residents, {CareNurses.Count} nurses");
         }
 
         // ===================================================================================== people
@@ -953,6 +1115,7 @@ namespace Stralau.Gameplay
             foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Want(voice, text);
             foreach (var r in Story.Radio) Audio.Voice.Want("radio", r.text);
             foreach (var t in Story.SBahn) Audio.Voice.Want("sbahn", t);
+            foreach (var t in World.TvNews.Lines) Audio.Voice.Want("tv_news", t);
             foreach (var t in Passerby.RunnerLinesM) Audio.Voice.Want("runner_m", t);
             foreach (var t in Passerby.RunnerLinesF) Audio.Voice.Want("runner_f", t);
 

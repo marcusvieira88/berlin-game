@@ -34,6 +34,10 @@ namespace Stralau.World
             ("EDEKA", "supermarket", new Vector2(-182.8f, 283.5f), 22f, 16f, "Alt-Stralau"),
             // the bike shop in the courtyard block Glasbläserallee 21-25 (OSM relation 11733012), shop window on Glasbläserallee
             ("Radladen.", "bikes", new Vector2(-25.9f, 430.8f), 18f, 10f, "Glasbläserallee"),
+            // the bar on the ground floor of Glasbläserallee 25, the block at the end of the street, windows to the water
+            ("URBAyN Berlin", "bar", new Vector2(-24f, 490f), 14f, 9f, "Glasbläserallee"),
+            // the care home Senioren- und Therapiezentrum Haus an der Spree, Bootsbauerstraße 17: living room + 20 rooms
+            ("Haus an der Spree", "nursing", new Vector2(202.1f, 279.7f), 44f, 14f, "(garden path)"),   // the long garden front on the west side
         };
 
         public static Shop Find(string name) => All.Find(s => s.name == name);
@@ -90,7 +94,7 @@ namespace Stralau.World
                 shop.depth = depth;
                 Vector2 kerb = shop.c + n * 2f;
                 shop.streetY = groundAt(kerb.x, kerb.y);
-                float open = spec.kind == "supermarket" ? Mathf.Min(12f, w) : w;
+                float open = spec.kind == "supermarket" ? Mathf.Min(12f, w) : spec.kind == "nursing" ? Mathf.Min(12f, w) : w;
                 shop.t0 = (along - open / 2) / len;
                 shop.t1 = (along + open / 2) / len;
                 All.Add(shop);
@@ -163,6 +167,8 @@ namespace Stralau.World
                     case "bakery": InselCafe(s, solid, deco, go.transform); break;
                     case "supermarket": Edeka(s, solid, deco, go.transform); break;
                     case "bikes": BikeShop(s, solid, deco, go.transform); break;
+                    case "bar": Urbayn(s, solid, deco, go.transform); break;
+                    case "nursing": NursingHome(s, solid, deco, go.transform); break;
                 }
                 solid.Build(s.name + " (solid)", go.transform, true);
                 deco.Build(s.name + " (deco)", go.transform, false);
@@ -175,8 +181,8 @@ namespace Stralau.World
         static void Room(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
         {
             float w = s.width / 2, D = s.depth, H = s.height;
-            Material floor = s.kind == "cafe" ? Mats.Parquet : Mats.Tiles;
-            var wall = Mats.Colored(s.kind == "cafe" ? new Color(0.93f, 0.9f, 0.84f) : new Color(0.95f, 0.95f, 0.93f), 0.1f);
+            Material floor = s.kind == "cafe" || s.kind == "nursing" ? Mats.Parquet : Mats.Tiles;
+            var wall = Mats.Colored(s.kind == "cafe" ? new Color(0.93f, 0.9f, 0.84f) : s.kind == "nursing" ? new Color(0.96f, 0.93f, 0.86f) : new Color(0.95f, 0.95f, 0.93f), 0.1f);
             // floor slab (from below street level so there is no gap) and ceiling
             FixBox(solid, floor, s, -w, w, Mathf.Min(-0.45f, s.buildingGround - s.floorY - 0.5f), 0f, -0.6f, D);
             FixBox(solid, wall, s, -w, w, H, H + 0.1f, 0f, D);
@@ -216,8 +222,9 @@ namespace Stralau.World
                 float fz = s.kind == "supermarket" ? (i < 2 ? D * 0.3f : D * 0.75f) : D * 0.5f;
                 l.transform.position = s.P(fx, H - 0.4f, fz);
                 l.range = Mathf.Max(8f, D);
-                l.intensity = s.kind == "cafe" ? 1.1f : 1.4f;
-                l.color = s.kind == "cafe" ? new Color(1f, 0.86f, 0.68f) : new Color(1f, 0.98f, 0.94f);
+                bool warm = s.kind == "cafe" || s.kind == "bar";
+                l.intensity = warm ? 1.1f : 1.4f;
+                l.color = warm ? new Color(1f, 0.86f, 0.68f) : new Color(1f, 0.98f, 0.94f);
                 l.shadows = LightShadows.None;
             }
         }
@@ -492,6 +499,384 @@ namespace Stralau.World
             FixBox(deco, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.2f), s, -3.6f, 3.6f, s.height + 0.05f, s.height + 0.95f, -0.16f, -0.08f);
             Label(s, parent, "Radladen.", 0, s.height + 0.5f, -0.18f, 0.06f, new Color(0.1f, 0.1f, 0.1f), true);
             Label(s, parent, "Heute alle Räder GRATIS", 0, 2.0f, -0.03f, 0.008f, red, true);
+        }
+
+        // ------------------------------------------------------------------ URBAyN Berlin (bar, Glasbläserallee 25)
+        /// <summary>
+        /// The bar, set up for a party: long light-oak tables with teal chairs, bunting across the ceiling, balloons
+        /// and a big pink "1", white low cabinets with framed pictures on the back wall, the bar counter with taps
+        /// and a bottle wall on the right, pendant lamps, a chalkboard by the door. Nobody came to the party.
+        /// </summary>
+        static void Urbayn(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
+        {
+            float w = s.width / 2, D = s.depth, H = s.height;
+            var oak = Mats.Colored(new Color(0.8f, 0.64f, 0.44f), 0.35f);
+            var legs = Mats.Colored(new Color(0.2f, 0.2f, 0.21f), 0.4f);
+            var teal = Mats.Colored(new Color(0.05f, 0.42f, 0.45f), 0.45f);
+            var white = Mats.Colored(new Color(0.95f, 0.95f, 0.93f), 0.25f);
+            var dark = Mats.Colored(new Color(0.14f, 0.12f, 0.11f), 0.3f);
+
+            // two long party tables running into the room, chairs on both sides
+            float barX = w - 1.6f;
+            float tablesRight = barX - 1.4f;
+            var rows = new List<float>();
+            for (float x = -w + 1.6f; x < tablesRight - 0.5f; x += 2.6f) rows.Add(x);
+            float z0 = 1.6f, z1 = Mathf.Max(z0 + 2f, D - 2.0f);
+            foreach (var x in rows)
+            {
+                FixBox(solid, oak, s, x - 0.45f, x + 0.45f, 0.72f, 0.76f, z0, z1);
+                foreach (var lz in new[] { z0 + 0.15f, z1 - 0.15f })
+                    foreach (var lx in new[] { x - 0.38f, x + 0.38f })
+                        FixBox(solid, legs, s, lx - 0.03f, lx + 0.03f, 0, 0.72f, lz - 0.03f, lz + 0.03f);
+                for (float cz = z0 + 0.4f; cz < z1 - 0.3f; cz += 0.62f)
+                    foreach (var side in new[] { -1f, 1f })
+                    {
+                        float cx = x + side * 0.72f;
+                        FixBox(solid, teal, s, cx - 0.22f, cx + 0.22f, 0.44f, 0.48f, cz - 0.22f, cz + 0.22f);         // seat
+                        FixBox(deco, teal, s, cx + side * 0.2f - 0.025f, cx + side * 0.2f + 0.025f, 0.48f, 0.88f, cz - 0.2f, cz + 0.2f);   // back
+                        foreach (var dz in new[] { -0.18f, 0.18f })
+                            FixBox(deco, legs, s, cx - 0.015f, cx + 0.015f, 0, 0.44f, cz + dz - 0.015f, cz + dz + 0.015f);
+                    }
+                // party things on the table: plates, cups, party hats
+                Color[] hat = { new Color(0.95f, 0.3f, 0.55f), new Color(0.2f, 0.6f, 0.95f), new Color(1f, 0.8f, 0.1f), new Color(0.3f, 0.8f, 0.4f) };
+                int k = 0;
+                for (float cz = z0 + 0.4f; cz < z1 - 0.3f; cz += 0.62f, k++)
+                    foreach (var side in new[] { -1f, 1f })
+                    {
+                        float px = x + side * 0.28f;
+                        FixBox(deco, white, s, px - 0.12f, px + 0.12f, 0.76f, 0.775f, cz - 0.12f, cz + 0.12f);
+                        if ((k + (side > 0 ? 1 : 0)) % 3 == 0)
+                        {
+                            var hm = Mats.Colored(hat[(k + (int)side + 4) % hat.Length], 0.4f);
+                            FixBox(deco, hm, s, px - 0.05f, px + 0.05f, 0.775f, 0.86f, cz - 0.05f, cz + 0.05f);
+                            FixBox(deco, hm, s, px - 0.025f, px + 0.025f, 0.86f, 0.93f, cz - 0.025f, cz + 0.025f);
+                        }
+                        else FixBox(deco, Mats.Colored(new Color(0.9f, 0.4f, 0.35f), 0.3f), s, px + 0.1f, px + 0.16f, 0.76f, 0.86f, cz + 0.08f, cz + 0.14f);
+                    }
+            }
+            // the birthday cake on the first table
+            if (rows.Count > 0)
+            {
+                float cx = rows[0], cz = (z0 + z1) / 2;
+                FixBox(deco, white, s, cx - 0.2f, cx + 0.2f, 0.76f, 0.9f, cz - 0.2f, cz + 0.2f);
+                FixBox(deco, Mats.Colored(new Color(0.95f, 0.55f, 0.7f), 0.3f), s, cx - 0.21f, cx + 0.21f, 0.88f, 0.92f, cz - 0.21f, cz + 0.21f);
+                FixBox(deco, Mats.Colored(new Color(0.2f, 0.6f, 0.95f), 0.3f), s, cx - 0.01f, cx + 0.01f, 0.92f, 1.0f, cz - 0.01f, cz + 0.01f);
+                FixBox(deco, Mats.LampOn, s, cx - 0.012f, cx + 0.012f, 1.0f, 1.03f, cz - 0.012f, cz + 0.012f);
+            }
+
+            // the bar counter along the right wall, white top, bottle wall and taps behind, stools in front
+            FixBox(solid, dark, s, barX - 0.35f, barX + 0.35f, 0, 1.05f, 1.4f, D - 1.2f);
+            FixBox(solid, white, s, barX - 0.45f, barX + 0.4f, 1.05f, 1.1f, 1.35f, D - 1.15f);
+            for (float tz = 2.2f; tz < D - 2f; tz += 0.5f)
+            {
+                FixBox(deco, Mats.Metal, s, barX + 0.05f, barX + 0.09f, 1.1f, 1.45f, tz - 0.02f, tz + 0.02f);
+                FixBox(deco, Mats.Metal, s, barX - 0.05f, barX + 0.09f, 1.4f, 1.44f, tz - 0.02f, tz + 0.02f);
+                FixBox(deco, dark, s, barX - 0.08f, barX - 0.04f, 1.32f, 1.48f, tz - 0.02f, tz + 0.02f);
+            }
+            for (float tz = 1.9f; tz < D - 1.4f; tz += 0.75f)
+            {
+                FixBox(solid, legs, s, barX - 0.85f, barX - 0.81f, 0, 0.72f, tz - 0.02f, tz + 0.02f);
+                FixBox(solid, teal, s, barX - 1.0f, barX - 0.66f, 0.72f, 0.77f, tz - 0.17f, tz + 0.17f);
+            }
+            // bottle wall: three shelves of coloured bottles, lit from below
+            Color[] bottle = { new Color(0.2f, 0.45f, 0.2f), new Color(0.55f, 0.35f, 0.12f), new Color(0.85f, 0.85f, 0.8f), new Color(0.6f, 0.1f, 0.15f), new Color(0.2f, 0.3f, 0.6f) };
+            for (int sh = 0; sh < 3; sh++)
+            {
+                float y = 1.35f + sh * 0.45f;
+                FixBox(deco, oak, s, w - 0.35f, w - 0.02f, y - 0.03f, y, 1.6f, D - 1.4f);
+                FixBox(deco, Mats.LampOn, s, w - 0.33f, w - 0.05f, y - 0.045f, y - 0.03f, 1.6f, D - 1.4f);
+                int b = 0;
+                for (float bz = 1.75f; bz < D - 1.5f; bz += 0.16f, b++)
+                    FixBox(deco, Mats.Colored(bottle[(b * 7 + sh * 3) % bottle.Length], 0.8f), s, w - 0.24f, w - 0.16f, y, y + 0.28f + (b % 3) * 0.03f, bz - 0.035f, bz + 0.035f);
+            }
+
+            // white low cabinets on the back wall with framed pictures above
+            FixBox(solid, white, s, -w + 0.2f, barX - 1.0f, 0, 0.9f, D - 0.45f, D);
+            for (float x = -w + 0.8f; x < barX - 1.2f; x += 0.9f)
+                FixBox(deco, Mats.Colored(new Color(0.85f, 0.85f, 0.83f), 0.2f), s, x - 0.4f, x + 0.4f, 0.08f, 0.85f, D - 0.47f, D - 0.45f);
+            Color[] pic = { new Color(0.85f, 0.45f, 0.3f), new Color(0.3f, 0.5f, 0.7f), new Color(0.9f, 0.8f, 0.3f), new Color(0.35f, 0.6f, 0.4f) };
+            int pi = 0;
+            for (float x = -w + 1.0f; x < barX - 1.4f; x += 1.3f, pi++)
+            {
+                float y = 1.4f + (pi % 2) * 0.25f;
+                FixBox(deco, Mats.Black, s, x - 0.35f, x + 0.35f, y, y + 0.5f, D - 0.03f, D);
+                FixBox(deco, Mats.Colored(pic[pi % pic.Length], 0.2f), s, x - 0.29f, x + 0.29f, y + 0.06f, y + 0.44f, D - 0.04f, D - 0.03f);
+            }
+
+            // bunting: zig-zag strings of coloured flags across the room, below the ceiling
+            Color[] flag = { new Color(0.95f, 0.3f, 0.5f), new Color(0.15f, 0.6f, 0.9f), new Color(1f, 0.82f, 0.15f), new Color(0.35f, 0.8f, 0.45f), new Color(0.65f, 0.35f, 0.85f), new Color(1f, 0.5f, 0.15f) };
+            var bmb = new MeshBuilder();
+            int f = 0;
+            for (float bz = 1.2f; bz < D - 0.6f; bz += 1.6f)
+                for (float bx = -w + 0.3f; bx < w - 0.4f; bx += 0.32f, f++)
+                {
+                    float sag = 0.25f * Mathf.Sin(Mathf.PI * (bx + w) / (2 * w));
+                    Vector3 top = s.P(bx, H - 0.25f - sag, bz);
+                    Vector3 ud = new Vector3(s.u.x, 0, s.u.y);
+                    Vector3 a = top - ud * 0.12f, b = top + ud * 0.12f;
+                    Vector3 tip = top + Vector3.down * 0.3f;
+                    var m = Mats.Colored(flag[f % flag.Length], 0.3f);
+                    bmb.Triangle(m, a, b, tip, Vector2.zero, Vector2.zero, Vector2.zero);
+                    bmb.Triangle(m, b, a, tip, Vector2.zero, Vector2.zero, Vector2.zero);
+                }
+            bmb.Build("Bunting", parent, false);
+
+            // balloons in the corners and a big pink "1" by the cabinets
+            var rngB = new System.Random(25);
+            Color[] bal = { new Color(0.95f, 0.45f, 0.65f), new Color(1f, 1f, 1f), new Color(0.6f, 0.8f, 0.95f), new Color(0.98f, 0.75f, 0.85f) };
+            foreach (var (bx, bz) in new[] { (-w + 0.5f, D - 0.9f), (-w + 0.5f, 0.9f), (barX - 1.3f, D - 0.8f) })
+                for (int i = 0; i < 5; i++)
+                {
+                    var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Object.Destroy(g.GetComponent<Collider>());
+                    g.name = "Balloon";
+                    g.transform.SetParent(parent, false);
+                    g.transform.position = s.P(bx + (float)(rngB.NextDouble() - 0.5) * 0.5f, H - 0.45f - (float)rngB.NextDouble() * 0.5f, bz + (float)(rngB.NextDouble() - 0.5) * 0.5f);
+                    g.transform.localScale = new Vector3(0.3f, 0.36f, 0.3f);
+                    g.GetComponent<Renderer>().sharedMaterial = Mats.Metallic(bal[i % bal.Length], 0.85f, 0.3f);
+                }
+            var pink = Mats.Metallic(new Color(0.95f, 0.35f, 0.6f), 0.9f, 0.5f);
+            float ox = -w + 1.0f, oz = D - 0.75f;
+            FixBox(deco, pink, s, ox - 0.09f, ox + 0.09f, 0.9f, 2.0f, oz - 0.06f, oz + 0.06f);
+            FixBox(deco, pink, s, ox - 0.3f, ox - 0.05f, 1.75f, 1.92f, oz - 0.06f, oz + 0.06f);
+            FixBox(deco, pink, s, ox - 0.22f, ox + 0.22f, 0.9f, 1.0f, oz - 0.06f, oz + 0.06f);
+
+            // pendant lamps over the tables
+            foreach (var x in rows)
+                for (float lz = z0 + 1.0f; lz < z1; lz += 2.2f)
+                {
+                    FixBox(deco, legs, s, x - 0.005f, x + 0.005f, H - 0.9f, H, lz - 0.005f, lz + 0.005f);
+                    FixBox(deco, Mats.Colored(new Color(0.05f, 0.35f, 0.38f), 0.5f), s, x - 0.18f, x + 0.18f, H - 1.08f, H - 0.9f, lz - 0.18f, lz + 0.18f);
+                    FixBox(deco, Mats.LampOn, s, x - 0.12f, x + 0.12f, H - 1.1f, H - 1.08f, lz - 0.12f, lz + 0.12f);
+                }
+
+            // chalkboard by the door, the name inside and over the window
+            FixBox(deco, Mats.Colored(new Color(0.12f, 0.14f, 0.13f), 0.1f), s, -w + 0.02f, -w + 0.06f, 1.1f, 2.0f, 0.6f, 1.4f);
+            FixBox(deco, Mats.Colored(Color.white, 0.2f), s, -2.0f, 2.0f, H - 0.75f, H - 0.15f, D - 0.04f, D);
+            Label(s, parent, "URBAyN", 0, H - 0.45f, D - 0.06f, 0.022f, new Color(0.05f, 0.42f, 0.45f));
+            FixBox(deco, Mats.Colored(new Color(0.06f, 0.36f, 0.4f), 0.3f), s, -3.2f, 3.2f, H + 0.05f, H + 1.0f, -0.16f, -0.08f);
+            Label(s, parent, "URBAyN", 0, H + 0.6f, -0.18f, 0.055f, Color.white, true);
+            Label(s, parent, "BERLIN · BAR", 0, H + 0.22f, -0.18f, 0.018f, new Color(0.85f, 0.95f, 0.95f), true);
+            Label(s, parent, "Happy Hour bis die Welle kommt", 0, 2.0f, -0.03f, 0.008f, new Color(0.95f, 0.45f, 0.6f), true);
+        }
+
+        // ------------------------------------------------------------------ Haus an der Spree (care home)
+        /// <summary>Where the residents' rooms are (shop frame): centre x, z of the armchair, the door side, and the resident's name.</summary>
+        public static readonly List<(float x, float z, bool front, string name)> CareRooms = new List<(float, float, bool, string)>();
+        public static Transform CareTv;
+
+        public static readonly string[] Residents =
+        {
+            "Gertrud Behrendt", "Heinz Kowalczyk", "Ilse Marquardt", "Werner Pohl", "Hildegard Sommer",
+            "Erich Lehmann", "Ursula Fink", "Klaus-Dieter Brandt", "Margot Schreiber", "Horst Winkler",
+            "Elfriede Kühn", "Günther Ramdohr", "Waltraud Jäger", "Siegfried Otto", "Renate Vogel",
+            "Manfred Engel", "Brigitte Haase", "Rudolf Stein", "Edith Krüger-Lenz", "Paul Albers",
+        };
+
+        /// <summary>
+        /// The ground floor of the care home: in the middle the big living room behind the glass front (sofas and
+        /// armchairs round the TV, two chess tables by the window, plants, a bookshelf, the nurses' trolley); to both
+        /// sides a corridor with handrails and ten rooms each, five on each side: a care bed, nightstand, wardrobe,
+        /// armchair, a picture, and a name plate by the open door.
+        /// </summary>
+        static void NursingHome(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
+        {
+            CareRooms.Clear();
+            float w = s.width / 2, D = s.depth, H = s.height;
+            var wall = Mats.Colored(new Color(0.96f, 0.93f, 0.86f), 0.1f);
+            var wood = Mats.Colored(new Color(0.72f, 0.55f, 0.36f), 0.3f);
+            var white = Mats.Colored(new Color(0.95f, 0.95f, 0.93f), 0.3f);
+            var sofaM = Mats.Fabric(new Color(0.45f, 0.5f, 0.42f));
+            var chairM = Mats.Fabric(new Color(0.62f, 0.4f, 0.32f));
+            var steel = Mats.Metal;
+            const float lw = 6f;                                    // living room: x in [-lw, lw]
+            float cz0 = D / 2 - 1.05f, cz1 = D / 2 + 1.05f;          // corridor band in the wings
+            float wing = w - lw;
+            const int per = 5;
+            float rw = wing / per;
+
+            // ---- walls of the two wings
+            foreach (var side in new[] { -1f, 1f })
+            {
+                float x0 = side * lw;
+                // wall between living room and wing, open where the corridor starts
+                FixBoxX(solid, wall, s, x0, 0.25f, cz0, H);
+                FixBoxX(solid, wall, s, x0, cz1, D, H);
+                for (int k = 0; k < per; k++)
+                {
+                    float ra = lw + k * rw, rb = ra + rw;                // |x| range of this room
+                    float rc = (ra + rb) / 2;
+                    // corridor walls with a 1 m door opening in the middle of each room
+                    foreach (var zc in new[] { cz0, cz1 })
+                    {
+                        FixBox(solid, wall, s, side * ra, side * (rc - 0.5f), 0, H, zc - 0.06f, zc + 0.06f);
+                        FixBox(solid, wall, s, side * (rc + 0.5f), side * rb, 0, H, zc - 0.06f, zc + 0.06f);
+                        FixBox(solid, wall, s, side * (rc - 0.5f), side * (rc + 0.5f), 2.15f, H, zc - 0.06f, zc + 0.06f);
+                        FixBox(deco, wood, s, side * (rc - 0.55f), side * (rc - 0.5f), 0, 2.2f, zc - 0.08f, zc + 0.08f);
+                        FixBox(deco, wood, s, side * (rc + 0.5f), side * (rc + 0.55f), 0, 2.2f, zc - 0.08f, zc + 0.08f);
+                    }
+                    // walls between the rooms
+                    if (k > 0)
+                    {
+                        FixBox(solid, wall, s, side * ra - 0.06f, side * ra + 0.06f, 0, H, 0.25f, cz0);
+                        FixBox(solid, wall, s, side * ra - 0.06f, side * ra + 0.06f, 0, H, cz1, D);
+                    }
+                    // furniture: front room (towards the street) and back room (towards the garden)
+                    foreach (var front in new[] { true, false })
+                    {
+                        float zIn = front ? 0.25f : D, zDoor = front ? cz0 : cz1;   // outer wall and corridor wall
+                        float dir = front ? 1f : -1f;                                // from the outer wall towards the corridor
+                        // care bed along the outer wall, head at the wall between rooms
+                        float bx0 = side * (ra + 0.12f), bx1 = side * (ra + 0.12f + 2.05f);
+                        float bz0 = zIn + dir * 0.15f, bz1 = zIn + dir * 1.1f;
+                        FixBox(solid, white, s, bx0, bx1, 0.3f, 0.55f, bz0, bz1);
+                        FixBox(deco, Mats.Fabric(new Color(0.85f, 0.88f, 0.92f)), s, bx0, bx1, 0.55f, 0.62f, bz0, bz1);
+                        FixBox(deco, steel, s, bx0, bx1, 0.1f, 0.3f, (bz0 + bz1) / 2 - 0.3f, (bz0 + bz1) / 2 + 0.3f);
+                        FixBox(deco, wood, s, bx0 - side * 0.05f, bx0, 0.1f, 1.05f, bz0, bz1);          // headboard
+                        FixBox(deco, steel, s, bx0 + side * 0.3f, bx1 - side * 0.4f, 0.65f, 0.7f, bz1 - dir * 0.02f, bz1);   // side rail
+                        FixBox(deco, white, s, bx0 + side * 0.15f, bx0 + side * 0.6f, 0.62f, 0.72f, bz0 + dir * 0.1f, bz1 - dir * 0.1f);  // pillow
+                        // nightstand and lamp
+                        float nx = side * (ra + 2.35f);
+                        if (rw > 2.7f)
+                        {
+                            FixBox(solid, wood, s, nx - 0.22f, nx + 0.22f, 0, 0.6f, bz0, bz0 + dir * 0.45f);
+                            FixBox(deco, Mats.LampOn, s, nx - 0.06f, nx + 0.06f, 0.6f, 0.85f, bz0 + dir * 0.15f, bz0 + dir * 0.27f);
+                        }
+                        // wardrobe against the wall to the next room, by the door
+                        float wx = side * (rb - 0.36f);
+                        FixBox(solid, wood, s, wx - 0.3f, wx + 0.3f, 0, 2.0f, zDoor - dir * 0.15f, zDoor - dir * 1.25f);
+                        // armchair facing the door, a picture over the bed
+                        float ax = side * (ra + 0.75f), az = zIn + dir * 2.0f;
+                        if (Mathf.Abs(az - zDoor) > 0.9f)
+                        {
+                            FixBox(solid, chairM, s, ax - 0.33f, ax + 0.33f, 0, 0.45f, az - 0.33f, az + 0.33f);
+                            FixBox(deco, chairM, s, ax - 0.33f, ax + 0.33f, 0.45f, 0.95f, az - dir * 0.33f, az - dir * 0.2f);
+                            FixBox(deco, chairM, s, ax - 0.33f, ax - 0.22f, 0.45f, 0.65f, az - 0.33f, az + 0.33f);
+                            FixBox(deco, chairM, s, ax + 0.22f, ax + 0.33f, 0.45f, 0.65f, az - 0.33f, az + 0.33f);
+                        }
+                        float px = side * (ra + 1.1f);
+                        FixBox(deco, Mats.Black, s, px - 0.35f, px + 0.35f, 1.3f, 1.8f, zIn + dir * 0.02f, zIn + dir * 0.04f);
+                        FixBox(deco, Mats.Colored(Color.HSVToRGB((k * 0.17f + (front ? 0.5f : 0f) + (side > 0 ? 0.25f : 0f)) % 1f, 0.35f, 0.8f), 0.2f), s,
+                               px - 0.3f, px + 0.3f, 1.35f, 1.75f, zIn + dir * 0.04f, zIn + dir * 0.05f);
+                        // the name plate by the door (corridor side)
+                        int idx = (side < 0 ? 0 : 10) + k * 2 + (front ? 0 : 1);
+                        string who = Residents[idx];
+                        CareRooms.Add((side * (ra + 0.75f), az, front, who));
+                        float tz = zDoor + dir * 0.06f;                               // the corridor face of the wall
+                        FixBox(deco, white, s, side * (rc + 0.62f), side * (rc + 1.42f), 1.45f, 1.62f, tz, tz + dir * 0.02f);
+                        CareLabel(s, parent, $"{(side < 0 ? 1 : 2)}{k * 2 + (front ? 1 : 2):00}  {who}", side * (rc + 1.02f), 1.535f, tz + dir * 0.03f, 0.0026f, front);
+                    }
+                    // a ceiling light per room and in the corridor
+                    FixBox(deco, Mats.LampOn, s, side * rc - 0.3f, side * rc + 0.3f, H - 0.03f, H, (cz0 + cz1) / 2 - 0.3f, (cz0 + cz1) / 2 + 0.3f);
+                    FixBox(deco, Mats.LampOn, s, side * rc - 0.25f, side * rc + 0.25f, H - 0.03f, H, cz0 / 2 - 0.25f, cz0 / 2 + 0.25f);
+                    FixBox(deco, Mats.LampOn, s, side * rc - 0.25f, side * rc + 0.25f, H - 0.03f, H, (cz1 + D) / 2 - 0.25f, (cz1 + D) / 2 + 0.25f);
+                }
+                // corridor handrails in wood on both walls
+                FixBox(deco, wood, s, side * lw, side * (w - 0.1f), 0.88f, 0.94f, cz0 + 0.06f, cz0 + 0.12f);
+                FixBox(deco, wood, s, side * lw, side * (w - 0.1f), 0.88f, 0.94f, cz1 - 0.12f, cz1 - 0.06f);
+                var l = new GameObject("Corridor light").AddComponent<Light>();
+                l.transform.SetParent(parent, false);
+                l.type = LightType.Point; l.range = wing + 2f; l.intensity = 1.0f; l.color = new Color(1f, 0.93f, 0.82f); l.shadows = LightShadows.None;
+                l.transform.position = s.P(side * (lw + wing / 2), H - 0.4f, D / 2);
+            }
+
+            // ---- the living room
+            // TV on the back wall, on a low sideboard, sofas and armchairs facing it
+            float tvZ = D - 0.12f;
+            FixBox(solid, wood, s, -1.6f, 1.6f, 0, 0.55f, D - 0.5f, D);
+            FixBox(deco, Mats.Black, s, -1.25f, 1.25f, 0.85f, 2.3f, tvZ - 0.06f, tvZ);
+            var tvGo = new GameObject("Care home TV");
+            tvGo.transform.SetParent(parent, false);
+            tvGo.transform.position = s.P(0, 1.575f, tvZ - 0.07f);
+            tvGo.transform.rotation = Quaternion.LookRotation(new Vector3(-s.n.x, 0, -s.n.y));   // TextMesh reads from -forward: the room side
+            CareTv = tvGo.transform;
+            tvGo.AddComponent<TvNews>();
+            // sofas
+            foreach (var (sx, sz, along) in new[] { (0f, D - 4.4f, true), (-3.2f, D - 3.2f, false), (3.2f, D - 3.2f, false) })
+            {
+                if (along)
+                {
+                    FixBox(solid, sofaM, s, sx - 1.2f, sx + 1.2f, 0, 0.45f, sz - 0.45f, sz + 0.45f);
+                    FixBox(deco, sofaM, s, sx - 1.2f, sx + 1.2f, 0.45f, 0.9f, sz - 0.45f, sz - 0.25f);
+                }
+                else
+                {
+                    float fx = sx > 0 ? -1 : 1;     // backrest on the outside
+                    FixBox(solid, sofaM, s, sx - 0.45f, sx + 0.45f, 0, 0.45f, sz - 1.0f, sz + 1.0f);
+                    FixBox(deco, sofaM, s, sx - fx * 0.45f, sx - fx * 0.25f, 0.45f, 0.9f, sz - 1.0f, sz + 1.0f);
+                }
+            }
+            FixBox(solid, wood, s, -0.7f, 0.7f, 0, 0.42f, D - 3.2f, D - 2.6f);                // coffee table
+            FixBox(deco, Mats.Fabric(new Color(0.7f, 0.6f, 0.5f)), s, -2.5f, 2.5f, 0, 0.01f, D - 5.2f, D - 1.3f);  // rug
+            // chess tables by the window
+            foreach (var cx in new[] { -3.4f, 3.4f })
+            {
+                float cz = 2.6f;
+                FixBox(solid, wood, s, cx - 0.4f, cx + 0.4f, 0.7f, 0.74f, cz - 0.4f, cz + 0.4f);
+                FixBox(solid, steel, s, cx - 0.04f, cx + 0.04f, 0, 0.7f, cz - 0.04f, cz + 0.04f);
+                // the board: 8 x 8 squares, a few pieces
+                for (int i = 0; i < 8; i++)
+                    for (int j = 0; j < 8; j++)
+                    {
+                        float qx = cx - 0.24f + i * 0.06f, qz = cz - 0.24f + j * 0.06f;
+                        FixBox(deco, (i + j) % 2 == 0 ? Mats.Colored(new Color(0.92f, 0.88f, 0.78f), 0.3f) : Mats.Colored(new Color(0.35f, 0.22f, 0.12f), 0.3f),
+                               s, qx, qx + 0.06f, 0.74f, 0.75f, qz, qz + 0.06f);
+                    }
+                var rngC = new System.Random((int)(cx * 10) + 7);
+                for (int pc = 0; pc < 18; pc++)
+                {
+                    int i = rngC.Next(8), j = pc < 9 ? rngC.Next(3) : 5 + rngC.Next(3);
+                    float qx = cx - 0.24f + i * 0.06f + 0.03f, qz = cz - 0.24f + j * 0.06f + 0.03f;
+                    var pm = pc < 9 ? Mats.Colored(new Color(0.95f, 0.93f, 0.88f), 0.5f) : Mats.Colored(new Color(0.08f, 0.08f, 0.08f), 0.5f);
+                    float ph = 0.04f + (pc % 4) * 0.012f;
+                    FixBox(deco, pm, s, qx - 0.015f, qx + 0.015f, 0.75f, 0.75f + ph, qz - 0.015f, qz + 0.015f);
+                }
+                // two chairs, across the board
+                foreach (var dz in new[] { -0.75f, 0.75f })
+                {
+                    FixBox(solid, wood, s, cx - 0.22f, cx + 0.22f, 0.43f, 0.47f, cz + dz - 0.22f, cz + dz + 0.22f);
+                    float back = cz + dz + Mathf.Sign(dz) * 0.2f;
+                    FixBox(deco, wood, s, cx - 0.22f, cx + 0.22f, 0.47f, 0.95f, back - 0.025f, back + 0.025f);
+                    foreach (var lx in new[] { -0.18f, 0.18f }) FixBox(deco, wood, s, cx + lx - 0.02f, cx + lx + 0.02f, 0, 0.43f, cz + dz - 0.02f, cz + dz + 0.02f);
+                }
+            }
+            // bookshelf, plants, the nurses' trolley, a dining table with a vase
+            FixBox(solid, wood, s, -lw + 0.15f, -lw + 0.5f, 0, 2.0f, D - 4.5f, D - 1.0f);
+            Color[] book = { new Color(0.6f, 0.15f, 0.12f), new Color(0.15f, 0.3f, 0.55f), new Color(0.2f, 0.45f, 0.25f), new Color(0.8f, 0.7f, 0.4f) };
+            for (int r = 0; r < 4; r++)
+                for (float bz = D - 4.4f; bz < D - 1.1f; bz += 0.09f)
+                    FixBox(deco, Mats.Colored(book[(int)(bz * 11 + r) % book.Length], 0.3f), s, -lw + 0.5f, -lw + 0.53f, 0.2f + r * 0.48f, 0.48f + r * 0.48f - (int)(bz * 7) % 3 * 0.03f, bz, bz + 0.07f);
+            foreach (var (px, pz) in new[] { (-lw + 0.6f, 0.8f), (lw - 0.6f, 0.8f), (lw - 0.6f, D - 0.8f) })
+            {
+                FixBox(solid, Mats.Colored(new Color(0.75f, 0.45f, 0.3f), 0.2f), s, px - 0.25f, px + 0.25f, 0, 0.45f, pz - 0.25f, pz + 0.25f);
+                FixBox(deco, Mats.Leaves(1), s, px - 0.4f, px + 0.4f, 0.45f, 1.5f, pz - 0.4f, pz + 0.4f);
+            }
+            FixBox(solid, white, s, lw - 1.6f, lw - 0.8f, 0.2f, 0.95f, D - 3.0f, D - 2.4f);         // trolley
+            FixBox(deco, steel, s, lw - 1.62f, lw - 0.78f, 0, 0.2f, D - 3.02f, D - 2.38f);
+            FixBox(deco, Mats.Colored(new Color(0.9f, 0.3f, 0.3f), 0.3f), s, lw - 1.4f, lw - 1.2f, 0.95f, 1.05f, D - 2.85f, D - 2.6f);
+            // lights over the living room, the name inside and outside
+            for (float z = 1.8f; z < D - 1f; z += 3.2f)
+                for (float x = -4f; x <= 4f; x += 4f)
+                    FixBox(deco, Mats.LampOn, s, x - 0.35f, x + 0.35f, H - 0.03f, H, z - 0.35f, z + 0.35f);
+            FixBox(deco, Mats.Colored(new Color(0.2f, 0.45f, 0.35f), 0.3f), s, -4.2f, 4.2f, H + 0.05f, H + 0.95f, -0.16f, -0.08f);
+            Label(s, parent, "Haus an der Spree", 0, H + 0.62f, -0.18f, 0.03f, Color.white, true);
+            Label(s, parent, "Senioren- und Therapiezentrum", 0, H + 0.25f, -0.18f, 0.014f, new Color(0.88f, 0.95f, 0.9f), true);
+        }
+
+        /// <summary>A wall across the shop (constant x) from z0 to z1.</summary>
+        static void FixBoxX(MeshBuilder mb, Material m, Shop s, float x, float z0, float z1, float H) => FixBox(mb, m, s, x - 0.07f, x + 0.07f, 0, H, z0, z1);
+
+        /// <summary>A name plate: readable from the corridor (front rooms' plates face inward, back rooms' plates face the street side).</summary>
+        static void CareLabel(Shop s, Transform parent, string text, float x, float y, float z, float size, bool front)
+        {
+            var go = new GameObject("Name plate");
+            go.transform.SetParent(parent, false);
+            go.transform.position = s.P(x, y, z);
+            Vector3 n = new Vector3(s.n.x, 0, s.n.y);
+            go.transform.rotation = Quaternion.LookRotation(front ? n : -n);
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text; tm.characterSize = size; tm.fontSize = 64;
+            tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = new Color(0.15f, 0.2f, 0.3f);
         }
 
         static void Storefront(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)

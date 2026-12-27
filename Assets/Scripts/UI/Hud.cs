@@ -108,6 +108,8 @@ namespace Stralau.UI
                 string loc = LocationName(player.transform.position);
                 Shadow(new Rect(W - 330, 18, 310, 24), loc, small.Clone(TextAnchor.UpperRight), new Color(0.9f, 0.9f, 0.9f));
                 Shadow(new Rect(W - 330, 40, 310, 22), player.Flashlight.enabled ? "flashlight on (F)" : "flashlight off (F)", small.Clone(TextAnchor.UpperRight), new Color(0.7f, 0.7f, 0.7f));
+                string ride = player.Riding ? "on the bike · [B] get off, it stays here" : player.DrivingBus != null ? "driving · [E] or [B] get out anywhere" : "";
+                if (ride.Length > 0) Shadow(new Rect(W - 430, 84, 410, 22), ride, small.Clone(TextAnchor.UpperRight), new Color(1f, 0.85f, 0.4f));
                 int neighbours = 0; bool partner = false;
                 foreach (var f in gm.Followers) { if (f.Companion) partner = true; else neighbours++; }
                 string with = (partner ? gm.CompanionName : "") + (neighbours > 0 ? (partner ? " + " : "") + $"{neighbours} neighbour{(neighbours > 1 ? "s" : "")}" : "");

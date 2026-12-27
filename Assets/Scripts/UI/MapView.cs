@@ -112,28 +112,32 @@ namespace Stralau.UI
             tex.SetPixels32(px);
             tex.Apply(false, true);
 
-            // street names: one label per street, on its longest segment inside the map
+            // street names: label candidates every 60 m along each named street (and its midpoint); when drawing,
+            // the ones that fit on screen without overlapping are shown, so zooming in reveals more of them
             streets.Clear();
-            var best = new Dictionary<string, (float len, Vector2 mid, float ang, float w)>();
             if (d.roads != null)
                 foreach (var r in d.roads)
                 {
-                    if (string.IsNullOrEmpty(r.name) || r.p == null) continue;
-                    for (int i = 0; i + 3 < r.p.Length; i += 2)
+                    if (string.IsNullOrEmpty(r.name) || r.p == null || r.p.Length < 4) continue;
+                    var pts = new List<Vector2>();
+                    for (int i = 0; i + 1 < r.p.Length; i += 2) pts.Add(new Vector2(r.p[i], r.p[i + 1]));
+                    float total = 0; var cum = new float[pts.Count];
+                    for (int i = 1; i < pts.Count; i++) { total += (pts[i] - pts[i - 1]).magnitude; cum[i] = total; }
+                    if (total < 25f) continue;
+                    int size = r.w > 8f ? 14 : 12;
+                    var at = new List<float> { total / 2 };
+                    for (float t = 30f; t < total - 30f; t += 60f) if (Mathf.Abs(t - total / 2) > 30f) at.Add(t);
+                    foreach (var t in at)
                     {
-                        var a = new Vector2(r.p[i], r.p[i + 1]); var b = new Vector2(r.p[i + 2], r.p[i + 3]);
-                        var m = (a + b) / 2;
-                        if (m.x < X0 + 20 || m.x > X1 - 20 || m.y < Z0 + 20 || m.y > Z1 - 20) continue;
-                        float len = (b - a).magnitude;
-                        if (!best.TryGetValue(r.name, out var cur) || len > cur.len)
-                        {
-                            float ang = Mathf.Atan2(-(b.y - a.y), b.x - a.x) * Mathf.Rad2Deg;   // screen y points down
-                            if (ang > 90f) ang -= 180f; else if (ang < -90f) ang += 180f;
-                            best[r.name] = (len, m, ang, r.w);
-                        }
+                        Vector2 a = PointAt(pts, cum, Mathf.Max(0, t - 18f)), b = PointAt(pts, cum, Mathf.Min(total, t + 18f)), m = PointAt(pts, cum, t);
+                        if (m.x < X0 + 10 || m.x > X1 - 10 || m.y < Z0 + 10 || m.y > Z1 - 10) continue;
+                        float ang = Mathf.Atan2(-(b.y - a.y), b.x - a.x) * Mathf.Rad2Deg;   // screen y points down
+                        if (ang > 90f) ang -= 180f; else if (ang < -90f) ang += 180f;
+                        streets.Add((r.name, m, ang, t == at[0] ? size + 100 : size));   // +100: the street's main label
                     }
                 }
-            foreach (var kv in best) streets.Add((kv.Key, kv.Value.mid, kv.Value.ang, kv.Value.w > 8f ? 13 : 11));
+            // main labels first, wide streets before narrow ones
+            streets.Sort((x, y) => y.size.CompareTo(x.size));
 
             // places: the walk-in shops, cafés, restaurants, kitas, the church, the Sportplatz, stops, landmarks
             places.Clear();
@@ -169,6 +173,66 @@ namespace Stralau.UI
         }
 
         // ------------------------------------------------------------------ raster helpers
+        static Vector2 PointAt(List<Vector2> pts, float[] cum, float t)
+        {
+            for (int i = 1; i < pts.Count; i++)
+                if (cum[i] >= t) return Vector2.Lerp(pts[i - 1], pts[i], (t - cum[i - 1]) / Mathf.Max(1e-4f, cum[i] - cum[i - 1]));
+            return pts[pts.Count - 1];
+        }
+
+        static int keyFrame = -1;
+        /// <summary>Keyboard: arrows / WASD move, +/- or Q/E zoom, C centres on you. Once per frame, in real time (the game is paused).</summary>
+        static void Keys(GameManager gm)
+        {
+            if (keyFrame == Time.frameCount) return;
+            keyFrame = Time.frameCount;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            Vector2 mv = Vector2.zero;
+            if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A)) mv.x -= 1;
+            if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D)) mv.x += 1;
+            if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W)) mv.y += 1;
+            if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S)) mv.y -= 1;
+            pan += mv * (520f / zoom) * dt;
+            if (Input.GetKey(KeyCode.Equals) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.E)) ZoomBy(Mathf.Pow(2.2f, dt));
+            if (Input.GetKey(KeyCode.Minus) || Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Q)) ZoomBy(Mathf.Pow(2.2f, -dt));
+            if (Input.GetKeyDown(KeyCode.C)) CentreOnPlayer(gm);
+            float sy = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(sy) > 0.01f) ZoomBy(Mathf.Pow(1.15f, sy));
+            ClampPan();
+        }
+
+        public static float MaxZoom = 10f;
+        static void ZoomBy(float f) { zoom = Mathf.Clamp(zoom * f, 1f, MaxZoom); }
+        static void ClampPan()
+        {
+            float hx = (X1 - X0) / 2, hz = (Z1 - Z0) / 2;
+            pan.x = Mathf.Clamp(pan.x, -hx, hx); pan.y = Mathf.Clamp(pan.y, -hz, hz);
+        }
+        public static void CentreOnPlayer(GameManager gm)
+        {
+            if (gm == null || gm.Player == null) return;
+            var p = gm.Player.transform.position;
+            pan = new Vector2(p.x, p.z) - new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2);
+            if (zoom < 2.5f) zoom = 2.5f;
+            ClampPan();
+        }
+        /// <summary>For the automated screenshots.</summary>
+        public static void SetView(Vector2 worldCentre, float z) { pan = worldCentre - new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2); zoom = Mathf.Clamp(z, 1f, MaxZoom); }
+
+        static void Halo(Rect r, string text, GUIStyle st, Color fill, Color halo)
+        {
+            var keep = st.normal.textColor;
+            st.normal.textColor = halo;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4;
+                GUI.Label(new Rect(r.x + Mathf.Cos(a) * 1.4f, r.y + Mathf.Sin(a) * 1.4f, r.width, r.height), text, st);
+            }
+            st.normal.textColor = fill;
+            GUI.Label(r, text, st);
+            st.normal.textColor = keep;
+        }
+
         static void Set(Color32[] px, int W, int H, int x, int y, Color c)
         {
             if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -210,7 +274,7 @@ namespace Stralau.UI
             if (tex == null) return;
             if (streetStyle == null)
             {
-                streetStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Italic };
+                streetStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow };
                 streetStyle.normal.textColor = new Color(0.25f, 0.25f, 0.3f);
                 placeStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
                 titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold };
@@ -223,12 +287,18 @@ namespace Stralau.UI
             var panel = new Rect(60, 70, W - 120, H - 140);
             GUI.color = new Color(0, 0, 0, 0.85f); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture); GUI.color = Color.white;
             GUI.Label(new Rect(60, 22, 900, 40), "STRALAU · MAP", titleStyle);
-            GUI.Label(new Rect(W - 560, 30, 500, 30), "Scroll: zoom · drag: move · M or Esc: close", keyStyle);
+            GUI.Label(new Rect(W - 760, 30, 700, 30), "Arrows/WASD: move · +/− or Q/E or scroll: zoom · C: me · drag · M/Esc: close", keyStyle);
+            Keys(gm);
             if (panel.Contains(e.mousePosition))
             {
-                if (e.type == EventType.ScrollWheel) { zoom = Mathf.Clamp(zoom * (e.delta.y > 0 ? 0.88f : 1.14f), 1f, 6f); e.Use(); }
-                if (e.type == EventType.MouseDrag) { pan -= new Vector2(e.delta.x, -e.delta.y) / Scale(panel); e.Use(); }
+                if (e.type == EventType.ScrollWheel) e.Use();   // handled in Keys() via Input.mouseScrollDelta
+                if (e.type == EventType.MouseDrag) { pan -= new Vector2(e.delta.x, -e.delta.y) / Scale(panel); ClampPan(); e.Use(); }
             }
+            // zoom buttons
+            if (GUI.Button(new Rect(W - 110, 80, 40, 40), "+")) ZoomBy(1.5f);
+            if (GUI.Button(new Rect(W - 110, 124, 40, 40), "−")) ZoomBy(1f / 1.5f);
+            if (GUI.Button(new Rect(W - 110, 168, 40, 40), "◎")) CentreOnPlayer(gm);
+            GUI.Label(new Rect(W - 190, 212, 130, 22), $"zoom {zoom:0.0}×", keyStyle);
             float sc = Scale(panel);
             Vector2 centre = new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2) + pan;
             Vector2 S(Vector2 w) => new Vector2(panel.center.x + (w.x - centre.x) * sc, panel.center.y - (w.y - centre.y) * sc);
@@ -236,16 +306,34 @@ namespace Stralau.UI
             var off = new Vector2(panel.x, panel.y);
             Vector2 tl = S(new Vector2(X0, Z1)) - off, br = S(new Vector2(X1, Z0)) - off;
             GUI.DrawTextureWithTexCoords(new Rect(tl.x, tl.y, br.x - tl.x, br.y - tl.y), tex, new Rect(0, 0, 1, 1));
-            // street names (more of them as you zoom in)
+            // street names: every street gets its main label; more repeats appear as you zoom in.
+            // Labels that would overlap one already placed (or one of the same street close by) are skipped.
             var m0 = GUI.matrix;
+            var placed = new List<Rect>();
+            var lastOf = new Dictionary<string, List<Vector2>>();
+            float grow = Mathf.Lerp(1f, 1.45f, Mathf.InverseLerp(1f, MaxZoom, zoom));
             foreach (var s in streets)
             {
                 var p = S(s.pos) - off;
                 if (p.x < 0 || p.y < 0 || p.x > panel.width || p.y > panel.height) continue;
-                if (zoom < 1.6f && s.size < 13 && s.name.Length > 14) continue;
-                streetStyle.fontSize = Mathf.RoundToInt(s.size * Mathf.Lerp(1f, 1.3f, (zoom - 1f) / 5f));
+                bool main = s.size > 100;
+                int fs = Mathf.RoundToInt((main ? s.size - 100 : s.size) * grow);
+                streetStyle.fontSize = fs;
+                float tw = streetStyle.CalcSize(new GUIContent(s.name)).x, th = fs + 4;
+                // bounding box of the rotated label
+                float ca = Mathf.Abs(Mathf.Cos(s.angle * Mathf.Deg2Rad)), sa = Mathf.Abs(Mathf.Sin(s.angle * Mathf.Deg2Rad));
+                float bw = tw * ca + th * sa, bh = tw * sa + th * ca;
+                var box = new Rect(p.x - bw / 2, p.y - bh / 2, bw, bh);
+                bool clash = false;
+                foreach (var r in placed) if (r.Overlaps(box)) { clash = true; break; }
+                if (!clash && lastOf.TryGetValue(s.name, out var prev))
+                    foreach (var q in prev) if ((q - p).sqrMagnitude < (tw * 2.2f) * (tw * 2.2f)) { clash = true; break; }
+                if (clash) continue;
+                placed.Add(box);
+                if (!lastOf.TryGetValue(s.name, out var list)) lastOf[s.name] = list = new List<Vector2>();
+                list.Add(p);
                 GUIUtility.RotateAroundPivot(s.angle, p);
-                GUI.Label(new Rect(p.x - 110, p.y - 9, 220, 18), s.name, streetStyle);
+                Halo(new Rect(p.x - tw / 2 - 4, p.y - th / 2, tw + 8, th), s.name, streetStyle, new Color(0.2f, 0.2f, 0.28f), new Color(1f, 1f, 1f, 0.95f));
                 GUI.matrix = m0;
             }
             // places: a dot and the name
@@ -261,6 +349,17 @@ namespace Stralau.UI
             // the boat and the rescue ship, then you (an arrow pointing where you face)
             if (gm.BoatPoint != Vector3.zero) Marker(S(new Vector2(gm.BoatPoint.x, gm.BoatPoint.z)) - off, new Color(0.1f, 0.35f, 0.85f), "SPREEPERLE");
             if (gm.RescuePoint != Vector3.zero) Marker(S(new Vector2(gm.RescuePoint.x, gm.RescuePoint.z)) - off, new Color(0.95f, 0.6f, 0.05f), "Rescue ship");
+            // where you left your bike and the bus you drove
+            if (Bike.LastParked != null && Bike.LastParked.Rider == null)
+            {
+                var bp = Bike.LastParked.transform.position;
+                Marker(S(new Vector2(bp.x, bp.z)) - off, new Color(0.1f, 0.55f, 0.25f), "your bike");
+            }
+            if (DrivableBus.LastDriven != null && !DrivableBus.LastDriven.Driving)
+            {
+                var bp = DrivableBus.LastDriven.transform.position;
+                Marker(S(new Vector2(bp.x, bp.z)) - off, new Color(0.95f, 0.75f, 0.05f), $"your bus ({DrivableBus.LastDriven.Line})");
+            }
             if (gm.Player != null)
             {
                 var pp = gm.Player.transform.position;

@@ -64,13 +64,29 @@ namespace Stralau.Gameplay
             box.enabled = false;
         }
 
-        public void Park()
+        /// <summary>The bike the player last got off: it stays where you left it (shown on the map).</summary>
+        public static Bike LastParked;
+
+        public void Park(bool byPlayer = false)
         {
             Vector3 p = transform.position;
             Quaternion r = Quaternion.Euler(0, transform.eulerAngles.y, 0);
             Rider = null;
             transform.SetParent(parkParent, true);
-            transform.position = p + transform.right * 0.45f;
+            p += transform.right * 0.45f;
+            // stand it on whatever is below (street, lawn, garage floor), not in the air or in the ground
+            var hits = Physics.RaycastAll(p + Vector3.up * 1.2f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            foreach (var h in hits)
+            {
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                var gm = GameManager.I;
+                if (gm != null && gm.Player != null && h.collider.transform.IsChildOf(gm.Player.transform)) continue;
+                if (h.point.y > best) best = h.point.y;
+            }
+            if (!float.IsNegativeInfinity(best)) p.y = best;
+            transform.position = p;
+            if (byPlayer) LastParked = this;
             transform.rotation = r * Quaternion.Euler(0, 0, 0);
             use.enabled = true;
             box.enabled = true;

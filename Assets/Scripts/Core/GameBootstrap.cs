@@ -360,7 +360,54 @@ namespace Stralau.Core
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "73_map.png"));
             yield return new WaitForSecondsRealtime(0.5f);
             UI.MapView.Open = false; gm.Paused = false;
+            // zoomed in on Glasbläserallee: street names, shops, the bar
+            UI.MapView.SetView(new Vector2(-20f, 420f), 5f);
+            UI.MapView.Open = true; gm.Paused = true;
+            yield return new WaitForSecondsRealtime(1.0f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "73b_map_zoom.png"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            UI.MapView.SetView(new Vector2(250f, 0f), 2.2f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "73c_map_stralau_names.png"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            UI.MapView.Open = false; gm.Paused = false;
+            UI.MapView.SetView(Vector2.zero, 1f);
             yield return Shot("72_glasblaeserallee_block_aerial", new Vector3(30f, G + 45f, 400f), new Vector3(-38f, G + 5f, 450f));
+            var urbayn = Shops.Find("URBAyN Berlin");
+            if (urbayn != null && !float.IsNaN(urbayn.floorY))
+            {
+                yield return Shot("74_urbayn_outside", urbayn.P(-4f, 1.7f, -11f), urbayn.P(0f, 2.4f, 0f));
+                yield return Shot("74b_urbayn_inside", urbayn.P(-urbayn.width / 2 + 0.6f, 1.65f, 0.6f), urbayn.P(urbayn.width / 2 - 2f, 1.0f, urbayn.depth - 1.5f));
+                yield return Shot("74c_urbayn_party_table", urbayn.P(urbayn.width / 2 - 2.6f, 1.7f, 1.4f), urbayn.P(-urbayn.width / 2 + 1.6f, 0.8f, urbayn.depth * 0.6f));
+            }
+            else Debug.LogWarning("[capture] URBAyN not built");
+            // the care home: outside, the living room with the TV news, chess, the corridor and a resident's room
+            var care = Shops.Find("Haus an der Spree");
+            if (care != null && !float.IsNaN(care.floorY))
+            {
+                float cd = care.depth, cw = care.width / 2;
+                yield return Shot("76_care_home_outside", care.P(-3f, 1.7f, -13f), care.P(0f, 3.5f, 0f));
+                yield return Shot("76b_care_living_room_tv", care.P(-2.2f, 1.6f, 0.9f), care.P(0.3f, 1.3f, cd - 0.2f));
+                yield return Shot("76c_care_tv_screen", care.P(0f, 1.6f, cd - 2.4f), care.P(0f, 1.55f, cd - 0.15f));
+                yield return Shot("76d_care_chess", care.P(-1.6f, 1.55f, 1.0f), care.P(-3.4f, 0.75f, 2.6f));
+                yield return Shot("76e_care_corridor", care.P(6.6f, 1.6f, cd / 2), care.P(cw - 0.5f, 1.1f, cd / 2));
+                if (Shops.CareRooms.Count > 12)
+                {
+                    var room = Shops.CareRooms[12];
+                    float cz0 = cd / 2 - 1.05f;
+                    float sx = Mathf.Sign(room.x);
+                    yield return Shot("76f_care_resident_room", care.P(room.x + sx * 1.25f, 1.6f, cz0 - 0.35f), care.P(room.x, 0.9f, room.z));
+                }
+            }
+            else Debug.LogWarning("[capture] care home not built");
+            yield return Shot("77_bridge_building_am_speicher", new Vector3(298f, G + 1.7f, 168f), new Vector3(335f, G + 9f, 205f));
+            yield return Shot("77b_bootsbauerstrasse_blocks", new Vector3(190f, G + 1.7f, 172f), new Vector3(196f, G + 12f, 212f));
+            yield return Shot("77c_peninsula_end_aerial", new Vector3(340f, G + 60f, 130f), new Vector3(250f, G, 270f));
+            // townhouse rows as in Street View
+            yield return Shot("75_townhouses_fischzug", new Vector3(131f, G + 1.7f, 312f), new Vector3(100f, G + 6f, 385f));
+            yield return Shot("75b_townhouses_jollenseglerstrasse", new Vector3(40f, G + 1.7f, 105f), new Vector3(0f, G + 6f, 122f));
+            yield return Shot("75c_townhouses_aerial", new Vector3(200f, G + 38f, 330f), new Vector3(115f, G + 5f, 365f));
+            yield return Shot("75d_townhouses_glasblaeserallee", new Vector3(-8f, G + 1.7f, 425f), new Vector3(25f, G + 6f, 452f));
             yield return Shot("14d_ramp_inside", L(6f, G - 1.2f, 31.5f), L(-12f, YG + 0.5f, 31.5f));
             yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
             yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
@@ -376,6 +423,7 @@ namespace Stralau.Core
             yield return Shot("11_flat_128", h13.World(0.3f, Y5 + 1.65f, -2.2f), h13.World(-5.5f, Y5 + 0.9f, -6.4f));
             yield return Shot("12_keller_cages", h13.World(0, YK + 1.65f, 9.8f), h13.World(0, YK + 1.0f, -2f), 300f);
             yield return Shot("13_tiefgarage_doppelparker", L(62, YG + 1.8f, 28.5f), L(71.5f, YG + 2.0f, 22f), 420f);
+            yield return Shot("13c_tiefgarage_wheels", L(66f, YG + 0.8f, 26.5f), L(71.5f, YG + 0.5f, 22.5f), 425f);
             yield return Shot("14_ramp_einfahrt", L(20, G + 2f, 31.5f), L(-13, G - 3f, 31.5f), 420f);
             yield return Shot("14b_ramp_side", L(4, G + 6f, 42f), L(-2, G - 2f, 31.5f), 420f);
             yield return Shot("14c_ramp_from_below", L(-12, G - 2.2f, 31.5f), L(12, G + 1.2f, 31.5f), 420f);
@@ -788,6 +836,61 @@ namespace Stralau.Core
                 yield return new WaitForSeconds(0.8f);
                 float moved = Vector3.Distance(b0, Football.I.BallPosition);
                 log.AppendLine($"football: ball moved {moved:0.0} m, score {Football.I.Score[0]}:{Football.I.Score[1]} -> {(moved > 1f ? "OK" : "FAIL")}");
+            }
+
+            // 3d) ride to the pitch, kick the ball (gets you off the bike), walk away, come back and ride on
+            if (Football.I != null && heroBike != null)
+            {
+                var ball = Football.I.BallPosition;
+                var kickDir = (Sportplatz.ToWorld(0, 0) - Sportplatz.ToWorld(-10, 0)).normalized;
+                pc.enabled = false; cc.enabled = false;
+                var start = ball - kickDir * 1.6f; start.y = Sportplatz.Y + 0.05f;
+                pc.transform.position = start;
+                Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                pc.Face(Mathf.Atan2(kickDir.x, kickDir.z) * Mathf.Rad2Deg);
+                yield return new WaitForSeconds(0.2f);
+                pc.MountBike(heroBike);
+                yield return new WaitForSeconds(0.4f);
+                bool wasRiding = pc.Riding;
+                var b0 = Football.I.BallPosition;
+                Football.I.TestShoot();
+                yield return new WaitForSeconds(0.8f);
+                float kicked = Vector3.Distance(b0, Football.I.BallPosition);
+                bool off = !pc.Riding && heroBike.Rider == null && Bike.LastParked == heroBike;
+                float bikeAbove = heroBike.transform.position.y - Sportplatz.Y;
+                Vector3 bikeAt = heroBike.transform.position;
+                // walk 8 m away and back again
+                pc.TestInput = Vector3.back;
+                yield return new WaitForSeconds(2f);
+                pc.TestInput = null;
+                float away = Vector3.Distance(pc.transform.position, bikeAt);
+                bool stayed = Vector3.Distance(bikeAt, heroBike.transform.position) < 0.05f;
+                pc.enabled = false; cc.enabled = false;
+                pc.transform.position = bikeAt - heroBike.transform.right * 0.6f;
+                Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                yield return new WaitForSeconds(0.2f);
+                pc.MountBike(heroBike);
+                pc.TestInput = Vector3.forward;
+                var r0 = pc.transform.position;
+                yield return new WaitForSeconds(2.5f);
+                pc.TestInput = null;
+                float rode = Vector3.Distance(r0, pc.transform.position);
+                bool again = pc.Riding;
+                pc.DismountBike();
+                yield return new WaitForSeconds(0.3f);
+                bool bfbOk = wasRiding && off && kicked > 1f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 10f;
+                log.AppendLine($"bike -> football -> bike: riding {wasRiding}, kick got you off {off} (ball {kicked:0.0} m), bike stands {bikeAbove:+0.00;-0.00} m on the pitch, walked {away:0.0} m away, bike stayed {stayed}, rode on {again} {rode:0.0} m -> {(bfbOk ? "OK" : "FAIL")}");
+            }
+
+            // 3e) the care home: 20 residents (each with a room), 2 nurses, the TV news about the north under water
+            {
+                int res = Cast.CareResidents.Count, nur = Cast.CareNurses.Count;
+                var names = new HashSet<string>();
+                foreach (var rm in Shops.CareRooms) names.Add(rm.name);
+                bool tv = Shops.CareTv != null && System.String.Join(" ", World.TvNews.Lines).Contains("Finland") && World.TvNews.Lines[0].Contains("Denmark");
+                int sitting = 0; foreach (var n in Cast.CareResidents) if (n.Body.Sitting) sitting++;
+                bool okC = res >= 20 && nur == 2 && names.Count >= 20 && tv && sitting >= 20;
+                log.AppendLine($"care home: {res} residents ({sitting} sitting), {names.Count} rooms with name plates, {nur} nurses, TV news {tv} -> {(okC ? "OK" : "FAIL")}");
             }
 
             // 4) fall into the Spree off the shore path and swim back to land
