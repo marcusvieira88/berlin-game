@@ -49,6 +49,11 @@ namespace Stralau.World
                     case "kita": Kita(pos, poly, p.name); break;
                     case "playground": Playground(pos, poly, p.name); break;
                     case "pitch":
+                        if (poly != null && !Sportplatz.Built && p.name != null && (p.name.Contains("Tempo90") || p.name.Contains("Victoria")))
+                        {
+                            Sportplatz.Build(solid, deco, poly, Ground(pos.x, pos.y), parent);
+                            break;
+                        }
                         Pitch(pos, poly, p.sport);
                         if (!string.IsNullOrEmpty(p.name)) Board(Edge(pos, poly), p.name, "Fußball · Sportplatz");
                         break;
@@ -130,7 +135,7 @@ namespace Stralau.World
             var awning = Mats.Colored(Color.Lerp(colour, Color.white, 0.35f), 0.1f);
             solid.Quad(awning, V(a + n * 0.05f, g + 2.8f), V(b + n * 0.05f, g + 2.8f), V(b + n * 1.4f, g + 2.35f), V(a + n * 1.4f, g + 2.35f));
             solid.Quad(awning, V(a + n * 1.4f, g + 2.35f), V(b + n * 1.4f, g + 2.35f), V(b + n * 0.05f, g + 2.8f), V(a + n * 0.05f, g + 2.8f));
-            deco.Wall(Mats.LampOn, a + n * 0.04f, b + n * 0.04f, g + 0.6f, g + 2.2f, 0.02f);
+            if (Shops.Find(name) == null && !name.StartsWith("Schäfer")) deco.Wall(Mats.LampOn, a + n * 0.04f, b + n * 0.04f, g + 0.6f, g + 2.2f, 0.02f);   // walk-in shops have real windows
             if (!tables) return;
             for (int k = -1; k <= 1; k += 2)
             {
@@ -244,12 +249,8 @@ namespace Stralau.World
                 solid.Box(m, V(p + new Vector2(x, 0f), g) - new Vector3(0.05f, 0, 0.05f), V(p + new Vector2(x, 0.6f), g + 2.3f) + new Vector3(0.05f, 0, 0.05f));
             }
             solid.Box(m, V(p, g + 2.25f) - new Vector3(1.65f, 0, 0.06f), V(p, g + 2.35f) + new Vector3(1.65f, 0, 0.06f));
-            foreach (var x in new[] { -0.7f, 0.7f })
-            {
-                deco.Box(Mats.Metal, V(p + new Vector2(x - 0.22f, 0), g + 0.5f) - new Vector3(0.01f, 0, 0.01f), V(p + new Vector2(x - 0.22f, 0), g + 2.25f) + new Vector3(0.01f, 0, 0.01f));
-                deco.Box(Mats.Metal, V(p + new Vector2(x + 0.22f, 0), g + 0.5f) - new Vector3(0.01f, 0, 0.01f), V(p + new Vector2(x + 0.22f, 0), g + 2.25f) + new Vector3(0.01f, 0, 0.01f));
-                deco.Box(Mats.Black, V(p + new Vector2(x, 0), g + 0.45f) - new Vector3(0.24f, 0, 0.1f), V(p + new Vector2(x, 0), g + 0.5f) + new Vector3(0.24f, 0, 0.1f));
-            }
+            // two swings you can sit on (they move: Gameplay/PlayThing.cs)
+            foreach (var x in new[] { -0.7f, 0.7f }) PlayThing.Swing(parent, V(p + new Vector2(x, 0), g + 2.3f), 0f);
         }
 
         void Slide(Vector2 p)
@@ -264,6 +265,7 @@ namespace Stralau.World
             solid.Ramp(Mats.Metal, V(p + new Vector2(0.6f, 0), g + 1.55f), V(p + new Vector2(3.2f, 0), g + 0.25f), 0.55f, 0.08f);
             for (int i = 0; i < 5; i++)
                 deco.Box(Mats.Wood, V(p + new Vector2(-0.6f - i * 0.12f, 0), g + 0.3f * i) - new Vector3(0.03f, 0, 0.3f), V(p + new Vector2(-0.6f - i * 0.12f, 0), g + 0.3f * i + 0.04f) + new Vector3(0.03f, 0, 0.3f));
+            PlayThing.Slide(parent, V(p + new Vector2(-1.1f, 0), g), V(p, g + 1.62f), V(p + new Vector2(0.6f, 0), g + 1.6f), V(p + new Vector2(3.2f, 0), g + 0.3f), V(p + new Vector2(3.9f, 0), g), 0f);
         }
 
         void ClimbingFrame(Vector2 p)
@@ -279,23 +281,20 @@ namespace Stralau.World
             for (int k = 1; k <= 3; k++)
                 deco.Box(m, V(p, g + k * 0.6f) - new Vector3(1.23f, 0, 0.83f), V(p, g + k * 0.6f + 0.04f) + new Vector3(1.23f, 0, -0.77f));
             solid.Box(Mats.Colored(new Color(0.3f, 0.3f, 0.3f), 0.1f), V(p, g) - new Vector3(1.25f, 0, 0.85f), V(p, g + 1.8f) + new Vector3(1.25f, 0, 0.85f), 0.5f, false, false);
+            PlayThing.Climb(parent, V(p, g), new Vector3(2.5f, 1.8f, 1.7f));
         }
 
         void Seesaw(Vector2 p)
         {
             float g = Ground(p.x, p.y);
             solid.Box(Mats.Metal, V(p, g) - new Vector3(0.1f, 0, 0.15f), V(p, g + 0.5f) + new Vector3(0.1f, 0, 0.15f));
-            var m = ToyMat;
-            var a = V(p + new Vector2(-1.8f, 0), g + 0.25f);
-            var b = V(p + new Vector2(1.8f, 0), g + 0.75f);
-            solid.Ramp(m, a, b, 0.3f, 0.06f);
+            PlayThing.Seesaw(parent, V(p, g + 0.55f), 0f, ToyMat);
         }
 
         void Spring(Vector2 p)
         {
             float g = Ground(p.x, p.y);
-            deco.Box(Mats.Metal, V(p, g) - new Vector3(0.06f, 0, 0.06f), V(p, g + 0.45f) + new Vector3(0.06f, 0, 0.06f));
-            solid.Box(ToyMat, V(p, g + 0.45f) - new Vector3(0.45f, 0, 0.15f), V(p, g + 0.85f) + new Vector3(0.45f, 0, 0.15f));
+            PlayThing.Spring(parent, V(p, g), 0f, ToyMat);
         }
 
         void Bench(Vector2 p)
@@ -450,22 +449,109 @@ namespace Stralau.World
         }
 
         /// <summary>Karl-Marx-Erinnerungsstätte (1964): two rust-brown steel slabs on a low stone wall, with a plaque to read.</summary>
+        /// <summary>
+        /// Karl-Marx-Erinnerungsstätte (1964): a block wall of red sandstone ashlars, about 3.2 m wide, 2.5 m high and
+        /// 0.9 m deep, with the relief of Marx' head on the side facing the square. In front a small grey stone cube;
+        /// grey slab paving, a lawn edged by a low rail, and benches looking out over the Spree.
+        /// </summary>
         void KarlMarx(Vector2 pos)
         {
+            // which way is the Spree? the lowest ground within 35 m
+            Vector2 toWater = Vector2.down; float lowest = float.MaxValue;
+            for (int i = 0; i < 24; i++)
+            {
+                var d = new Vector2(Mathf.Cos(i * Mathf.PI / 12), Mathf.Sin(i * Mathf.PI / 12));
+                float h = world.GroundAt(pos.x + d.x * 35f, pos.y + d.y * 35f);
+                if (h < lowest) { lowest = h; toWater = d; }
+            }
+            Vector2 side = new Vector2(-toWater.y, toWater.x);
             float g = Ground(pos.x, pos.y);
-            var stone = Mats.Colored(new Color(0.55f, 0.54f, 0.5f), 0.1f);
-            var rust = Mats.Colored(new Color(0.42f, 0.23f, 0.15f), 0.25f);
-            solid.Box(stone, V(pos, g) - new Vector3(1.8f, 0, 0.35f), V(pos, g + 0.5f) + new Vector3(1.8f, 0, 0.35f));
-            solid.Box(rust, V(pos + new Vector2(-0.65f, 0), g + 0.5f) - new Vector3(0.5f, 0, 0.06f), V(pos + new Vector2(-0.65f, 0), g + 2.6f) + new Vector3(0.5f, 0, 0.06f));
-            solid.Box(rust, V(pos + new Vector2(0.6f, 0.1f), g + 0.5f) - new Vector3(0.45f, 0, 0.06f), V(pos + new Vector2(0.6f, 0.1f), g + 2.2f) + new Vector3(0.45f, 0, 0.06f));
-            Label("KARL MARX", V(pos + new Vector2(-0.65f, -0.08f), g + 2.0f), Vector2.down, 0.012f, new Color(0.85f, 0.75f, 0.55f));
-            Label("1818 – 1883", V(pos + new Vector2(-0.65f, -0.08f), g + 1.75f), Vector2.down, 0.008f, new Color(0.85f, 0.75f, 0.55f));
+            Vector3 W(float s, float f, float y) => V(pos + side * s + toWater * f, g + y);
+
+            // paved square of grey slabs, with a lawn towards the water
+            var slabs = Mats.Colored(new Color(0.55f, 0.55f, 0.53f), 0.05f);
+            deco.Quad(slabs, W(-6f, -3.5f, 0.03f), W(15f, -3.5f, 0.03f), W(15f, 4.5f, 0.03f), W(-6f, 4.5f, 0.03f), 1f);
+            for (int i = -5; i <= 13; i++)
+                deco.Quad(Mats.Colored(new Color(0.45f, 0.45f, 0.43f), 0.05f), W(i * 1.1f - 0.015f, -3.5f, 0.035f), W(i * 1.1f + 0.015f, -3.5f, 0.035f), W(i * 1.1f + 0.015f, 4.5f, 0.035f), W(i * 1.1f - 0.015f, 4.5f, 0.035f), 1f);
+            var lawn = Mats.Colored(new Color(0.42f, 0.5f, 0.25f), 0.02f);
+            deco.Quad(lawn, W(-4.5f, 4.5f, 0.035f), W(4.5f, 4.5f, 0.035f), W(4.5f, 9f, 0.035f), W(-4.5f, 9f, 0.035f), 1f);
+            // low rail round the lawn
+            var rail = Mats.Colored(new Color(0.15f, 0.15f, 0.15f), 0.3f);
+            foreach (var (s0, f0, s1, f1) in new[] { (-4.5f, 4.6f, 4.5f, 4.6f), (-4.5f, 4.6f, -4.5f, 9f), (4.5f, 4.6f, 4.5f, 9f) })
+            {
+                var pa = pos + side * s0 + toWater * f0; var pb = pos + side * s1 + toWater * f1;
+                deco.Wall(rail, pa, pb, g + 0.42f, g + 0.46f, 0.03f);
+                int n = Mathf.Max(1, Mathf.RoundToInt(Vector2.Distance(pa, pb) / 1.5f));
+                for (int k = 0; k <= n; k++) Post(Vector2.Lerp(pa, pb, k / (float)n), g, 0.46f, rail, 0.02f);
+            }
+
+            // two sandstone walls about 9 m apart: five courses of ashlars with slightly different tones, offset joints
+            float wHalf = 1.3f, dHalf = 0.45f, courseH = 0.45f;
+            var tones = new[] { new Color(0.6f, 0.33f, 0.3f), new Color(0.56f, 0.3f, 0.28f), new Color(0.64f, 0.37f, 0.33f), new Color(0.58f, 0.32f, 0.31f) };
+            foreach (float offs in new[] { 0f, 9f })
+            {
+                Vector2 cb = pos + side * offs;
+                for (int row = 0; row < 5; row++)
+                {
+                    float y0 = row * courseH, y1 = y0 + courseH - 0.012f;
+                    float[] cuts = row % 2 == 0 ? new[] { -wHalf, -0.4f, 0.5f, wHalf } : new[] { -wHalf, -0.85f, 0.05f, 0.9f, wHalf };
+                    for (int k = 0; k + 1 < cuts.Length; k++)
+                    {
+                        var m = Mats.Colored(tones[(row * 3 + k + (offs > 0 ? 1 : 0)) % tones.Length], 0.08f);
+                        solid.Wall(m, cb + side * (cuts[k] + 0.006f), cb + side * (cuts[k + 1] - 0.006f), g + y0, g + y1, dHalf * 2f);
+                    }
+                }
+                solid.Wall(Mats.Colored(new Color(0.38f, 0.22f, 0.2f), 0.05f), cb - side * (wHalf - 0.02f), cb + side * (wHalf - 0.02f), g, g + 2.24f, dHalf * 2f - 0.03f);
+                // uneven, rough-hewn top
+                solid.Wall(Mats.Colored(new Color(0.55f, 0.31f, 0.29f), 0.08f), cb - side * (wHalf + 0.02f), cb + side * 0.2f, g + 2.24f, g + 2.33f, dHalf * 2f + 0.04f);
+                solid.Wall(Mats.Colored(new Color(0.57f, 0.32f, 0.3f), 0.08f), cb + side * 0.2f, cb + side * (wHalf + 0.02f), g + 2.24f, g + 2.28f, dHalf * 2f + 0.04f);
+            }
+            // low dry-stone walls of grey rubble along the square, hedges and two dark conifers behind
+            var rubble = Mats.Colored(new Color(0.5f, 0.48f, 0.45f), 0.05f);
+            solid.Wall(rubble, pos + side * -6.5f - toWater * 3.6f, pos + side * 15.5f - toWater * 3.6f, g, g + 0.5f, 0.45f);
+            solid.Wall(rubble, pos + side * -6.5f - toWater * 3.6f, pos + side * -6.5f + toWater * 4.4f, g, g + 0.5f, 0.45f);
+            var hedgeM = Mats.Colored(new Color(0.2f, 0.34f, 0.17f), 0.05f);
+            solid.Wall(hedgeM, pos + side * -7.4f - toWater * 4.5f, pos + side * 16f - toWater * 4.5f, g, g + 1.3f, 0.7f);
+            foreach (float cx2 in new[] { -9.5f, 15.5f })
+                WorldBuilder.AddConifer(deco, V(pos + side * cx2 - toWater * 4.8f, g), 0.9f);
+            Vector2 c = pos;
+            // the relief of Marx' head on the square side (facing away from the water), slightly raised
+            Vector2 face = -toWater;
+            Vector3 R(float s, float y, float o) => V(c + side * s + face * (dHalf + o), g + y);
+            var relief = Mats.Colored(new Color(0.62f, 0.36f, 0.32f), 0.1f);
+            WorldBuilder.Blob(deco, relief, R(0.05f, 1.62f, 0.02f), new Vector3(0.9f, 0.95f, 0.12f));      // head and hair
+            WorldBuilder.Blob(deco, relief, R(0.1f, 1.18f, 0.03f), new Vector3(0.75f, 0.7f, 0.14f));      // the beard
+            WorldBuilder.Blob(deco, relief, R(-0.12f, 1.5f, 0.07f), new Vector3(0.2f, 0.28f, 0.1f));      // nose and brow
+            WorldBuilder.Blob(deco, Mats.Colored(new Color(0.5f, 0.27f, 0.25f), 0.1f), R(0.32f, 1.85f, 0.05f), new Vector3(0.45f, 0.35f, 0.1f));   // mane at the back
+            Label("KARL MARX", R(0f, 0.7f, 0.02f), face, 0.011f, new Color(0.36f, 0.18f, 0.16f));
+            Label("1818 – 1883", R(0f, 0.5f, 0.02f), face, 0.007f, new Color(0.36f, 0.18f, 0.16f));
+            // the second stone carries a carved inscription panel, and a graffiti tag, as on the real one
+            Vector2 c2 = pos + side * 9f;
+            deco.Wall(Mats.Colored(new Color(0.5f, 0.28f, 0.25f), 0.08f), c2 - side * 0.8f + face * (dHalf + 0.005f), c2 + side * 0.8f + face * (dHalf + 0.005f), g + 1.1f, g + 1.8f, 0.01f);
+            Label("1837", V(c2 + face * (dHalf + 0.02f), g + 1.45f), face, 0.012f, new Color(0.34f, 0.17f, 0.15f));
+            Label("SUEZ", V(c2 + face * (dHalf + 0.02f), g + 0.75f), face, 0.028f, new Color(0.88f, 0.88f, 0.92f));
+
+            // the small grey stone cube in front, on the square
+            {
+                Vector2 cube = pos + side * -2.5f + (-toWater) * 1.9f;
+                solid.Wall(Mats.Colored(new Color(0.58f, 0.58f, 0.56f), 0.05f), cube - side * 0.45f, cube + side * 0.45f, g, g + 0.55f, 0.65f);
+            }
+            // benches along the edge of the square, looking at the water
+            foreach (float s2 in new[] { -4.8f, 4.5f, 13.8f })
+            {
+                Vector2 bp = pos + side * s2 + toWater * 2.5f;
+                float bg = Ground(bp.x, bp.y);
+                solid.Wall(Mats.Wood, bp - side * 0.9f, bp + side * 0.9f, bg + 0.42f, bg + 0.47f, 0.44f);
+                solid.Wall(Mats.Wood, bp - side * 0.9f - toWater * 0.22f, bp + side * 0.9f - toWater * 0.22f, bg + 0.47f, bg + 0.9f, 0.05f);
+                foreach (float x in new[] { -0.8f, 0.8f }) Post(bp + side * x, bg, 0.42f, Mats.Anthracite, 0.04f);
+            }
+
             var host = new GameObject("Karl-Marx-Erinnerungsstätte");
             host.transform.SetParent(parent, false);
-            host.transform.position = V(pos, g + 1.2f);
+            host.transform.position = V(c + face * 1.2f, g + 1.2f);
             var col = host.AddComponent<BoxCollider>();
-            col.size = new Vector3(3.8f, 2.6f, 1.0f);
-            col.isTrigger = false;
+            col.size = new Vector3(2.4f, 2.4f, 2.4f);
+            col.isTrigger = true;
             Interactable.Add(host, "Read the memorial", () => GameManager.I.ShowNote(Story.KarlMarx));
         }
 

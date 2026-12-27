@@ -20,11 +20,16 @@ namespace Stralau.World
             Data = WorldData.Load();
             Site.GroundY = Data.terrain.landY;
             BuildTerrain();
+            Shops.Plan(Data, GroundAt);
+            Allotments.Plan(Data, GroundAt);
             BuildBuildings();
             BuildRoads();
             new Places(this, root).Build();
+            Allotments.Build(root);
             BuildPiers();
             BuildTrees();
+            new StreetLife(this, root).Build();
+            Shops.Build(root);
             BuildSurroundings();
         }
 
@@ -111,6 +116,8 @@ namespace Stralau.World
                 foreach (var p in poly) baseY = Mathf.Min(baseY, GroundAt(p.x, p.y));
                 baseY = Mathf.Max(baseY, Data.terrain.landY - 1.2f) - 0.4f;
                 float top = baseY + 0.4f + bd.h;
+                // the Lauben of the Kleingartenanlage "Alfred Kowalke"
+                if (Allotments.IsLaube(bd.id)) { Allotments.Laube(mb, poly, baseY + 0.4f, bd); continue; }
                 // Alt-Stralau: buildings described from the street (storeys, colours, windows, roofs, balconies)
                 if (Facades.TryGet(bd.id, out var facade)) { Facades.Build(mb, poly, baseY, facade); continue; }
 
@@ -307,16 +314,24 @@ namespace Stralau.World
             var chunks = new Dictionary<Vector2Int, MeshBuilder>();
             var t = Data.trees;
             var rng = new System.Random(3);
-            for (int i = 0; i + 2 < t.Length; i += 3)
+            for (int i = 0; i + 3 < t.Length; i += 4)
             {
                 float x = t[i], z = t[i + 1], s = t[i + 2];
+                int kind = (int)t[i + 3];
                 var key = new Vector2Int(Mathf.FloorToInt(x / 250f), Mathf.FloorToInt(z / 250f));
                 if (!chunks.TryGetValue(key, out var mb)) chunks[key] = mb = new MeshBuilder();
                 var tw = new Vector3(x, 0, z);
-                if (Site.HouseAt(tw, 1.5f) >= 0 || Site.InRampOpening(tw)) continue;
+                if (Site.HouseAt(tw, 1.5f) >= 0 || Site.InRampOpening(tw) || Allotments.NearLaube(new Vector2(x, z))) continue;
                 float y = Site.InSlab(tw) ? Data.terrain.landY - 0.03f : GroundAt(x, z);
                 if (y < Data.terrain.landY - 1.0f) continue;
-                AddTree(mb, new Vector3(x, y, z), s * 1.15f, rng.Next(3), (float)rng.NextDouble() * 360f);
+                Trees.Add(tw);
+                switch (kind)
+                {
+                    case 1: AddBirch(mb, new Vector3(x, y, z), s * 1.1f, (float)rng.NextDouble() * 360f); break;
+                    case 2: AddConifer(mb, new Vector3(x, y, z), s * 1.1f); break;
+                    case 3: AddTree(mb, new Vector3(x, y, z), Mathf.Max(0.5f, s), rng.Next(3), (float)rng.NextDouble() * 360f); break;
+                    default: AddTree(mb, new Vector3(x, y, z), s * 1.15f, rng.Next(3), (float)rng.NextDouble() * 360f); break;
+                }
             }
             foreach (var kv in chunks) kv.Value.Build($"Trees {kv.Key.x},{kv.Key.y}", parent, false);
         }
@@ -331,6 +346,35 @@ namespace Stralau.World
             Blob(mb, Mats.Leaves(variant), new Vector3(0, trunkH + 2.6f * s, 0), new Vector3(3.2f, 2.9f, 3.2f) * s);
             Blob(mb, Mats.Leaves(variant + 1), new Vector3(1.3f * s, trunkH + 1.8f * s, 0.6f * s), new Vector3(2.2f, 2.0f, 2.2f) * s);
             Blob(mb, Mats.Leaves(variant), new Vector3(-1.1f * s, trunkH + 2.0f * s, -0.9f * s), new Vector3(2.3f, 2.1f, 2.3f) * s);
+            mb.Transform = saved;
+        }
+
+        /// <summary>Where the trees stand (x/z), so parked cars and props can keep clear of them.</summary>
+        public static readonly List<Vector3> Trees = new List<Vector3>();
+
+        static Material BirchBark => Mats.Colored(new Color(0.86f, 0.85f, 0.8f), 0.1f);
+
+        /// <summary>A birch: slim white trunk, narrow airy crown of light green.</summary>
+        public static void AddBirch(MeshBuilder mb, Vector3 p, float s, float yaw)
+        {
+            var saved = mb.Transform;
+            mb.Transform = saved * Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
+            Prism(mb, BirchBark, Vector3.zero, 0.13f * s, 7.5f * s, 5, 0.5f);
+            var leaf = Mats.Colored(new Color(0.42f, 0.55f, 0.22f), 0.05f);
+            Blob(mb, leaf, new Vector3(0, 6.2f * s, 0), new Vector3(1.7f, 2.8f, 1.7f) * s);
+            Blob(mb, leaf, new Vector3(0.5f * s, 4.4f * s, 0.3f * s), new Vector3(1.4f, 2.0f, 1.4f) * s);
+            mb.Transform = saved;
+        }
+
+        /// <summary>A pine/spruce: dark green cone in three tiers.</summary>
+        public static void AddConifer(MeshBuilder mb, Vector3 p, float s)
+        {
+            var saved = mb.Transform;
+            mb.Transform = saved * Matrix4x4.Translate(p);
+            Prism(mb, Mats.Trunk, Vector3.zero, 0.2f * s, 3f * s, 5);
+            var needles = Mats.Colored(new Color(0.13f, 0.25f, 0.14f), 0.05f);
+            for (int k = 0; k < 3; k++)
+                Prism(mb, needles, new Vector3(0, (1.6f + k * 2.2f) * s, 0), (2.4f - k * 0.65f) * s, 3.2f * s, 7, 0.05f);
             mb.Transform = saved;
         }
 

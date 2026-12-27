@@ -3,6 +3,12 @@ namespace Stralau.Gameplay
     /// <summary>All narrative text in one place. Apart from Marcus and Avgu, every character is fictional.</summary>
     public static class Story
     {
+        public const string WaveEnd =
+            "The water reached Stralau before you could get away.\n\n" +
+            "The Spree took everything with it that afternoon: the cars from the kerbs, the benches, the bikes, " +
+            "the fish, and everyone who was still on the peninsula.\n\n" +
+            "Maybe next time there is still a way out.";
+
         public const string Title = "STRALAU · 30 MINUTES";
         public const string PadlockCode = "7187";        // parking space 171 → "71", SPREEPERLE built 1987 → "87"
 
@@ -88,6 +94,14 @@ namespace Stralau.Gameplay
             "DORFKIRCHE STRALAU\n\n" +
             "Built 1459–1464 of fieldstone and brick, it is one of the oldest village churches in Berlin. It has seen the fishing village become a factory town, then a wall-side wasteland, then glass flats.\n\n" +
             "Inside, candles burn in front of the altar. Somebody is ringing the storm bell by hand, the way they did when the ice broke on the Spree.";
+
+        /// <summary>What the S-Bahn's loudspeakers call out as the trains roll over Stralau without stopping.</summary>
+        public static readonly string[] SBahn =
+        {
+            "Achtung, Achtung! Dies ist eine Durchsage der S-Bahn Berlin. Hochwasser! Verlassen Sie sofort die Ufer der Spree!",
+            "Attention please! Flood warning! Leave Stralau and the banks of the Spree immediately. Go to higher ground. Do not wait!",
+            "Letzte Züge in Richtung Ostkreuz. Bitte nicht mehr einsteigen am Treptower Park. Retten Sie sich!",
+        };
 
         public const string ObjectiveStart = "Listen to the radio, then talk to {0} about what to do.";
         public const string ObjectiveSchulz = "Ask Frau Schulz in flat 401 (same floor, by the stairs) about Jonas Krüger and his boat.";

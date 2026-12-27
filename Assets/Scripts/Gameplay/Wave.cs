@@ -66,8 +66,15 @@ namespace Stralau.Gameplay
             // civil-defence sirens from 5 minutes before impact
             siren.volume = tToImpact < 300f && gm.Phase == Phase.Playing ? 0.18f : Mathf.MoveTowards(siren.volume, 0, Time.deltaTime);
 
+            // the last seconds: the player turns to see the wall of water coming down the valley
+            if (player != null)
+            {
+                float ahead = player.transform.position.x - x;
+                player.WaveDread = gm.Phase == Phase.Playing && Active && !player.Rescued && !player.InBoat && ahead < 170f
+                    ? Mathf.Clamp01(1f - (ahead - 2f) / 168f) : 0f;
+            }
             if (gm.Phase == Phase.Playing && Active && player != null && player.transform.position.x < x + 2f && !player.Rescued)
-                gm.Die("The wave caught you.\n\nNobody on Stralau without a boat survived the afternoon.");
+                gm.Die(Story.WaveEnd, true);
         }
     }
 }

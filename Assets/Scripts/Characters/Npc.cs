@@ -145,8 +145,15 @@ namespace Stralau.Characters
             }
         }
 
+        /// <summary>The bike this neighbour is riding, if any.</summary>
+        public Gameplay.Bike Bike;
+
+        public void Ride(Gameplay.Bike b) { Bike = b; b.Mount(transform); Body.Riding = true; }
+        public void GetOff() { if (Bike == null) return; Bike.Park(); Bike = null; Body.Riding = false; }
+
         public void Board(Transform boat, Vector3 seat)
         {
+            GetOff();
             State = NpcState.Boarded;
             Saved = true;
             transform.SetParent(boat, true);
@@ -176,7 +183,7 @@ namespace Stralau.Characters
                 Vector3 target = Trail.Behind(pp, back);
                 Vector3 to = target - transform.position;
                 float dist = to.magnitude;
-                float speed = Mathf.Clamp(dist * 2.2f, 0f, Body.Look.Child ? 6.5f : 6f);
+                float speed = Mathf.Clamp(dist * 2.2f, 0f, Bike != null ? Gameplay.Bike.RideSpeed * 1.08f : Body.Look.Child ? 6.5f : 6f);
                 if ((transform.position - pp).sqrMagnitude < back * back * 0.7f && dist < 4f)
                 {
                     // already close to you: just stand and look, don't crowd the camera

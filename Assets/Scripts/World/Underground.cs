@@ -35,10 +35,12 @@ namespace Stralau.World
         public void Build()
         {
             Forecourt();
+            SiteGrounds.Build(root, shell, deco, P);
             Cellar13();
             for (int i = 1; i < Site.Houses.Length; i++) TowerCellar(i);
             for (int i = 0; i < Site.Houses.Length; i++) Schleuse(i);
             Garage();
+            BikeRoom();
             foreach (var r in Site.Ramps) Ramp(r.name, r.lane, r.topX, r.bottomX, r.turn);
             Finish();
         }
@@ -291,7 +293,9 @@ namespace Stralau.World
             }
             // north wall: open where the two turn blocks lead to the ramps
             var inR = Site.Ramps[0].turn; var outR = Site.Ramps[1].turn;
-            inner.Wall(m, new Vector2(inR.xMax, g.yMax), new Vector2(outR.xMin, g.yMax), y0, top, 0.3f);
+            inner.Wall(m, new Vector2(inR.xMax, g.yMax), new Vector2(BikeDoor.x, g.yMax), y0, top, 0.3f);
+            inner.Wall(m, new Vector2(BikeDoor.y, g.yMax), new Vector2(outR.xMin, g.yMax), y0, top, 0.3f);
+            inner.Wall(m, new Vector2(BikeDoor.x, g.yMax), new Vector2(BikeDoor.y, g.yMax), y0 + 2.4f, top, 0.3f);
             inner.Wall(m, new Vector2(g.xMin, g.yMin), new Vector2(g.xMin, inR.yMax), y0, top, 0.3f);
             inner.Wall(m, new Vector2(g.xMax, g.yMin), new Vector2(g.xMax, outR.yMax), y0, top, 0.3f);
             inner.Wall(m, new Vector2(inR.xMin, inR.yMax), new Vector2(inR.xMax, inR.yMax), y0, top, 0.3f);
@@ -327,6 +331,42 @@ namespace Stralau.World
                 PointLight("Emergency light", new Vector3(g.xMin + 8 + i * 20f, y0 + 2.9f, 26.5f), 12f, 0.35f, new Color(0.85f, 1f, 0.9f));
         }
 
+        // the Fahrradraum: behind the north wall of the garage, between the two ramps
+        static readonly Rect BikeRoomRect = Rect.MinMaxRect(24f, 29.5f, 34f, 33.4f);
+        static readonly Vector2 BikeDoor = new Vector2(28f, 30f);          // x range of the doorway
+        public readonly List<Bike> HeroBikes = new List<Bike>();
+
+        void BikeRoom()
+        {
+            var r = BikeRoomRect;
+            float y0 = YG, top = G - 0.03f;
+            var m = Mats.Concrete;
+            inner.Box(Mats.GarageFloor, new Vector3(r.xMin, y0 - 0.25f, r.yMin), new Vector3(r.xMax, y0, r.yMax), 0.5f);
+            inner.Wall(m, new Vector2(r.xMin, r.yMax), new Vector2(r.xMax, r.yMax), y0, top, 0.3f);
+            inner.Wall(m, new Vector2(r.xMin, r.yMin), new Vector2(r.xMin, r.yMax), y0, top, 0.3f);
+            inner.Wall(m, new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax), y0, top, 0.3f);
+            inner.Box(Mats.ConcreteDark, new Vector3(r.xMin, top - 0.2f, r.yMin), new Vector3(r.xMax, top, r.yMax), 0.5f);
+            Text("FAHRRADRAUM", new Vector3((BikeDoor.x + BikeDoor.y) / 2, y0 + 2.6f, r.yMin - 0.17f), 0f, 0.03f, new Color(0.95f, 0.8f, 0.1f));
+            Text("Fahrräder nur hier abstellen!", new Vector3(31.5f, y0 + 1.7f, r.yMax - 0.17f), 0f, 0.012f, new Color(0.15f, 0.15f, 0.15f));
+            PointLight("Bike room light", new Vector3((r.xMin + r.xMax) / 2, y0 + 2.4f, (r.yMin + r.yMax) / 2), 8f, 0.6f, new Color(0.9f, 1f, 0.95f));
+            // a rack along the back wall, full of the neighbours' bikes
+            Color[] cols = { new Color(0.1f, 0.1f, 0.12f), new Color(0.75f, 0.1f, 0.1f), new Color(0.2f, 0.35f, 0.6f), new Color(0.85f, 0.85f, 0.82f), new Color(0.2f, 0.45f, 0.3f), new Color(0.55f, 0.55f, 0.58f), new Color(0.9f, 0.5f, 0.6f) };
+            inner.Box(Mats.Metal, new Vector3(r.xMin + 0.3f, y0, r.yMax - 0.55f), new Vector3(r.xMax - 0.3f, y0 + 0.08f, r.yMax - 0.45f));
+            var rng = new System.Random(24);
+            for (float x = r.xMin + 0.6f; x < r.xMax - 0.4f; x += 0.7f)
+            {
+                if (rng.NextDouble() < 0.15) continue;
+                var saved = deco.Transform;
+                deco.Transform = saved * Matrix4x4.TRS(new Vector3(x, y0, r.yMax - 1.05f), Quaternion.identity, Vector3.one);
+                Bike.BuildMesh(deco, cols[rng.Next(cols.Length)]);
+                deco.Transform = saved;
+            }
+            // your two bikes, standing by the door
+            var parent = root;
+            HeroBikes.Add(Bike.Create(parent, root.TransformPoint(new Vector3(25.4f, y0, 31.0f)), Site.Yaw + 90f, new Color(0.99f, 0.82f, 0.08f), "Marcus", "Take Marcus' bike (yellow-green, BRASIL sticker)"));
+            HeroBikes.Add(Bike.Create(parent, root.TransformPoint(new Vector3(25.4f, y0, 32.3f)), Site.Yaw + 90f, new Color(0.08f, 0.08f, 0.09f), "Avgu", "Take Avgu's bike (black, gold rims)"));
+        }
+
         void Doppelparker(float x0, float x1, int lower, int upper, System.Random rng, Color[] cols)
         {
             float y0 = YG, z0 = 19.75f, z1 = 24.4f;
@@ -360,11 +400,14 @@ namespace Stralau.World
             var m = Mats.Concrete;
             float cz = (lane.yMin + lane.yMax) / 2;
             inner.Ramp(Mats.Asphalt, new Vector3(bottomX, yb, cz), new Vector3(topX, top, cz), lane.height, 0.3f);
-            inner.Wall(m, new Vector2(lane.xMin, lane.yMin), new Vector2(lane.xMax, lane.yMin), top, G + 1.0f, 0.3f);
+            inner.Wall(m, new Vector2(lane.xMin, lane.yMin), new Vector2(lane.xMax, lane.yMin), yb, G + 1.0f, 0.3f);
             inner.Wall(m, new Vector2(lane.xMin, lane.yMax), new Vector2(lane.xMax, lane.yMax), yb, G + 1.0f, 0.3f);
             // gate frame where the ramp meets the street
             float gx = topX;
             shell.Box(Mats.Anthracite, new Vector3(gx - 0.1f, G + 2.4f, lane.yMin - 0.2f), new Vector3(gx + 0.1f, G + 3.2f, lane.yMax + 0.2f));
+            // two posts carry the sign beam down to the street
+            foreach (float pz in new[] { lane.yMin - 0.2f, lane.yMax + 0.05f })
+                shell.Box(Mats.Anthracite, new Vector3(gx - 0.08f, top, pz), new Vector3(gx + 0.08f, G + 2.4f, pz + 0.15f));
             Text($"TIEFGARAGE · {name}", new Vector3(gx + (topX > bottomX ? 0.12f : -0.12f), G + 2.8f, cz), topX > bottomX ? -90f : 90f, 0.04f, Color.white);
             _ = turn;
         }

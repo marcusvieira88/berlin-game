@@ -48,7 +48,7 @@ namespace Stralau.Characters
         public Transform Body, Head, ArmL, ArmR, LegL, LegR;
         public Look Look;
         public float Speed;                 // set by the owner (m/s), drives the walk cycle
-        public bool Talking, Sitting, Swimming;
+        public bool Talking, Sitting, Swimming, Riding;
         public Transform LookTarget;
         float phase, nod;
         Vector3 lastPos;
@@ -201,8 +201,13 @@ namespace Stralau.Characters
                     Part(hp, PrimitiveType.Capsule, new Vector3(0, 0.08f, -0.15f), new Vector3(0.07f, 0.16f, 0.07f), hair, "ponytail", new Vector3(-20f, 0, 0));
                     break;
                 case Hair.Long:
-                    Part(hp, PrimitiveType.Sphere, new Vector3(0, 0.17f, -0.012f), new Vector3(0.23f, 0.21f, 0.245f), hair, "hair");
-                    Part(hp, PrimitiveType.Cube, new Vector3(0, 0.02f, -0.08f), new Vector3(0.22f, 0.3f, 0.1f), hair, "long");
+                    // long and straight: a smooth cap with a centre parting, a curtain down the back past the
+                    // shoulder blades and two strands that frame the face and fall over the shoulders
+                    Part(hp, PrimitiveType.Sphere, new Vector3(0, 0.175f, -0.012f), new Vector3(0.232f, 0.215f, 0.248f), hair, "hair");
+                    Part(hp, PrimitiveType.Cube, new Vector3(0, -0.06f, -0.095f), new Vector3(0.225f, 0.46f, 0.07f), hair, "long");
+                    Part(hp, PrimitiveType.Cube, new Vector3(0, -0.29f, -0.11f), new Vector3(0.2f, 0.06f, 0.05f), hair, "ends");
+                    foreach (var sx in new[] { -1f, 1f })
+                        Part(hp, PrimitiveType.Cube, new Vector3(sx * 0.108f, 0.0f, 0.005f), new Vector3(0.035f, 0.36f, 0.13f), hair, "strand", new Vector3(0, 0, sx * 3f));
                     break;
                 case Hair.Bun:
                     Part(hp, PrimitiveType.Sphere, new Vector3(0, 0.17f, -0.012f), new Vector3(0.224f, 0.2f, 0.24f), hair, "hair");
@@ -270,8 +275,19 @@ namespace Stralau.Characters
             float swing = Mathf.Clamp(Speed * 14f, 0f, 38f);
             float s = Mathf.Sin(phase);
 
-            if (Sitting)
+            if (Riding)
             {
+                // on a bike: hips on the saddle, leaning to the handlebar, pedalling with the speed
+                float ped = Mathf.Sin(phase * 0.7f);
+                Body.localPosition = new Vector3(0, 1.0f, -0.12f);
+                Body.localRotation = Quaternion.Euler(16f, 0, 0);
+                LegL.localRotation = Quaternion.Euler(-48f + ped * 32f, 0, 0);
+                LegR.localRotation = Quaternion.Euler(-48f - ped * 32f, 0, 0);
+                ArmL.localRotation = ArmR.localRotation = Quaternion.Euler(-62f, 0, 0);
+            }
+            else if (Sitting)
+            {
+                Body.localRotation = Quaternion.identity;
                 Body.localPosition = new Vector3(0, 0.5f, 0);
                 LegL.localRotation = LegR.localRotation = Quaternion.Euler(-85f, 0, 0);
                 ArmL.localRotation = ArmR.localRotation = Quaternion.Euler(-25f, 0, 0);
@@ -318,10 +334,10 @@ namespace Stralau.Characters
             Height = 1.80f, Build = 1.05f,
             Skin = new Color(0.47f, 0.31f, 0.21f),
             Hair = Hair.Afro, HairColor = new Color(0.07f, 0.05f, 0.04f),
-            // the yellow shirt of the Brazilian national team: green collar and cuffs, number 10 on the back
+            // the yellow shirt of the Brazilian national team: green collar and cuffs, number 9 on the back
             Top = new Color(0.99f, 0.84f, 0.08f), ShortSleeves = true,
             Collar = new Color(0.0f, 0.52f, 0.24f), SleeveTrim = new Color(0.0f, 0.52f, 0.24f),
-            FrontText = "BRASIL", BackName = "MARCUS", BackText = "10", PrintColor = new Color(0.0f, 0.45f, 0.22f),
+            FrontText = "BRASIL", BackName = "MARCUS", BackText = "9", PrintColor = new Color(0.0f, 0.45f, 0.22f),
             Pants = new Color(0.12f, 0.12f, 0.14f),
             Shoes = new Color(0.94f, 0.94f, 0.92f),
         };
@@ -330,7 +346,7 @@ namespace Stralau.Characters
         {
             Height = 1.80f, Build = 0.92f,              // as tall as Marcus
             Skin = new Color(0.94f, 0.8f, 0.7f),
-            Hair = Hair.Ponytail, HairColor = new Color(0.36f, 0.22f, 0.12f),
+            Hair = Hair.Long, HairColor = new Color(0.4f, 0.25f, 0.13f),   // long, straight, brown
             SunglassesOnHead = true,
             // hip-hop: oversized black Kanye West tee, baggy olive cargos, chunky white sneakers, gold chain
             Top = new Color(0.07f, 0.07f, 0.08f), ShortSleeves = true, Oversized = true,

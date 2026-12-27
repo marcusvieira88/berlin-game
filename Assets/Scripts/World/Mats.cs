@@ -71,6 +71,8 @@ namespace Stralau.World
         public static Material DoorWood => Get("doorWood", () => { var m = Opaque(new Color(0.85f, 0.83f, 0.78f), 0.35f); return m; });
         public static Material Metal => Get("metal", () => Opaque(new Color(0.55f, 0.57f, 0.6f), 0.6f, 0.8f));
         public static Material Mesh => Get("mesh", () => { var m = Cutout(new Color(0.6f, 0.6f, 0.62f)); m.mainTexture = MeshTex(); m.mainTextureScale = new Vector2(6, 6); return m; });
+        /// <summary>Anthracite double-bar mesh fence panel (Doppelstabmatte): one texture tile = 1 m wide, 1 m high.</summary>
+        public static Material BarFence => Get("barFence", () => { var m = Cutout(new Color(0.2f, 0.21f, 0.23f)); m.mainTexture = BarFenceTex(); return m; });
         public static Material Fabric(Color c) => Get("fabric" + c, () => Opaque(c, 0.05f));
         public static Material Asphalt => Get("asphalt", () => { var m = Opaque(new Color(0.27f, 0.27f, 0.28f), 0.02f); m.mainTexture = NoiseTex(128, 0.18f); return m; });
         public static Material Sidewalk => Get("sidewalk", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = TileTex(new Color(0.62f, 0.60f, 0.57f), new Color(0.48f, 0.47f, 0.45f), 4); return m; });
@@ -97,6 +99,8 @@ namespace Stralau.World
         public static Material Black => Get("black", () => Opaque(new Color(0.05f, 0.05f, 0.05f), 0.6f));
         public static Material Brick => Get("brick", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = BrickTex(); return m; });
         public static Material Colored(Color c, float gloss = 0.3f) => Get("col" + c + gloss, () => Opaque(c, gloss));
+        /// <summary>Cached metallic paint (cars, trains, steel).</summary>
+        public static Material Metallic(Color c, float gloss, float metal) => Get("met" + c + gloss + "/" + metal, () => Opaque(c, gloss, metal));
 
         public static Material Skin(Color c) => Get("skin" + c, () => Opaque(c, 0.25f));
         public static Material Plaid(Color a, Color b) => Get("plaid" + a + b, () =>
@@ -313,6 +317,25 @@ namespace Stralau.World
                     float n = 0.85f + 0.15f * Mathf.PerlinNoise(x * 0.3f + row * 7, row * 3.1f);
                     px[y * S + x] = mortar ? new Color(0.75f, 0.72f, 0.66f) : new Color(0.62f * n, 0.30f * n, 0.22f * n);
                     _ = rng;
+                }
+            t.SetPixels32(px); t.Apply(true);
+            return t;
+        }
+
+        static Texture2D BarFenceTex()
+        {
+            const int S = 64;
+            var t = NewTex(S, S);
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.wrapModeU = TextureWrapMode.Repeat;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    bool vert = x % 4 == 0;                                  // vertical wires every ~6 cm
+                    int yy = y % 13;                                          // pairs of horizontal wires every 20 cm
+                    bool hor = yy == 2 || yy == 4 || y < 2 || y > S - 3;
+                    px[y * S + x] = vert || hor ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 0);
                 }
             t.SetPixels32(px); t.Apply(true);
             return t;

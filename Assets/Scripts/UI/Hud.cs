@@ -167,13 +167,21 @@ namespace Stralau.UI
             if (gm.Phase == Phase.Dead || gm.Phase == Phase.Won)
             {
                 bool won = gm.Phase == Phase.Won;
-                Box(new Rect(0, 0, W, H), won ? new Color(0.02f, 0.06f, 0.1f, 0.85f) : new Color(0.05f, 0f, 0f, 0.85f));
-                Shadow(new Rect(0, H * 0.18f, W, 70), won ? "YOU SURVIVED" : "YOU DIED", title, won ? new Color(0.6f, 0.9f, 1f) : new Color(1f, 0.3f, 0.25f));
+                float textA = 1f;
+                if (!won && gm.CaughtByWave) textA = WaveEnd.Draw(W, H, Time.unscaledTime - gm.DiedAt);
+                else Box(new Rect(0, 0, W, H), won ? new Color(0.02f, 0.06f, 0.1f, 0.85f) : new Color(0.03f, 0.04f, 0.08f, 0.85f));
+                if (textA <= 0f) return;
+                if (textA < 1f) Box(new Rect(W * 0.15f, H * 0.12f, W * 0.7f, H * 0.76f), new Color(0.01f, 0.05f, 0.1f, 0.55f * textA));
+                else if (!won && gm.CaughtByWave) Box(new Rect(W * 0.15f, H * 0.12f, W * 0.7f, H * 0.76f), new Color(0.01f, 0.05f, 0.1f, 0.55f));
+                var oldC = GUI.color; GUI.color = new Color(1, 1, 1, textA);
+                string head = won ? "YOU SURVIVED" : gm.CaughtByWave ? "YOU COULD NOT ESCAPE" : "YOU DIDN'T MAKE IT";
+                Shadow(new Rect(0, H * 0.18f, W, 70), head, title, won ? new Color(0.6f, 0.9f, 1f) : new Color(0.75f, 0.88f, 1f));
                 var r = new Rect(W * 0.22f, H * 0.32f, W * 0.56f, H * 0.4f);
                 Shadow(r, won ? Story.Win(gm.SavedNeighbours, gm.TotalNeighbours, gm.SavedDogs, gm.PartnerSaved, gm.CompanionName) : gm.DeathReason, center, Color.white);
                 int sec = (int)gm.Elapsed;
                 Shadow(new Rect(0, H * 0.74f, W, 30), $"Time: {sec / 60:00}:{sec % 60:00}", prompt, new Color(0.85f, 0.85f, 0.85f));
-                if (GUI.Button(new Rect(W * 0.5f - 155, H * 0.8f, 310, 60), "PLAY AGAIN  [R]", choice)) gm.Restart();
+                if (GUI.Button(new Rect(W * 0.5f - 155, H * 0.8f, 310, 60), "TRY AGAIN  [R]", choice)) gm.Restart();
+                GUI.color = oldC;
             }
         }
 

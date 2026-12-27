@@ -24,6 +24,9 @@ namespace Stralau.Gameplay
         public Vector3? Marker { get; private set; }
         public string MarkerLabel { get; private set; }
         public string DeathReason { get; private set; }
+        /// <summary>True when the wave ended the game (the end screen then shows the flood), and when it happened (unscaled time).</summary>
+        public bool CaughtByWave { get; private set; }
+        public float DiedAt { get; private set; }
 
         public string NoteText { get; private set; }
         public bool KeypadOpen { get; private set; }
@@ -82,6 +85,8 @@ namespace Stralau.Gameplay
             foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Radio(text, voice);
         }
 
+        /// <summary>Set by the automated capture: keyboard pause is ignored.</summary>
+        public static bool Unattended;
         public bool Modal => NoteText != null || KeypadOpen || Talking != null || Paused || Phase != Phase.Playing;
 
         void Update()
@@ -109,7 +114,7 @@ namespace Stralau.Gameplay
             if (Talking != null && Talking.Body != null && Player != null && Vector3.Distance(Talking.transform.position, Player.transform.position) > 6f) EndDialogue();
             if (KeypadOpen) { KeypadInput(); return; }
             if (Talking != null) DialogueInput();
-            else if (Input.GetKeyDown(KeyCode.Escape)) Paused = !Paused;
+            else if (Input.GetKeyDown(KeyCode.Escape) && !Unattended) Paused = !Paused;
             if (Input.GetKeyDown(KeyCode.F9)) TimeScale = TimeScale > 1f ? 1f : 15f;
             if (Paused) { if (Input.GetKeyDown(KeyCode.R)) Restart(); return; }
 
@@ -323,11 +328,13 @@ namespace Stralau.Gameplay
             SetObjective($"Open Krüger's cage 128 in the Keller (-1) of no. 13.\nCode = parking space + build year → {a}{b}{hints}");
         }
 
-        public void Die(string reason)
+        public void Die(string reason, bool byWave = false)
         {
             if (Phase != Phase.Playing) return;
             Phase = Phase.Dead;
             DeathReason = reason;
+            DiedAt = Time.unscaledTime;
+            CaughtByWave = byWave;
             NoteText = null;
             Talking = null;
             KeypadOpen = false;

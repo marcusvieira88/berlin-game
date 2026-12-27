@@ -304,19 +304,60 @@ blocked = block_m | water_m | road_m
 blocked = np.asarray(Image.fromarray(blocked.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
 rng = np.random.default_rng(42)
 trees = []
+# real trees from OpenStreetMap (Berlin's street tree cadastre is mapped tree by tree): kind 0 = broadleaf,
+# 1 = birch, 2 = conifer, 3 = young street tree
+extra = load("extra.json") if os.path.exists(os.path.join(OSM, "extra.json")) else []
+osm_tree_m = np.zeros((TR, TR), bool)
+def tree_kind(t):
+    g = (t.get("genus", "") + " " + t.get("species", "") + " " + t.get("taxon", "")).lower()
+    if "betula" in g or "birke" in g: return 1
+    if t.get("leaf_type") == "needleleaved" or any(k in g for k in ("pinus", "picea", "abies", "taxus", "larix")): return 2
+    return 0
+def tree_scale(t):
+    h = num(t.get("height"))
+    if h: return max(0.45, min(1.6, h / 13.0))
+    c = num(t.get("circumference"))
+    if c: return max(0.45, min(1.6, 0.5 + c * 0.45))
+    return None
+def add_tree(x, z, s, kind):
+    u, v = px((x, z), TR)
+    u, v = int(u), int(v)
+    if not (0 <= u < TR and 0 <= v < TR) or block_m[v, u] or water_m[v, u]:
+        return
+    trees.extend([round(x, 1), round(z, 1), round(s, 2), kind])
+    osm_tree_m[max(0, v - 5):v + 6, max(0, u - 5):u + 6] = True
+for e in extra:
+    t = e.get("tags", {})
+    if t.get("natural") == "tree" and e["type"] == "node":
+        x, z = to_local(e)
+        if X_MIN < x < X_MAX and Z_MIN < z < Z_MAX:
+            sc = tree_scale(t)
+            k = tree_kind(t)
+            if sc is None: sc = float(rng.uniform(0.8, 1.2))
+            if sc < 0.6 and k == 0: k = 3
+            add_tree(x, z, sc, k)
+    elif t.get("natural") == "tree_row" and "geometry" in e:
+        pts = [to_local(q) for q in e["geometry"] if q]
+        for a, b in zip(pts, pts[1:]):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            for kk in range(int(L // 9) + 1):
+                f = kk * 9 / L if L > 0 else 0
+                add_tree(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, float(rng.uniform(0.8, 1.15)), 0)
+n_osm_trees = len(trees) // 4
 def try_tree(x, z, s):
     u, v = px((x, z), TR)
     u, v = int(u), int(v)
-    if 0 <= u < TR and 0 <= v < TR and not blocked[v, u]:
+    if 0 <= u < TR and 0 <= v < TR and not blocked[v, u] and not osm_tree_m[v, u]:
         if abs(x) < 30 and abs(z) < 30:
             return
-        trees.extend([round(x, 1), round(z, 1), round(s, 2)])
-for _ in range(26000):
+        trees.extend([round(x, 1), round(z, 1), round(s, 2), 0])
+# parks where OSM has no single trees get scattered ones (fewer than before: the mapped trees come first)
+for _ in range(16000):
     x = rng.uniform(X_MIN, X_MAX); z = rng.uniform(Z_MIN, Z_MAX)
     u, v = px((x, z), TR)
     if green_m[int(v), int(u)]:
         try_tree(x, z, rng.uniform(0.8, 1.35))
-for r in roads:
+for r in [] if n_osm_trees > 500 else roads:
     if r["hw"] not in ("residential", "tertiary", "secondary", "living_street", "primary") or r["bridge"]:
         continue
     p = r["p"]
@@ -379,7 +420,7 @@ EXTRA_PLACES = [
     ("kita", "KITA Kinderhafen Spreeräuber", 380.8, 194.7, 25),
     ("playground", "Linden-Spielplatz", -55.1, 21.6, 30),
     ("playground", "Spielplatz Stralau", 111.3, 7.0, 30),
-    ("pitch", "Heimplatz · SSV Tempo90", 410.2, -46.9, 40),
+    ("pitch", "Sportplatz Alt-Stralau · BSV Victoria 90", 410.2, -46.9, 40),
     ("cemetery", "Friedhof Alt-Stralau", 650.0, -355.0, 0),
     ("sign", "Caroline-Tübbecke-Ufer", 129.9, -115.7, 0),
 ]
@@ -401,10 +442,74 @@ for q in pois:
             q["x"] = round(sum(x for x, _ in pts[:-1]) / (len(pts) - 1), 2)
             q["z"] = round(sum(z for _, z in pts[:-1]) / (len(pts) - 1), 2)
 
+# --------------------------------------------------------------------------- bus stops and the S-Bahn
+stops = []
+for e in extra:
+    t = e.get("tags", {})
+    if t.get("highway") == "bus_stop" and e["type"] == "node":
+        x, z = to_local(e)
+        if X_MIN + 50 < x < X_MAX - 50 and Z_MIN + 50 < z < Z_MAX - 50:
+            stops.append({"name": t.get("name", ""), "x": round(x, 2), "z": round(z, 2), "shelter": t.get("shelter", "")})
+
+# the Ringbahn: light-rail tracks joined into continuous lines; the S-Bahn runs on the two lines that pass
+# over Alt-Stralau next to the Markgrafendamm
+rails = []
+segs = []
+for e in extra:
+    t = e.get("tags", {})
+    if e["type"] == "way" and t.get("railway") in ("light_rail", "rail") and "geometry" in e and t.get("service") is None:
+        pts = [to_local(q) for q in e["geometry"] if q]
+        rails.append({"kind": t["railway"], "bridge": t.get("bridge", "no") != "no", "p": [round(v, 2) for xy in pts for v in xy]})
+        if t["railway"] == "light_rail":
+            segs.append(pts)
+def chain_from(seed, segs):
+    line = list(seed); used = {id(seed)}
+    for _ in range(200):
+        grown = False
+        for sg in segs:
+            if id(sg) in used: continue
+            end, start = line[-1], line[0]
+            if math.dist(sg[0], end) < 0.5: line += sg[1:]
+            elif math.dist(sg[-1], end) < 0.5: line += sg[::-1][1:]
+            elif math.dist(sg[-1], start) < 0.5: line = sg[:-1] + line
+            elif math.dist(sg[0], start) < 0.5: line = sg[::-1][:-1] + line
+            else: continue
+            used.add(id(sg)); grown = True
+        if not grown: break
+    return line
+def seg_dist(p, line):
+    best = 1e9
+    for a, b in zip(line, line[1:]):
+        vx, vz = b[0] - a[0], b[1] - a[1]; L = vx * vx + vz * vz or 1
+        tt = max(0, min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / L))
+        best = min(best, math.hypot(p[0] - a[0] - tt * vx, p[1] - a[1] - tt * vz))
+    return best
+CROSSING = (-255.0, 305.0)   # where the Ringbahn crosses Alt-Stralau
+sbahn = []
+cands = sorted(segs, key=lambda sg: seg_dist(CROSSING, sg))[:6]
+for sg in cands:
+    line = chain_from(sg, segs)
+    if sum(math.dist(a, b) for a, b in zip(line, line[1:])) < 400: continue
+    if any(seg_dist(line[len(line) // 2], [(o[i], o[i + 1]) for i in range(0, len(o), 2)]) < 1.0 for o in sbahn): continue
+    sbahn.append([round(v, 2) for xy in line for v in xy])
+    if len(sbahn) == 2: break
+print("trees", len(trees) // 4, "(osm", n_osm_trees, ") stops", len(stops), "rails", len(rails), "sbahn", [len(l) // 2 for l in sbahn])
+
 # --------------------------------------------------------------------------- world.json
 mainpts = [to_local(p) for p in main["geometry"][:-1]]
 if poly_area(mainpts + [mainpts[0]]) < 0:
     mainpts = mainpts[::-1]
+# the Kleingartenanlage "Alfred Kowalke": its outline, so the game can fence it and lay out the gardens
+for el in region["elements"]:
+    t = el.get("tags", {})
+    if t.get("landuse") == "allotments" and "Kowalke" in t.get("name", "") and "geometry" in el:
+        pts = [to_local(g) for g in el["geometry"]]
+        if pts[0] == pts[-1]:
+            pts = pts[:-1]
+        cx = sum(q[0] for q in pts) / len(pts); cz = sum(q[1] for q in pts) / len(pts)
+        pois.append({"id": el["id"], "kind": "allotments", "name": "Kleingartenanlage \u00bbAlfred Kowalke\u00ab",
+                     "x": round(cx, 2), "z": round(cz, 2), "sport": "", "p": [round(c, 2) for q in pts for c in q]})
+
 world = {
     "origin": {"lat": lat0, "lon": lon0},
     "bounds": {"xMin": X_MIN, "xMax": X_MAX, "zMin": Z_MIN, "zMax": Z_MAX},
@@ -417,6 +522,9 @@ world = {
     "piers": piers,
     "trees": trees,
     "pois": pois,
+    "stops": stops,
+    "rails": rails,
+    "sbahn": [{"p": l} for l in sbahn],
 }
 with open(os.path.join(OUT, "world.json"), "w") as f:
     json.dump(world, f, separators=(",", ":"))

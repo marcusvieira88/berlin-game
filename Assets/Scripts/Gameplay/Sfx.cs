@@ -6,7 +6,7 @@ namespace Stralau.Audio
     public static class Sfx
     {
         const int Rate = 44100;
-        static AudioClip bell, alert, door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
+        static AudioClip train, bell, alert, door, locked, pickup, beep, splash, siren, rumble, rain, engine, wave;
         static System.Random rng = new System.Random(4);
 
         public static AudioClip Door => door ??= Make("door", 0.45f, (t, i) => Noise() * Mathf.Exp(-t * 9) * 0.35f + Mathf.Sin(t * 2 * Mathf.PI * (180 - 90 * t)) * Mathf.Exp(-t * 5) * 0.25f);
@@ -39,6 +39,20 @@ namespace Stralau.Audio
             }
             return s * 0.22f;
         });
+        /// <summary>An S-Bahn passing: rumble, wheel hiss and the double clack of the rail joints.</summary>
+        public static AudioClip Train => train ??= Make("train", 4f, (t, i) =>
+        {
+            float clack = 0f;
+            foreach (var j in new[] { 0.0f, 0.12f, 1.3f, 1.42f, 2.6f, 2.72f })
+            {
+                float dt = t - j;
+                if (dt >= 0 && dt < 0.08f) clack += Noise() * Mathf.Exp(-dt * 60f) * 0.7f;
+            }
+            return Brown(0.03f) * 1.3f + Noise() * 0.06f + Mathf.Sin(t * 2 * Mathf.PI * 92f) * 0.05f + clack;
+        });
+        public static AudioClip Kick => kick ??= Make("kick", 0.18f, (t, i) => (Noise() * 0.5f + Mathf.Sin(t * 2 * Mathf.PI * (160 - 300 * t)) * 0.8f) * Mathf.Exp(-t * 30) * 0.5f);
+        public static AudioClip Creak => creak ??= Make("creak", 0.6f, (t, i) => (Saw(t * (90 + 30 * Mathf.Sin(t * 20))) * 0.15f + Noise() * 0.04f) * Mathf.Sin(Mathf.PI * t / 0.6f));
+        static AudioClip kick, creak;
         public static AudioClip WaveRoar => wave ??= Make("wave", 6f, (t, i) => (Brown(0.05f) * 1.2f + Noise() * 0.25f) * 0.8f);
 
         static float sirenPhase, brown;

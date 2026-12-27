@@ -78,6 +78,9 @@ namespace Stralau.Gameplay
 
             StoryProps();
             Neighbours();
+            StreetPeople();
+            Footballers();
+            Gardener();
             Animals();
             Protagonists();
         }
@@ -156,6 +159,226 @@ namespace Stralau.Gameplay
         }
 
         /// <summary>A park bench on the Spree path (world position, yaw).</summary>
+        /// <summary>Somebody standing at a world position; not counted as rescuable when they won't be saved.</summary>
+        Npc PersonW(string name, string title, Look look, Vector3 world, float worldYaw, bool rescuable)
+        {
+            Vector2 l = Site.ToLocal2(world);
+            var n = Person(name, title, look, null, l.x, 0, l.y, worldYaw - Site.Yaw);
+            if (!rescuable) TotalRescuable--;
+            return n;
+        }
+
+        void SitOnBench(Npc n)
+        {
+            n.Body.Sitting = true;
+            Vector3 back = -n.transform.forward * 0.2f;
+            Bench(n.transform.position + back, n.transform.eulerAngles.y);
+        }
+
+        float GroundW(float x, float z) => Site.InSlab(new Vector3(x, 0, z)) ? Site.GroundY : world.GroundAt(x, z);
+
+        // ------------------------------------------------------------------ the kids' match on the Sportplatz
+        void Footballers()
+        {
+            var match = Football.Create(people);
+            if (match == null) return;
+            var blue = new Color(0.12f, 0.32f, 0.78f); var red = new Color(0.8f, 0.14f, 0.12f);
+            Look Kid(float h, Color skin, Hair hair, Color hairC, Color bib) => new Look
+            {
+                Height = h, Child = true, Build = 0.9f, Skin = skin, Hair = hair, HairColor = hairC,
+                Top = bib, ShortSleeves = true, Pants = new Color(0.1f, 0.1f, 0.12f), Shoes = new Color(0.9f, 0.9f, 0.9f), ChunkyShoes = true,
+            };
+            var light = new Color(0.93f, 0.8f, 0.7f); var tan = new Color(0.78f, 0.6f, 0.45f); var dark = new Color(0.45f, 0.32f, 0.22f);
+            var kids = new (string name, string title, Look look, int team, Vector2 home)[]
+            {
+                ("Finn", "Finn, 10 · Blau", Kid(1.42f, light, Hair.Short, new Color(0.75f, 0.6f, 0.3f), blue), 0, new Vector2(-8f, 0f)),
+                ("Emir", "Emir, 9 · Blau", Kid(1.36f, tan, Hair.Curly, new Color(0.1f, 0.07f, 0.05f), blue), 0, new Vector2(-22f, -8f)),
+                ("Ole", "Ole, 8 · Blau", Kid(1.3f, light, Hair.Short, new Color(0.9f, 0.8f, 0.55f), blue), 0, new Vector2(-34f, 0f)),
+                ("Leonie", "Leonie, 10 · Rot", Kid(1.44f, light, Hair.Ponytail, new Color(0.45f, 0.25f, 0.12f), red), 1, new Vector2(8f, 0f)),
+                ("Kofi", "Kofi, 9 · Rot", Kid(1.38f, dark, Hair.Short, new Color(0.06f, 0.05f, 0.05f), red), 1, new Vector2(22f, 8f)),
+                ("Mia", "Mia, 8 · Rot", Kid(1.28f, tan, Hair.Ponytail, new Color(0.15f, 0.1f, 0.07f), red), 1, new Vector2(34f, 0f)),
+            };
+            var all = new List<Npc>();
+            foreach (var k in kids)
+            {
+                var pos = Sportplatz.ToWorld(k.home.x, k.home.y);
+                var n = PersonW(k.name, k.title, k.look, pos, 0f, false);
+                n.transform.position = pos;
+                n.Rescuable = false;
+                n.Voice = k.team == 0 ? "finn" : "leonie";
+                match.AddKid(n, k.team, k.home);
+                all.Add(n);
+            }
+            string score() => $"{Football.TeamName[0]} {match.Score[0]} : {match.Score[1]} {Football.TeamName[1]}";
+            all[0].Greeting = () => "Hey! You want to play? Come on Blau, we need somebody, we are losing!";
+            all[0].Options.Add(new DialogueOption("Shouldn't you get away from the water?", () =>
+                "Mama says the water won't come up to the Sportplatz. And the game isn't finished! Next goal wins.", null, null, true));
+            all[0].Options.Add(new DialogueOption("What's the score?", () => "It's " + score() + ". But Leonie cheats.", null, null, false));
+            all[3].Greeting = () => "You're on Blau? Then you lose! Haha. Rot is the best!";
+            all[3].Options.Add(new DialogueOption("Your parents should take you somewhere safe.", () =>
+                "They said we stay together, all of us, and that it's okay. Papa is sitting over there. Can we play now?", null, null, true));
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (i == 0 || i == 3) continue;
+                var n = all[i];
+                n.Greeting = i < 3 ? (System.Func<string>)(() => "Pass! Pass! I'm free!") : () => "Hier! Hier! To me!";
+            }
+
+            // the parents on the bench by the gate: they have decided to stay with the children
+            Vector3 bench = Sportplatz.ToWorld(-3f, -Sportplatz.HalfWidth - 6.2f);
+            bench.y = GroundW(bench.x, bench.z);
+            float faceYaw = Mathf.Atan2(Sportplatz.Across.x, Sportplatz.Across.y) * Mathf.Rad2Deg;
+            var brandt = PersonW("Frau Brandt", "Katrin Brandt · Leonie's and Ole's mother · staying", new Look
+            {
+                Height = 1.69f, Build = 0.92f, Skin = new Color(0.92f, 0.79f, 0.7f), Hair = Hair.Bun, HairColor = new Color(0.5f, 0.35f, 0.2f),
+                Top = new Color(0.55f, 0.62f, 0.5f), Pants = new Color(0.2f, 0.22f, 0.3f),
+            }, bench, faceYaw, false);
+            var demir = PersonW("Herr Demir", "Murat Demir · Emir's father · staying", new Look
+            {
+                Height = 1.8f, Build = 1.1f, Skin = new Color(0.78f, 0.6f, 0.45f), Hair = Hair.Short, HairColor = new Color(0.1f, 0.08f, 0.06f), Beard = true,
+                BeardColor = new Color(0.1f, 0.08f, 0.06f), Top = new Color(0.15f, 0.16f, 0.2f), Pants = new Color(0.25f, 0.27f, 0.3f),
+            }, bench + new Vector3(Sportplatz.Along.x, 0, Sportplatz.Along.y) * 1.2f, faceYaw, false);
+            brandt.Rescuable = demir.Rescuable = false;
+            SitOnBench(brandt); SitOnBench(demir);
+            brandt.Greeting = () => "Look at them. They haven't been this happy in weeks. Let them play.";
+            brandt.Options.Add(new DialogueOption("There's a boat. The children could come with us.", () =>
+                "No. We talked about it this morning, all the parents. We stay together. I won't have them terrified in a little boat in that storm. Let them finish their game.", null, null, true));
+            brandt.Options.Add(new DialogueOption("The wave will reach the Sportplatz too.", () =>
+                "I know. They don't. That's how I want it. Go, please. And thank you for asking.", null, null, true));
+            demir.Greeting = () => "Emir! Pass the ball, Finn is free! ... Ah, hello. Sit, if you want. The best seat on Stralau.";
+            demir.Options.Add(new DialogueOption("Please, Herr Demir, take Emir and come with us.", () =>
+                "My father came to Berlin in 1971 with one suitcase. Stralau is our home. We stay, together. Whatever happens.", null, null, true));
+        }
+
+        // ------------------------------------------------------------------ the Kleingartenanlage "Alfred Kowalke"
+        void Gardener()
+        {
+            if (!Allotments.Built) return;
+            Vector3 p = Allotments.GardenerSpot;
+            var k = PersonW("Herr Kowalski", "Bernd Kowalski, 76 · Laube 17 · staying", Old(false, new Color(0.35f, 0.42f, 0.3f), new Color(0.85f, 0.85f, 0.82f), 1.72f), p, Allotments.GardenerYaw, false);
+            k.Rescuable = false;
+            k.Greeting = () => "Na? You want tomatoes? Take, take. Nobody else will eat them now.";
+            k.Options.Add(new DialogueOption("Herr Kowalski, the water is coming. You have to go.", () =>
+                "Forty years I have this Laube. Since before the Wall came down. The Spree, she takes what she wants. She can take me with my tomatoes.", null, null, true));
+            k.Options.Add(new DialogueOption("Who was Alfred Kowalke?", () =>
+                "A communist, a resistance fighter against the Nazis. They executed him in 1944. The gardens carry his name, and there is a stone for him by the gate.", null, null, true));
+        }
+
+        // ------------------------------------------------------------------ people in the streets
+        void StreetPeople()
+        {
+            var grey = new Color(0.8f, 0.8f, 0.78f);
+
+            // ---- Herr Wolff, 84, on a bench by the Spree with a bottle of red: he is staying
+            var wolff = PersonW("Herr Wolff", "Horst Wolff, 84 · staying", Old(false, new Color(0.35f, 0.3f, 0.25f), grey, 1.7f), L(76f, 0, -27.3f), Site.Yaw + 180f, false);
+            SitOnBench(wolff);
+            wolff.Greeting = () => "Setz dich ruhig. Sit. Look at the river. Sixty years I look at this river, and today it comes to visit me, ja?";
+            wolff.Options.Add(new DialogueOption("Herr Wolff, the water is coming. Please come with us.", () =>
+                "Nein, nein. My Gerda lies on the Friedhof by the Dorfkirche. I stay with her. Go, go! You are young, you have things to do.", null, null, true));
+            wolff.Options.Add(new DialogueOption("Aren't you afraid?", () =>
+                "Afraid? I was afraid in 1945, when I was a boy. Today I have my wine and my view. Not bad, for an ending.", null, null, true));
+
+            // ---- Ingrid and Klaus, at the tables outside Kap Frida with their wine
+            var frida = Shops.Find("Kap Frida");
+            Vector3 fp = frida != null && !float.IsNaN(frida.floorY) ? frida.P(1.3f, 0, -2.0f) : L(-150f, 0, 120f);
+            float fyaw = frida != null ? Mathf.Atan2(-frida.n.x, -frida.n.y) * Mathf.Rad2Deg : 0f;
+            var klaus = PersonW("Klaus", "Klaus, 67 · staying", Old(false, new Color(0.2f, 0.3f, 0.45f), grey, 1.78f), fp, fyaw + 90f, false);
+            var ingrid = PersonW("Ingrid", "Ingrid, 66 · staying", Old(true, new Color(0.75f, 0.55f, 0.3f), new Color(0.85f, 0.8f, 0.7f), 1.64f),
+                fp + (frida != null ? new Vector3(frida.u.x, 0, frida.u.y) * -2.6f : Vector3.right * 2.6f), fyaw - 90f, false);
+            klaus.Body.Sitting = ingrid.Body.Sitting = true;
+            klaus.Group = ingrid.Group = new List<Npc> { klaus, ingrid };
+            klaus.Greeting = () => "Prost! The waiter has gone, so it is self-service now. Want a glass? It's a good Riesling.";
+            klaus.Options.Add(new DialogueOption("You have to leave, right now. The wave is coming.", () =>
+                "We know. We heard the radio at seven. We talked about it, and we decided. Forty-one years married, thirty of them on Stralau. We stay together, right here.", null, null, true));
+            klaus.Options.Add(new DialogueOption("There's a boat. There's room.", () =>
+                "Then fill it with the young ones and the children. Really. We are fine.", null, null, true));
+            ingrid.Greeting = () => "Don't look so sad, Liebes. Go and save the ones who want to be saved.";
+            ingrid.Options.Add(new DialogueOption("Are you sure?", () => "Klaus snores. I won't miss that. Everything else... yes. I'm sure.", null, null, true));
+
+            // ---- an angler on the Caroline-Tübbecke-Ufer, and a woman doing yoga on the meadow
+            var petzold = PersonW("Herr Petzold", "Uwe Petzold, angler · staying", new Look
+            {
+                Height = 1.76f, Build = 1.1f, Belly = 0.6f, Skin = new Color(0.9f, 0.72f, 0.6f), Hair = Hair.Short, HairColor = grey,
+                Top = new Color(0.3f, 0.35f, 0.22f), Pants = new Color(0.25f, 0.27f, 0.2f), Cap = true, Beard = true, BeardColor = grey,
+            }, L(112f, 0, -29.6f), Site.Yaw + 180f, false);
+            var rod = new MeshBuilder();
+            rod.Box(Mats.Black, new Vector3(-0.012f, -0.65f, -0.012f), new Vector3(0.012f, -0.6f + 2.6f, 0.012f));
+            var rodGo = rod.Build("Fishing rod", petzold.Body.ArmR, false);
+            rodGo.transform.localRotation = Quaternion.Euler(50f, 0, 0);
+            petzold.Greeting = () => "Pssst! You scare the fish. They bite before a storm, always. Look at that, the float is dancing!";
+            petzold.Options.Add(new DialogueOption("The flood is coming! Come with us!", () =>
+                "So are the fish, kid. Thirty years I fish this spot. I'm not leaving it to the water.", null, null, true));
+
+            var maja = PersonW("Maja", "Maja, 35 · staying", new Look
+            {
+                Height = 1.68f, Build = 0.88f, Skin = new Color(0.93f, 0.8f, 0.7f), Hair = Hair.Bun, HairColor = new Color(0.55f, 0.35f, 0.2f),
+                Top = new Color(0.55f, 0.75f, 0.7f), ShortSleeves = true, Pants = new Color(0.2f, 0.2f, 0.25f), Shoes = new Color(0.9f, 0.78f, 0.7f),
+            }, L(-46f, 0, -6f), Site.Yaw + 200f, false);
+            maja.Greeting = () => "Breathe in... and out. Whatever comes, comes.";
+            maja.Options.Add(new DialogueOption("You'll drown if you stay here!", () =>
+                "Then I will go calmly. I've been running my whole life. Not today. Namaste, and good luck.", null, null, true));
+
+            // ---- Lina and Jamal: straight out of the club Renate, on their way to the demo, flags and all
+            var renate = Shops.Find("EDEKA");
+            Vector3 rp = renate != null && !float.IsNaN(renate.floorY) ? renate.P(-8f, 0, -7f) : L(-220f, 0, 230f);
+            var lina = PersonW("Lina", "Lina, 27 · still dressed for the club", new Look
+            {
+                Height = 1.7f, Build = 0.88f, Skin = new Color(0.93f, 0.8f, 0.72f), Hair = Hair.Long, HairColor = new Color(0.08f, 0.07f, 0.07f),
+                Top = new Color(0.06f, 0.06f, 0.07f), Pants = new Color(0.05f, 0.05f, 0.06f), Shoes = new Color(0.05f, 0.05f, 0.05f), ChunkyShoes = true,
+                SunglassesOnHead = true, Chain = new Color(0.8f, 0.8f, 0.82f), Earrings = true, Bag = new Color(0.1f, 0.1f, 0.1f),
+            }, rp, Site.Yaw, true);
+            var jamal = PersonW("Jamal", "Jamal, 31 · on his way to the demo", new Look
+            {
+                Height = 1.8f, Build = 1.0f, Skin = new Color(0.72f, 0.55f, 0.42f), Hair = Hair.Curly, HairColor = new Color(0.07f, 0.06f, 0.05f), Beard = true,
+                BeardColor = new Color(0.07f, 0.06f, 0.05f),
+                Top = new Color(0.05f, 0.05f, 0.06f), ShortSleeves = true, Oversized = true, FrontText = "FREE\nPALESTINE", FrontTextSize = 0.012f, PrintColor = Color.white,
+                Pants = new Color(0.08f, 0.08f, 0.09f), Baggy = true, Shoes = new Color(0.95f, 0.95f, 0.93f), ChunkyShoes = true, Chain = new Color(0.8f, 0.8f, 0.82f),
+            }, rp + new Vector3(1.1f, 0, 0.4f), Site.Yaw + 20f, true);
+            Flags.Palestine(lina.Body.ArmR);
+            Flags.Palestine(jamal.Body.ArmR);
+            lina.Group = jamal.Group = new List<Npc> { lina, jamal };
+            lina.Greeting = () => lina.State == NpcState.Follow ? "Right behind you. Flag up, so the boats see us." :
+                "We came straight out of Renate, danced all night, and now the whole city is... wait. Is that a siren? Is this real?";
+            lina.Options.Add(new DialogueOption("It's real. The bridge is gone. Come with us to the boat.", () =>
+                "A boat. Okay. Okay! Jamal, roll up the flag. No, keep it up, so they can see us from the water.", () => lina.Follow(), () => lina.State == NpcState.Idle));
+            FollowOptions(lina);
+            jamal.Greeting = () => jamal.State == NpcState.Follow ? "We're with you." :
+                "We were heading to the demo at Oranienplatz. Free Palestine, always. But now... is it true about the water?";
+            jamal.Options.Add(new DialogueOption("What's the flag for?", () =>
+                "My grandparents were from Jaffa. Wherever I go, it comes with me. Today too.", null, null, true));
+            jamal.Options.Add(new DialogueOption("Come with us, there is a boat.", () =>
+                "Then let's go. Lina, yalla!", () => jamal.Follow(), () => jamal.State == NpcState.Idle));
+            FollowOptions(jamal);
+
+            // ---- people running west along Alt-Stralau, towards the Ringbahn and Ostkreuz
+            var route = Passerby.StreetRoute(world.Data, "Alt-Stralau", 1f, GroundW);
+            if (route.Count > 4)
+            {
+                Look[] looks =
+                {
+                    new Look { Height = 1.82f, Skin = new Color(0.85f, 0.68f, 0.55f), Hair = Hair.Short, Top = new Color(0.6f, 0.15f, 0.15f), Pants = new Color(0.2f, 0.2f, 0.3f), Bag = new Color(0.2f, 0.3f, 0.2f) },
+                    new Look { Height = 1.66f, Build = 0.9f, Skin = new Color(0.55f, 0.38f, 0.27f), Hair = Hair.Ponytail, HairColor = new Color(0.1f, 0.07f, 0.05f), Top = new Color(0.9f, 0.9f, 0.88f), Pants = new Color(0.25f, 0.3f, 0.5f) },
+                    new Look { Height = 1.75f, Skin = new Color(0.93f, 0.8f, 0.7f), Hair = Hair.Fringe, HairColor = new Color(0.75f, 0.6f, 0.35f), Top = new Color(0.15f, 0.35f, 0.6f), Pants = new Color(0.15f, 0.15f, 0.18f), Cap = true },
+                    new Look { Height = 1.7f, Build = 0.92f, Skin = new Color(0.9f, 0.76f, 0.64f), Hair = Hair.Bun, HairColor = new Color(0.3f, 0.2f, 0.12f), Top = new Color(0.85f, 0.6f, 0.2f), Pants = new Color(0.2f, 0.2f, 0.22f), Bag = new Color(0.5f, 0.3f, 0.2f) },
+                    new Look { Height = 1.88f, Build = 1.05f, Skin = new Color(0.4f, 0.28f, 0.2f), Hair = Hair.Short, HairColor = new Color(0.05f, 0.05f, 0.05f), Top = new Color(0.25f, 0.25f, 0.28f), Pants = new Color(0.35f, 0.32f, 0.25f), Beard = true },
+                };
+                string[] names = { "A man with a backpack", "A woman in a hurry", "A runner", "A woman with a suitcase", "A tall man" };
+                for (int i = 0; i < looks.Length; i++)
+                {
+                    var h = Humanoid.Create("Passerby " + i, looks[i], people);
+                    var pb = h.gameObject.AddComponent<Passerby>();
+                    pb.Route = route;
+                    pb.Ground = GroundW;
+                    pb.Speed = 4.8f + i * 0.35f;
+                    pb.DisplayName = names[i];
+                    bool woman = i == 1 || i == 3;
+                    pb.Voice = woman ? "runner_f" : "runner_m";
+                    pb.Shouts = woman ? Passerby.RunnerLinesF : Passerby.RunnerLinesM;
+                    pb.Begin(Mathf.Clamp(i * route.Count / (looks.Length + 1), 0, route.Count - 2), i == 0 ? 0f : 4f + i * 9f);
+                }
+            }
+        }
+
         void Bench(Vector3 pos, float yaw)
         {
             var mb = new MeshBuilder();
@@ -590,6 +813,9 @@ namespace Stralau.Gameplay
         {
             foreach (var (voice, text) in Story.IntroBroadcast) Audio.Voice.Want(voice, text);
             foreach (var r in Story.Radio) Audio.Voice.Want("radio", r.text);
+            foreach (var t in Story.SBahn) Audio.Voice.Want("sbahn", t);
+            foreach (var t in Passerby.RunnerLinesM) Audio.Voice.Want("runner_m", t);
+            foreach (var t in Passerby.RunnerLinesF) Audio.Voice.Want("runner_f", t);
 
             void Everyone()
             {

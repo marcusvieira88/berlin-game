@@ -30,4 +30,4 @@ used 'Boat MÖWE' -> objective: Take the boat key to the SPREEPERLE at the jetty
 followers: Avgu, Frau Schulz, Gordon
 used 'Boat SPREEPERLE' -> objective: Get to the rescue ship on the Spree, east of Insel der Jugend. W/S throttle · A/D steer | last toast: 2 neighbours on board, and Avgu.
 items: Spare key flat 128 (Krüger), Boat key SPREEPERLE, Life jacket
-player in boat: True, partner saved: True, neighbours saved: 2/13, dogs: 1, phase: Playing
+player in boat: True, partner saved: True, neighbours saved: 2/16, dogs: 1, phase: Playing

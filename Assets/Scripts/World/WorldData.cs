@@ -17,6 +17,9 @@ namespace Stralau.World
         public PierData[] piers;
         public float[] trees;
         public PlaceData[] pois;
+        public StopData[] stops;
+        public RailData[] rails;
+        public LineData[] sbahn;
 
         public static WorldData Load()
         {
@@ -69,4 +72,8 @@ namespace Stralau.World
         public float x, z;
         public float[] p;
     }
+
+    [Serializable] public class StopData { public string name, shelter; public float x, z; }
+    [Serializable] public class RailData { public string kind; public bool bridge; public float[] p; }
+    [Serializable] public class LineData { public float[] p; }
 }

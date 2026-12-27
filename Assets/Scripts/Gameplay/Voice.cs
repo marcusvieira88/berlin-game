@@ -145,6 +145,9 @@ namespace Stralau.Audio
 
         public static IEnumerable<string> Missing => missing;
 
+        /// <summary>The clips of a line, for things that play it through their own speaker (the S-Bahn).</summary>
+        public static List<AudioClip> ClipsOf(string profile, string text) => Clips(profile, text);
+
         // ------------------------------------------------------------------ playback
         /// <summary>A person says a line (interrupting whatever they said before). Returns its length in seconds, 0 if silent.</summary>
         public static float Say(string profile, string text, Transform who)

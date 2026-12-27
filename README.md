@@ -43,6 +43,32 @@ arrives.
 | **The tower at Alt-Stralau 52/53** | **Brick blocks at Alt-Stralau 25–27** |
 | ![](Docs/screenshots/23_street_tower_52_53.jpg) | ![](Docs/screenshots/25_street_brick_25_27.jpg) |
 
+| **S-Bahn on the Ringbahn viaduct, every 3 minutes** | **BVG bus stop and parked cars** |
+|---|---|
+| ![](Docs/screenshots/31_sbahn_aerial.jpg) | ![](Docs/screenshots/32_bus_stop_alt_stralau.jpg) |
+| **Walk into the EDEKA (with Schäfer's)** | **Kap Frida, inside** |
+| ![](Docs/screenshots/34_shop_edeka_outside.jpg) | ![](Docs/screenshots/35_shop_kap_frida_inside.jpg) |
+| **Caroline-Tübbecke-Ufer** | **Lina and Jamal** |
+| ![](Docs/screenshots/40_street_caroline-tuebbecke-ufer.jpg) | ![](Docs/screenshots/37_lina_jamal_flags.jpg) |
+| **The Fahrradraum in the Tiefgarage** | **Herr Wolff is staying** |
+| ![](Docs/screenshots/36_fahrradraum.jpg) | ![](Docs/screenshots/38_herr_wolff_bench.jpg) |
+
+| **Lawn and the 1 m fence round 13–15** | **The grounds on the Spree side** |
+|---|---|
+| ![](Docs/screenshots/61_grounds_fence_street.jpg) | ![](Docs/screenshots/61b_grounds_spree_side.jpg) |
+| **Sportplatz Alt-Stralau (BSV Victoria 90)** | **Kick the ball with the kids** |
+| ![](Docs/screenshots/50_sportplatz_aerial.jpg) | ![](Docs/screenshots/51_football_kids.jpg) |
+| **Kleingartenanlage »Alfred Kowalke«** | **The lane between the gardens** |
+| ![](Docs/screenshots/54_kleingarten_aerial.jpg) | ![](Docs/screenshots/53_kleingarten_lane.jpg) |
+| **EDEKA entrance, Alt-Stralau 66** | **The Ringbahn bridge over Alt-Stralau** |
+| ![](Docs/screenshots/62_edeka_entrance.jpg) | ![](Docs/screenshots/30_sbahn_viaduct_alt_stralau.jpg) |
+| **The Treptowers across the Spree** | **Treptowers ensemble from above** |
+| ![](Docs/screenshots/60_treptowers.jpg) | ![](Docs/screenshots/60b_treptowers_aerial.jpg) |
+| **LOCKE & GLATZE in the old factory** | **The old Palmkernölspeicher** |
+| ![](Docs/screenshots/57_locke_glatze.jpg) | ![](Docs/screenshots/58_palmkernoelspeicher.jpg) |
+| **The 347, parked near the cafés** | **Caught by the wave: swept away under water** |
+| ![](Docs/screenshots/55_bus_347.jpg) | ![](Docs/screenshots/49a_wave_end_swept.jpg) |
+
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
 ## Running it
@@ -74,6 +100,10 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | F | phone flashlight |
 | Esc | pause: resume or **restart** (R) |
 | F9 | debug: fast-forward time ×15 |
+| E on a bike (Fahrradraum, Tiefgarage) | ride it: W pedal, A/D steer, about twice your running speed |
+| B | get off the bike |
+| E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
+| E at the ball (Sportplatz) / run into it | kick it / dribble it |
 | W/S, A/D (in the boat) | throttle, steer |
 
 ## The story (spoilers)
@@ -96,24 +126,51 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
    25 m boards with you. Then race the wave down the Spree to the THW rescue ship east of Insel der Jugend.
    The ending tells you how many neighbours (and dogs) you saved.
 
-**Neighbours you can save (14):** Frau Schulz (and Bruno), stubborn Herr Becker in 102 (he only comes
+**Neighbours you can save (16):** Frau Schulz (and Bruno), stubborn Herr Becker in 102 (he only comes
 if Frau Schulz is with you), the Okafor family in 206 (Chidi, Lena, Emma, Noah), Gordon, Yusuf out
 for his run and Hanna the student on a bench by the Spree, Kim and Mila (and Luna the golden retriever) outside no. 15,
 Opa Günter and Oma Ilse at the shore, who need some convincing, and Pfarrerin Lenz, who rings the storm
 bell at the Dorfkirche (follow the bell to the east end). She married Günter and Ilse in 1969: bring her
-along and they listen. The old people speak English mixed
-with German.
+along and they listen. Outside the EDEKA, **Lina** (club outfit, Free Palestine flag) and **Jamal**
+come along if you ask. The old people speak English mixed with German.
+
+**Not everyone wants to be saved.** Herr Wolff on his bench by the Spree, Klaus and Ingrid outside
+Kap Frida, Herr Petzold with his fishing rod and Maja doing yoga stay where they are and watch the sky.
+Runners race down Alt-Stralau towards the mainland, shouting at you to get out.
+
+**Football:** on the Sportplatz Alt-Stralau, home of BSV Victoria 90, six kids (Blau against Rot) are
+still playing. Their parents, Frau Brandt and Herr Demir, sit on the bench and will not leave. Run into
+the ball or press **E** to kick it; the kids chase it, pass and score, and every goal shows up as
+*TOOOR!* with the score.
+
+**Kleingartenanlage »Alfred Kowalke«:** next to the pitch, 44 small Lauben, each in its own garden behind a
+picket fence or a hedge. Two narrow lanes lead in from Alt-Stralau and out again to the Uferweg by the bay.
+Herr Kowalski is watering his beans and tells you who Alfred Kowalke was.
+
+**Playgrounds:** the swings, slides, seesaws, spring rockers and climbing frames all work.
+
+**Buses:** a BVG **347** to Tunnelstraße stands at the Glasbläserallee stop near the cafés, and an
+**M43** waits at the Tunnelstraße turning loop with *Nicht einsteigen* on its display.
+
+**Bikes:** in the Tiefgarage (-2) a door in the north wall leads to the **Fahrradraum**. Take Marcus'
+yellow-green bike or Avgu's black one; if your partner is following, they take the other.
+
+**S-Bahn:** a train crosses the Ringbahn viaduct every 90 seconds (each direction every 3 minutes),
+and its loudspeakers tell everyone to leave the peninsula.
 
 **History to find:** the Dorfkirche Stralau (1459–1464), one of the oldest village churches in Berlin,
 with its churchyard behind a wrought-iron fence; and the Karl-Marx-Erinnerungsstätte by the Spree,
-where the student Marx recovered from an illness in 1837. Press **E** at the church door or the
+where the student Marx recovered from an illness in 1837. The memorial has two red sandstone
+blocks, one with Marx's head in relief, on a paved square with a lawn, benches and hedges. Press **E** at the church door or the
 stele to read about them.
 
 **Animals:** dogs, foxes in the green areas (they run away), beavers near the bank (they dive),
 ducks and swans on the water, gulls overhead.
 
-You can die by drowning: in the flooded garage or cellar, trying to swim the breach at Markgrafendamm,
-or running out of stamina in the river. Or the wave catches you. If you fall into the Spree, swim
+When the wave is close, the camera turns round to show it coming. If it catches you, the screen fills with water and the current carries fish, cars, bikes, benches
+and people past you before the game tells you that you could not escape and offers to try again.
+You can also run out of air: in the flooded garage or cellar, trying to swim the breach at Markgrafendamm,
+or running out of stamina in the river. If you fall into the Spree, swim
 to the bank and keep pressing W: you pull yourself up onto the path and play on.
 
 ### How the water works
@@ -135,7 +192,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
     that cuts the peninsula off,
   * a ground colour map,
   * `world.json` with 1522 building footprints (heights from `building:levels` / `height`),
-    2890 streets and paths, 82 piers and about 4300 trees.
+    2890 streets and paths, 82 piers, real and filled-in trees, bus stops and the rail lines
+    (`Tools/osm/extra.json`).
   `Tools/preview_map.png` shows the result. Local coordinates are metres with the origin at
   Alt-Stralau 13.
 * **Alt-Stralau 13, 14 and 15** (`House.cs`) use the real OSM footprint (the three houses share the
@@ -159,17 +217,56 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Stralau, Palmkernzeile), Karl-Marx-Erinnerungsstätte, FluxAhoi Segelschule, the Tempo 90 pitches
   and more. Cafés get a sign, awning, tables and a chalkboard; kitas a fence and sandpit;
   playgrounds swings, slides, climbing frames and seesaws; memorials a plaque.
+* **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
+  surrounds the three houses on top of the shared garage. Paved paths lead to the doors and the garage
+  driveways. There are clipped hedges, small round-crowned trees and shrubs, and a low (1 m) anthracite
+  double-bar mesh fence round the whole property on all four sides, with gates to Alt-Stralau, the two
+  driveways and the Uferweg.
+* **Sportplatz Alt-Stralau** (`World/Sportplatz.cs`, `Gameplay/Football.cs`): the pitch from OSM with
+  line markings, goals with nets, fence, floodlights, dugouts and the BSV Victoria 90 banner. The ball
+  uses real physics.
+* **Kleingartenanlage »Alfred Kowalke«** (`World/Allotments.cs`): the colony outline, its 44
+  Lauben and its two lanes come from OSM. Each Laube gets a garden with fences, hedges and a gate onto a
+  lane, plus a lawn, beds, a fruit tree, sunflowers, a rain barrel, a table and a parasol (and a gnome).
 * **Shore path:** between the three houses and the water runs the Caroline-Tübbecke-Ufer, an earth
   path people use for running and walking their dogs. Gravel, dirt and unpaved paths from OSM are
   drawn as earth, everywhere on the map.
-* **Street facades** (`World/Facades.cs`, `Assets/Resources/World/facades.json`): 46 buildings
-  along both sides of Alt-Stralau were surveyed in Google Street View and described by hand: style
+* **Street facades** (`World/Facades.cs`, `Assets/Resources/World/facades.json`): 230 buildings
+  on 19 streets of the peninsula (Alt-Stralau first, then Caroline-Tübbecke-Ufer, Dora-Benjamin-Park,
+  Palmkernzeile, Fischzug, Krachtstraße, Jollenseglerstraße, Glasbläserallee, Hansa-Ufer,
+  Bahrfeldtstraße and the rest), one street at a time. Each was surveyed in Google Street View and described by hand: style
   (Altbau, modern block, townhouse row, tower, brick, church...), storeys, wall, plinth and frame
   colours, window type, balconies or loggias, roof (mansard with dormers, gabled, flat with
   penthouse). For example the cream and yellow Altbau 10–12 with their salmon ground floors, the
-  colourful townhouse row 58–59A, the brick blocks 25–27 and the tower 52/53.
-* **Dorfkirche and churchyard:** brick and fieldstone nave with pointed windows, a pantile roof, the
-  cream west tower with its spire; the cemetery from its OSM outline, with an iron fence, gate and
+  colourful townhouse row 58–59A, the brick blocks 25–27 and the tower 52/53, the white blocks with glass
+  balconies and roller shutters along the water, the zinc-grey blocks on stilts at Dora-Benjamin-Park,
+  and the carports and garages. The old factories have steel factory windows (LOCKE & GLATZE) and
+  a gabled brick warehouse with arched windows (the Palmkernölspeicher, now Spellwork). In a second Street View pass, 89 of the
+  213 buildings were looked at again and 42 descriptions were corrected.
+* **Treptowers** (across the Spree, by Treptower Park station): the 125 m Allianz tower is a slender
+  slab of blue-grey reflective glass with a fine silver mullion grid and a glass rim round the roof.
+  Around it are the 1990s office wings in light stone and blue glass, and red-brick wings of the old
+  AEG works. Which of the lower wings are historic is an estimate.
+* **Trees:** 1810 real trees from OpenStreetMap (single trees and tree rows) at their mapped positions,
+  as broadleaf, birch, conifer or young tree from the genus, with size from height and trunk girth.
+  Parks are filled in around them.
+* **Street life** (`World/StreetLife.cs`): all 31 bus stops from OSM, in BVG colours (yellow pole with
+  the green H, shelter with a lit advert), a yellow BVG bus, and about 300 parked cars (VW, Audi, BMW,
+  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops and trees. The **Ringbahn
+  viaduct** follows the OSM rails over the Spree and across the root of the peninsula; `Gameplay/SBahn.cs`
+  runs the red and ochre trains. Where it crosses a street the viaduct becomes a low steel plate-girder
+  span on concrete abutments, about 4.5 m clear. Over Alt-Stralau, just before Renate, it carries a red banner.
+  Parked buses show their line and destination on orange LED displays.
+* **Shops you can walk into** (`World/Shops.cs`): Kap Frida (counter, cakes, espresso machine), the Insel
+  Cafe bakery, and the EDEKA at the start of Alt-Stralau with fridges, shelves, checkouts and the
+  Schäfer's bakery counter. The shopfront is cut into the real building. As in Street View, the EDEKA
+  is a one-storey glass volume in front of the grey office block, with a roof terrace railing on top.
+  It has concrete pillars, ribbed silver panels below the windows, ring lights behind the glass,
+  dark posters (*Mo–Sa 7–21*, *Wir ♥ Lebensmittel*), bike stands, and a glass entrance box at the
+  right-hand end with the E logo and *Schnelle* on its header.
+* **Dorfkirche and churchyard:** a fieldstone nave (grey, brown and rust stones) with red-brick
+  round-arched windows under a red tile roof, and a white three-stage west tower with clock faces, an
+  arched louvre and a dark slate spire with four pinnacles; the cemetery from its OSM outline, with an iron fence, gate and
   rows of graves. The storm bell rings across the peninsula.
 * **Other houses on Alt-Stralau:** every OSM building now gets its own roof (gabled, hipped, pyramidal,
   skillion or flat, from `roof:shape`, or gabled/hipped for small houses), its OSM roof and facade
@@ -189,8 +286,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   English has a German accent. The game lists every line itself
   (`"Stralau 30" -batchmode -voicelines lines.tsv`). `Tools/voices.py` speaks each line with macOS speech
   synthesis and encodes it as Ogg with ffmpeg into `Assets/Resources/Voices`. Rerun both after changing any dialogue.
-* **Marcus** wears the yellow shirt of the Brazilian national team (MARCUS 10). **Avgu** is just as tall and
-  dresses hip-hop: an oversized black Kanye West tee, baggy olive cargos, chunky sneakers and a gold chain.
+* **Marcus** wears the yellow shirt of the Brazilian national team (MARCUS 9). **Avgu** has long straight
+  brown hair, is just as tall and dresses hip-hop: an oversized black Kanye West tee, baggy olive cargos, chunky sneakers and a gold chain.
 * Everything else is generated in code: meshes, textures, materials and sound effects. The repo contains
   no third-party art.
 
@@ -217,6 +314,17 @@ Assets/Scripts/
   World/Places.cs            real cafés, kitas, playgrounds, memorials, churchyard, Marx stele
   World/Facades.cs           street facades from facades.json, Dorfkirche with tower and spire
   World/Roofs.cs             roof shapes for OSM buildings
+  World/StreetLife.cs        BVG bus stops, buses (347, M43), parked cars, Ringbahn viaduct and street bridges
+  World/SiteGrounds.cs       lawn, paths, hedges, trees and the 1 m fence round Alt-Stralau 13–15
+  World/Sportplatz.cs        the BSV Victoria 90 pitch: markings, goals, fence, floodlights
+  World/Allotments.cs        Kleingartenanlage »Alfred Kowalke«: Lauben, gardens, lanes, gates
+  Gameplay/Football.cs       the ball, the kids' match, goals and score
+  Gameplay/PlayThing.cs      swings, slides, seesaws, spring rockers, climbing frames you can use
+  UI/WaveEnd.cs              the underwater end screen
+  World/Shops.cs             walk-in Kap Frida, Insel Cafe and EDEKA cut into their buildings
+  Gameplay/SBahn.cs          S-Bahn trains with announcements
+  Gameplay/Bike.cs           rideable bikes in the Fahrradraum
+  Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau, protest flags
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
   World/MeshBuilder.cs       combined procedural meshes
   World/Mats.cs              procedural materials/textures
@@ -237,7 +345,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, and swims out of the Spree back onto the shore path (`move_test.txt`):
+runs, rides a bike, swings, slides, kicks the football, and swims out of the Spree back onto the shore path (`move_test.txt`):
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

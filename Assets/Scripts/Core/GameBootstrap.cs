@@ -49,6 +49,7 @@ namespace Stralau.Core
 
             var world = this.world = new WorldBuilder(worldRoot);
             world.Build();
+            Gameplay.SBahn.Create(world.Data, worldRoot);
 
             // footprint of the three identical houses (local frame, counter-clockwise)
             var P = new List<Vector2>();
@@ -102,6 +103,7 @@ namespace Stralau.Core
             if (capture != null)
             {
                 Application.runInBackground = true;
+                GameManager.Unattended = true;   // stray key presses (Esc) must not pause the automated run
                 StartCoroutine(Capture(capture, gm));
             }
         }
@@ -252,10 +254,74 @@ namespace Stralau.Core
             yield return Shot("27_street_aerial", new Vector3(120f, G + 70f, 140f), new Vector3(120f, G, -60f));
             yield return Shot("28_dorfkirche_stralau", new Vector3(625f, G + 1.7f, -306f), new Vector3(656f, G + 12f, -336f));
             yield return Shot("29_karl_marx_stele", new Vector3(122f, G + 1.8f, -62f), new Vector3(127.5f, G + 0.8f, -69.3f));
+            SBahn.I?.Preview(new Vector3(-255f, 0, 305f), 45f);
+            yield return Shot("30_sbahn_viaduct_alt_stralau", new Vector3(-212f, G + 1.7f, 282f), new Vector3(-255f, G + 4.5f, 305f));
+            yield return Shot("31_sbahn_aerial", new Vector3(-170f, G + 45f, 230f), new Vector3(-260f, G + 5f, 320f));
+            yield return Shot("32_bus_stop_alt_stralau", new Vector3(478f, G + 1.7f, -150f), new Vector3(493f, G + 1.2f, -168f));
+            yield return Shot("33_parked_cars_alt_stralau", new Vector3(-62f, G + 1.6f, 142f), new Vector3(-20f, G + 0.6f, 100f));
+            var edeka = Shops.Find("EDEKA");
+            if (edeka != null && !float.IsNaN(edeka.floorY))
+                yield return Shot("39_edeka_aerial", edeka.P(0, 30f, -40f), edeka.P(0, 0, 4f));
+            if (edeka != null && !float.IsNaN(edeka.floorY))
+                yield return Shot("37_lina_jamal_flags", edeka.P(-5.5f, 1.6f, -10.5f), edeka.P(-7.5f, 1.2f, -7f));
+            yield return Shot("40_street_caroline-tuebbecke-ufer", new Vector3(-58f, G + 1.7f, 22f), new Vector3(-81.4f, G + 6f, 45.8f));
+            yield return Shot("41_street_dora-benjamin-park", new Vector3(-233.5f, G + 1.7f, 188.3f), new Vector3(-215.9f, G + 6f, 175.9f));
+            yield return Shot("42_street_palmkernzeile", new Vector3(301.8f, G + 1.7f, 106.6f), new Vector3(274.8f, G + 6f, 107.8f));
+            yield return Shot("43_street_fischzug", new Vector3(64.3f, G + 1.7f, 358.6f), new Vector3(24.1f, G + 6f, 368.8f));
+            yield return Shot("44_street_krachtstrasse", new Vector3(12.1f, G + 1.7f, 280.2f), new Vector3(24.5f, G + 6f, 244.4f));
+            yield return Shot("45_street_jollenseglerstrasse", new Vector3(20.6f, G + 1.7f, 92.7f), new Vector3(-5.8f, G + 6f, 91.9f));
+            yield return Shot("46_street_glasblaeserallee", new Vector3(-39.4f, G + 1.7f, 368.4f), new Vector3(-70.6f, G + 6f, 388.7f));
+            yield return Shot("47_street_hansa-ufer", new Vector3(912.1f, G + 1.7f, -475.6f), new Vector3(892.6f, G + 6f, -490.3f));
+            yield return Shot("48_street_bahrfeldtstrasse", new Vector3(252.2f, G + 1.7f, 40.5f), new Vector3(248.4f, G + 6f, -13.8f));
+            yield return Shot("38_herr_wolff_bench", L(77.5f, G + 1.6f, -23.8f), L(76f, G + 0.8f, -27.3f));
+            yield return Shot("36_fahrradraum", L(31.5f, YG + 1.7f, 25.5f), L(27f, YG + 0.6f, 32.5f), 300f);
+            Vector3 Wd(float x, float h, float z) => new Vector3(x, world.GroundAt(x, z) + h, z);
+            if (Sportplatz.Built)
+            {
+                Vector3 S(float a, float b, float h) => Sportplatz.ToWorld(a, b) + Vector3.up * h;
+                yield return Shot("50_sportplatz_aerial", S(-Sportplatz.HalfLength - 25f, -Sportplatz.HalfWidth - 30f, 38f), S(0, 0, 0), 200f);
+                yield return Shot("51_football_kids", S(-14f, -Sportplatz.HalfWidth - 3.5f, 1.7f), S(-2f, 0, 0.6f), 200f);
+                yield return Shot("51b_football_parents", S(-6f, -Sportplatz.HalfWidth - 10f, 1.6f), S(-2.5f, -Sportplatz.HalfWidth - 6.2f, 0.8f), 200f);
+            }
+            if (Allotments.Built)
+            {
+                Vector2 gI = Allotments.MainGateInward, gS = new Vector2(-gI.y, gI.x);
+                Vector3 A(Vector2 at, float h) => Wd(at.x, h, at.y);
+                yield return Shot("52_kleingarten_gate", A(Allotments.MainGate - gI * 9f + gS * 2f, 1.7f), A(Allotments.MainGate + gI * 4f, 2f));
+                var (laneAt, laneDir) = Allotments.LaneFromGate(6f);
+                yield return Shot("53_kleingarten_lane", A(laneAt, 1.7f), A(laneAt + laneDir * 25f, 1.2f));
+                yield return Shot("54_kleingarten_aerial", A(Allotments.MainGate + gI * 40f + gS * 45f, 40f), A(Allotments.MainGate + gI * 80f, 0f));
+                var gp = Allotments.GardenerSpot;
+                yield return Shot("59_kowalski_gardener", gp + new Vector3(2.2f, 1.6f, 2.2f), gp + Vector3.up * 1.0f);
+            }
+            foreach (var (line, bpos, byaw) in World.StreetLife.ParkedBuses)
+            {
+                var fwd = Quaternion.Euler(0, byaw, 0) * Vector3.forward;
+                var sideV = Quaternion.Euler(0, byaw, 0) * Vector3.left;
+                yield return Shot("55_bus_" + line, bpos + fwd * 13f + sideV * 5f + Vector3.up * 1.8f, bpos + Vector3.up * 1.8f);
+            }
+            yield return Shot("57_locke_glatze", Wd(-43f, 1.7f, 372f), Wd(-71f, 6f, 389f));
+            yield return Shot("58_palmkernoelspeicher", Wd(372f, 1.7f, 222f), Wd(407f, 8f, 246f));
+            yield return Shot("58b_palmkernoelspeicher_aerial", Wd(340f, 45f, 190f), Wd(407f, 5f, 246f));
+            yield return Shot("60_treptowers", new Vector3(-300f, G + 2f, 285f), new Vector3(-532f, G + 50f, 132f));
+            yield return Shot("60b_treptowers_aerial", new Vector3(-390f, G + 110f, 330f), new Vector3(-590f, G + 15f, 120f));
+            yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
+            yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
+            if (edeka != null && !float.IsNaN(edeka.floorY))
+                yield return Shot("62_edeka_entrance", edeka.P(1.5f, 1.7f, -10f), edeka.P(3.5f, 1.8f, -3.2f));
+            foreach (var shop in Shops.All)
+            {
+                if (float.IsNaN(shop.floorY)) continue;
+                string tag = shop.name.Replace(" ", "_").ToLowerInvariant();
+                yield return Shot("34_shop_" + tag + "_outside", shop.P(-3f, 1.7f, -9f), shop.P(0, 2.2f, 0));
+                yield return Shot("35_shop_" + tag + "_inside", shop.P(-shop.width / 2 + 0.8f, 1.65f, 0.8f), shop.P(shop.width / 4, 1.0f, shop.depth - 1f));
+            }
             yield return Shot("11_flat_128", h13.World(0.3f, Y5 + 1.65f, -2.2f), h13.World(-5.5f, Y5 + 0.9f, -6.4f));
             yield return Shot("12_keller_cages", h13.World(0, YK + 1.65f, 9.8f), h13.World(0, YK + 1.0f, -2f), 300f);
             yield return Shot("13_tiefgarage_doppelparker", L(62, YG + 1.8f, 28.5f), L(71.5f, YG + 2.0f, 22f), 420f);
             yield return Shot("14_ramp_einfahrt", L(20, G + 2f, 31.5f), L(-13, G - 3f, 31.5f), 420f);
+            yield return Shot("14b_ramp_side", L(4, G + 6f, 42f), L(-2, G - 2f, 31.5f), 420f);
+            yield return Shot("14c_ramp_from_below", L(-12, G - 2.2f, 31.5f), L(12, G + 1.2f, 31.5f), 420f);
             yield return Shot("15_shore_swans", L(44.6f, G + 1.7f, -23.5f), L(44.6f, G - 0.8f, -36f));
             yield return Shot("16_kim_mila_luna", L(93f, G + 1.6f, 11.5f), L(89.5f, G + 0.9f, 15.5f));
             yield return Shot("17_jetty_boat", gm.BoatPoint + new Vector3(-12, 4, 10), gm.BoatPoint);
@@ -266,6 +332,26 @@ namespace Stralau.Core
             yield return LiftTest(dir, gm);
             yield return MoveTest(dir, gm);
             yield return StoryTest(dir, gm);
+            // the end: stand on Alt-Stralau as the wave comes, let it hit (the view turns to it), then the flood screen
+            {
+                var pc = gm.Player;
+                var cc = pc.GetComponent<CharacterController>();
+                var at = Site.ToWorld(24f, 0f, 46f);
+                at.y = world.GroundAt(at.x, at.z) + 0.1f;
+                pc.enabled = false; cc.enabled = false;
+                pc.transform.position = at; Physics.SyncTransforms();
+                pc.Face(Site.Yaw); cc.enabled = true; pc.enabled = true; pc.TestInput = null;
+                SetElapsed(gm, GameManager.Duration - 6f);
+                yield return new WaitForSeconds(4.2f);
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "49_wave_coming.png"));
+                for (float w = 0; w < 8f && gm.Phase == Phase.Playing; w += Time.deltaTime) yield return null;
+                if (gm.Phase == Phase.Playing) gm.Die(Story.WaveEnd, true);
+            }
+            yield return new WaitForSecondsRealtime(2.2f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "49a_wave_end_swept.png"));
+            yield return new WaitForSecondsRealtime(5.5f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "49b_wave_end_message.png"));
+            yield return new WaitForSecondsRealtime(0.5f);
             RestartCheck = dir;
             gm.Restart();
         }
@@ -500,6 +586,83 @@ namespace Stralau.Core
             float run = Vector3.Distance(a, pc.transform.position) / 1.5f;
             log.AppendLine($"walk {walk:0.0} m/s, run {run:0.0} m/s, HUD running flag {sawRunning} -> {(run > walk * 1.4f && sawRunning ? "OK" : "FAIL")}");
 
+            // 3b) the bike from the Fahrradraum: twice the running speed along the garage aisle
+            Bike heroBike = null;
+            foreach (var bk in FindObjectsByType<Bike>(FindObjectsSortMode.None)) if (bk.Owner == (gm.PlayingMarcus ? "Marcus" : "Avgu")) heroBike = bk;
+            if (heroBike != null)
+            {
+                Place(new Vector3(-12f, YG + 0.05f, 27.6f), 90f);
+                yield return new WaitForSeconds(0.2f);
+                pc.MountBike(heroBike);
+                pc.Face(YawLocal(90f)); pc.TestInput = Vector3.forward;
+                yield return new WaitForSeconds(3f);
+                a = pc.transform.position;
+                yield return new WaitForSeconds(1.5f);
+                float ride = Vector3.Distance(a, pc.transform.position) / 1.5f;
+                pc.TestInput = null;
+                bool riding = pc.Riding;
+                pc.DismountBike();
+                yield return new WaitForSeconds(0.3f);
+                bool parked = heroBike.Rider == null;
+                log.AppendLine($"bike {ride:0.0} m/s (run {run:0.0}), riding {riding}, parked after [B] {parked} -> {(ride > run * 1.8f && riding && parked ? "OK" : "FAIL")}");
+            }
+            else log.AppendLine("bike: no bike found in the Fahrradraum -> FAIL");
+
+            // 3b) the playground: sit on a swing and swing (W), get off; go down a slide
+            {
+                PlayThing swing = null, slide = null;
+                foreach (var t in PlayThing.All)
+                {
+                    if (t.kind == PlayThing.Kind.Swing && swing == null) swing = t;
+                    if (t.kind == PlayThing.Kind.Slide && slide == null) slide = t;
+                }
+                if (swing != null)
+                {
+                    pc.enabled = false; cc.enabled = false;
+                    pc.transform.position = swing.transform.position + Vector3.down * 2.2f + swing.transform.forward * -1.2f;
+                    Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    swing.Interact();
+                    bool seated = pc.Playing == swing && pc.PlaySeated;
+                    pc.TestInput = Vector3.forward;
+                    Vector3 lo = pc.transform.position, hi = lo;
+                    for (float t = 0; t < 5f; t += Time.deltaTime) { lo = Vector3.Min(lo, pc.transform.position); hi = Vector3.Max(hi, pc.transform.position); yield return null; }
+                    pc.TestInput = null;
+                    float sway = Vector3.Distance(lo, hi);
+                    swing.Leave(pc);
+                    yield return new WaitForSeconds(0.4f);
+                    bool off = pc.Playing == null && cc.enabled && !pc.Swimming;
+                    log.AppendLine($"swing: seated {seated}, swung {sway:0.0} m, off again {off} -> {(seated && sway > 1.5f && off ? "OK" : "FAIL")}");
+                }
+                else log.AppendLine("swing: none found -> FAIL");
+                if (slide != null)
+                {
+                    slide.Interact();
+                    float t = 0;
+                    while (pc.Playing == slide && t < 6f) { t += Time.deltaTime; yield return null; }
+                    yield return new WaitForSeconds(0.3f);
+                    log.AppendLine($"slide: down and off after {t:0.0}s, standing {cc.enabled && pc.Playing == null} -> {(pc.Playing == null && t < 6f ? "OK" : "FAIL")}");
+                }
+            }
+            // 3c) football on the Sportplatz: run into the ball and it rolls away
+            if (Football.I != null)
+            {
+                var ball = Football.I.BallPosition;
+                var kickDir = (Sportplatz.ToWorld(0, 0) - Sportplatz.ToWorld(-10, 0)).normalized;
+                pc.enabled = false; cc.enabled = false;
+                pc.transform.position = ball - kickDir * 3f;
+                pc.transform.position = new Vector3(pc.transform.position.x, Sportplatz.Y + 0.05f, pc.transform.position.z);
+                Physics.SyncTransforms(); cc.enabled = true; pc.enabled = true;
+                pc.Face(Mathf.Atan2(kickDir.x, kickDir.z) * Mathf.Rad2Deg);
+                var b0 = Football.I.BallPosition;
+                pc.TestInput = Vector3.forward;
+                for (float t = 0; t < 1.6f; t += Time.deltaTime) { pc.Face(Mathf.Atan2((Football.I.BallPosition - pc.transform.position).x, (Football.I.BallPosition - pc.transform.position).z) * Mathf.Rad2Deg); yield return null; }
+                pc.TestInput = null;
+                yield return new WaitForSeconds(0.8f);
+                float moved = Vector3.Distance(b0, Football.I.BallPosition);
+                log.AppendLine($"football: ball moved {moved:0.0} m, score {Football.I.Score[0]}:{Football.I.Score[1]} -> {(moved > 1f ? "OK" : "FAIL")}");
+            }
+
             // 4) fall into the Spree off the shore path and swim back to land
             var shore = Site.ToWorld(30f, 0f, -26.9f);
             float zIn = -26.9f;
@@ -533,7 +696,7 @@ namespace Stralau.Core
                 float topY = Physics.Raycast(new Vector3(w.x, 20f, w.z), Vector3.down, out var hh, 40f, ~0, QueryTriggerInteraction.Ignore) ? hh.point.y : float.NaN;
                 log.AppendLine($"  profile z {z:0}: ground {world.GroundAt(w.x, w.z):0.00} collider {topY:0.00} ({(hh.collider ? hh.collider.name : "-")}) water {gm.Flood.LevelAt(w):0.00}");
             }
-            log.AppendLine($"Spree at site z {zIn:0.0} (swimming {swam}) -> back on land after {tt:0.0}s at site ({sp.x:0.0}, {sp.y:0.0}), climbs {pc.Climbs - climbs0}, water depth {pc.WaterDepth:0.00}, phase {gm.Phase} -> {(ok ? "OK" : "FAIL")}");
+            log.AppendLine($"Spree at site z {zIn:0.0} (swimming {swam}) -> back on land after {tt:0.0}s at site ({sp.x:0.0}, {sp.y:0.0}), climbs {pc.Climbs - climbs0} (last miss: {pc.LastClimbFail}), water depth {pc.WaterDepth:0.00}, phase {gm.Phase} -> {(ok ? "OK" : "FAIL")}");
             cam.position = pc.transform.position + Vector3.up * 1.6f;
             pc.enabled = false;
             cam.rotation = Quaternion.LookRotation((water - shore).normalized + Vector3.down * 0.25f);
