@@ -185,7 +185,7 @@ namespace Stralau.Player
             {
                 yaw += input.x * 110f * Time.deltaTime;
                 transform.rotation = Quaternion.Euler(0, yaw, 0);
-                float target = Mathf.Max(0, input.z) * Bike.RideSpeed - Mathf.Max(0, -input.z) * 2f;
+                float target = Mathf.Max(0, input.z) * Bike.Speed - Mathf.Max(0, -input.z) * 2f;
                 rideSpeed = Mathf.MoveTowards(rideSpeed, target, (target > rideSpeed ? 5f : 12f) * Time.deltaTime);
                 input = new Vector3(0, 0, rideSpeed >= 0 ? 1 : -1);
             }
@@ -411,15 +411,16 @@ namespace Stralau.Player
             b.Mount(transform);
             Bike = b;
             rideSpeed = 0;
-            gm.Toast("On the bike: twice as fast as running. A/D steer, [B] to get off.");
+            gm.Toast(b.Speed > Bike.RideSpeed * 1.5f ? $"The {b.Model}! Twice as fast as a normal bike. Hold on. A/D steer, [B] to get off."
+                : $"On the {b.Model}: twice as fast as running. A/D steer, [B] to get off.");
             // your partner takes the other bike if it is right there
             var c = gm.Companion;
             if (c != null && c.Bike == null && c.State == NpcState.Follow && (c.transform.position - transform.position).sqrMagnitude < 400f)
                 foreach (var other in FindObjectsByType<Bike>(FindObjectsSortMode.None))
-                    if (other != b && other.Rider == null && (other.Owner == "Marcus" || other.Owner == "Avgu") && (other.transform.position - c.transform.position).sqrMagnitude < 400f)
+                    if (other != b && other.Rider == null && (other.Owner == "Marcus" || other.Owner == "Avgu" || other.Owner == "Radladen") && (other.transform.position - c.transform.position).sqrMagnitude < 400f)
                     {
                         c.Ride(other);
-                        gm.Toast($"{gm.CompanionName} takes the other bike.");
+                        gm.Toast(other.Owner == "Radladen" ? $"{gm.CompanionName} takes the {other.Model}." : $"{gm.CompanionName} takes the other bike.");
                         break;
                     }
         }

@@ -7,12 +7,14 @@ namespace Stralau.World
     public class WorldBuilder
     {
         public WorldData Data { get; private set; }
+        public static WorldBuilder Current { get; private set; }       // for the map view
         public Terrain Terrain { get; private set; }
         readonly Transform root;
 
         public WorldBuilder(Transform root)
         {
             this.root = root;
+            Current = this;
         }
 
         public void Build()

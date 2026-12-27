@@ -180,7 +180,7 @@ namespace Stralau.Characters
             Saved = true;
             transform.SetParent(boat, true);
             transform.localPosition = seat;
-            transform.localRotation = Quaternion.Euler(0, seat.x < -0.8f ? 90f : seat.x > 0.8f ? -90f : 0f, 0);
+            transform.localRotation = Quaternion.identity;      // everyone faces the bow, legs inside the hull
             Body.Sitting = true;
             Body.Swimming = false;
             Body.Talking = false;
@@ -205,7 +205,7 @@ namespace Stralau.Characters
                 Vector3 target = Trail.Behind(pp, back);
                 Vector3 to = target - transform.position;
                 float dist = to.magnitude;
-                float speed = Mathf.Clamp(dist * 2.2f, 0f, Bike != null ? Gameplay.Bike.RideSpeed * 1.08f : Body.Look.Child ? 6.5f : 6f);
+                float speed = Mathf.Clamp(dist * 2.2f, 0f, Bike != null ? Mathf.Max(Bike.Speed, player.Bike != null ? player.Bike.Speed : 0f) * 1.08f : Body.Look.Child ? 6.5f : 6f);
                 if ((transform.position - pp).sqrMagnitude < back * back * 0.7f && dist < 4f)
                 {
                     // already close to you: just stand and look, don't crowd the camera

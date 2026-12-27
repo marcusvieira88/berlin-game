@@ -508,6 +508,12 @@ namespace Stralau.World
         {
             Vector2 a = c - size / 2, b = c + size / 2;
             if (!InFootprint(a) || !InFootprint(b) || !InFootprint(new Vector2(a.x, b.y)) || !InFootprint(new Vector2(b.x, a.y))) return;
+            // keep the lift shaft clear (it was enlarged; the row-1 dining tables used to stick into it)
+            if (a.x < Lift.xMax + 0.1f && b.x > Lift.xMin - 0.1f && a.y < Lift.yMax + 0.1f && b.y > Lift.yMin - 0.1f)
+            {
+                if (c.y < Lift.center.y) { float dz = b.y - (Lift.yMin - 0.12f); a.y -= dz; b.y -= dz; }
+                else return;
+            }
             inner.Box(m, new Vector3(a.x, y0 + yOff, a.y), new Vector3(b.x, y0 + yOff + h, b.y));
         }
 

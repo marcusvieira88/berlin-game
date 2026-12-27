@@ -68,6 +68,7 @@ namespace Stralau.EditorTools
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = true;
+            ApplyIcon();
             AssetDatabase.SaveAssets();
             Debug.Log("[Stralau] project setup complete");
         }
@@ -105,9 +106,33 @@ namespace Stralau.EditorTools
             }
         }
 
+        /// <summary>App icon (Dock, Finder, Cmd-Tab): Assets/Icons/icon.png, generated (dusk skyline, the wave, the 30).</summary>
+        static void ApplyIcon()
+        {
+            const string iconPath = "Assets/Icons/icon.png";
+            AssetDatabase.ImportAsset(iconPath, ImportAssetOptions.ForceUpdate);
+            if (AssetImporter.GetAtPath(iconPath) is TextureImporter ti)
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.maxTextureSize = 1024;
+                ti.SaveAndReimport();
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(iconPath);
+            if (icon != null)
+            {
+                PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+                PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Standalone,
+                    System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(icon, PlayerSettings.GetIconSizes(UnityEditor.Build.NamedBuildTarget.Standalone, IconKind.Any).Length)), IconKind.Any);
+            }
+        }
+
         [MenuItem("Stralau/Build macOS")]
         public static void BuildMac()
         {
+            ApplyIcon();
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

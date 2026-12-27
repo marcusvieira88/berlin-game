@@ -53,7 +53,7 @@ arrives.
 | **Walk into the EDEKA (with Schäfer's)** | **Kap Frida, inside** |
 | ![](Docs/screenshots/34_shop_edeka_outside.jpg) | ![](Docs/screenshots/35_shop_kap_frida_inside.jpg) |
 | **Caroline-Tübbecke-Ufer** | **Lina and Jamal** |
-| ![](Docs/screenshots/40_street_caroline-tuebbecke-ufer.jpg) | ![](Docs/screenshots/37_lina_jamal_flags.jpg) |
+| ![](Docs/screenshots/40_street_caroline-tuebbecke-ufer.jpg) | ![](Docs/screenshots/37_lina_jamal.jpg) |
 | **The Fahrradraum in the Tiefgarage** | **Herr Wolff is staying** |
 | ![](Docs/screenshots/36_fahrradraum.jpg) | ![](Docs/screenshots/38_herr_wolff_bench.jpg) |
 
@@ -82,6 +82,12 @@ arrives.
 | ![](Docs/screenshots/68_insel_cafe_people.jpg) | ![](Docs/screenshots/69_edeka_cashiers.jpg) |
 | **Tall ball-stop fences at the Sportplatz** | **Thalia-Grundschule** |
 | ![](Docs/screenshots/64b_sportplatz_fence.jpg) | ![](Docs/screenshots/64c_thalia_school.jpg) |
+| **Radladen., Glasbläserallee 21** | **Inside: take any bike, Jörg won't charge** |
+| ![](Docs/screenshots/71_radladen_outside.jpg) | ![](Docs/screenshots/71b_radladen_inside.jpg) |
+| **Twelve different bikes** | **VOLTSTROM X9: twice as fast** |
+| ![](Docs/screenshots/71c_radladen_bikes.jpg) | ![](Docs/screenshots/71d_radladen_flagship.jpg) |
+| **Escaping in the SPREEPERLE** | **The map (M)** |
+| ![](Docs/screenshots/70_boat_escape_helm.jpg) | ![](Docs/screenshots/73_map.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -112,9 +118,10 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E | use / open / read / talk |
 | 1–9 | choose an answer in a conversation |
 | F | phone flashlight |
-| Esc | pause: resume, **restart** (R) or change the graphics (G: Low / Medium / High) |
+| Esc | pause: resume, **restart** (R), the **map** or change the graphics (G: Low / Medium / High) |
+| M | map of the peninsula: streets, buildings, shops and places, with you on it. Scroll to zoom, drag to move |
 | F9 | debug: fast-forward time ×15 |
-| E on a bike (Fahrradraum, Tiefgarage) | ride it: W pedal, A/D steer, about twice your running speed |
+| E on a bike (Fahrradraum, Tiefgarage, Radladen.) | ride it: W pedal, A/D steer, about twice your running speed. The VOLTSTROM X9 e-bike in the Radladen. is twice as fast again |
 | B | get off the bike |
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
@@ -146,8 +153,8 @@ if Frau Schulz is with you), the Okafor family in 206 (Chidi, Lena, Emma, Noah),
 for his run and Hanna the student on a bench by the Spree, Kim and Mila (and Luna the golden retriever) outside no. 15,
 Opa Günter and Oma Ilse at the shore, who need some convincing, and Pfarrerin Lenz, who rings the storm
 bell at the Dorfkirche (follow the bell to the east end). She married Günter and Ilse in 1969: bring her
-along and they listen. Outside the EDEKA, **Lina** (club outfit, Free Palestine flag) and **Jamal**
-come along if you ask. The old people speak English mixed with German.
+along and they listen. Outside the EDEKA, **Lina** and **Jamal**, who left home last night for Berghain and came out to
+Stralau for the sunrise, are now trapped on the peninsula. They come along if you ask. The old people speak English mixed with German.
 
 **Not everyone wants to be saved.** Herr Wolff on his bench by the Spree, Klaus and Ingrid outside
 Kap Frida, Herr Petzold with his fishing rod and Maja doing yoga stay where they are and watch the sky.
@@ -232,6 +239,15 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Stralau, Palmkernzeile), Karl-Marx-Erinnerungsstätte, FluxAhoi Segelschule, the Tempo 90 pitches
   and more. Cafés get a sign, awning, tables and a chalkboard; kitas a fence and sandpit;
   playgrounds swings, slides, climbing frames and seesaws; memorials a plaque.
+* **Courtyard blocks** (`Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
+  (blocks with an inner courtyard, such as Glasbläserallee 21–25 with the Radladen., the blocks on the
+  north shore of the Rummelsburger Bucht, The Fizz and the Archenhold-Sternwarte) were missing from the
+  first import. The script reads `Tools/osm/building_relations.json`, cuts each ring with a courtyard
+  into simple pieces and adds them to `world.json`; each piece gets a facade in `facades.json`.
+* **Radladen.** (`World/Shops.cs`, `Gameplay/Bike.cs`): a large bike shop on the ground floor of
+  Glasbläserallee 21. Owner Jörg Lindemann gives every bike away: the wave is coming anyway. Twelve
+  styles (city, road, mountain, e-bike, cargo, fat, BMX, folding, Dutch, gravel, kids and the
+  VOLTSTROM X9 flagship on a lit podium, which runs at twice the normal bike's speed).
 * **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
   surrounds the three houses on top of the shared garage. Paved paths lead to the doors and the garage
   driveways. There are clipped hedges, small round-crowned trees and shrubs, and a low (1 m) anthracite
@@ -349,12 +365,12 @@ Assets/Scripts/
   Gameplay/Football.cs       the ball, the kids' match, goals and score
   Gameplay/PlayThing.cs      swings, slides, seesaws, spring rockers, climbing frames you can use
   UI/WaveEnd.cs              the underwater end screen
-  World/Shops.cs             walk-in Kap Frida, Insel Cafe and EDEKA cut into their buildings
+  World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA and the Radladen. cut into their buildings
   Gameplay/SBahn.cs          S-Bahn trains with announcements
-  Gameplay/Bike.cs           rideable bikes in the Fahrradraum
+  Gameplay/Bike.cs           rideable bikes in twelve styles, each with its own speed
   Gameplay/DrivableBus.cs    get into a parked bus and drive it, with passengers
   World/FenceColliders.cs    jumpable collision for low fences
-  Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau, protest flags
+  Gameplay/StreetPeople.cs   runners fleeing down Alt-Stralau
   Gameplay/Cast.cs           who lives where, their dialogue, story props, open/locked doors
   World/MeshBuilder.cs       combined procedural meshes
   World/Mats.cs              procedural materials/textures
@@ -366,7 +382,10 @@ Assets/Scripts/
   Gameplay/Story.cs          all narrative text
   Player/PlayerController.cs third/first person, wading, swimming, breath, stamina, flashlight
   UI/Hud.cs                  HUD and screens (IMGUI)
+  UI/MapView.cs              the peninsula map (M or pause menu): streets, buildings, shops, places
+Assets/Icons/icon.png        app icon (set by ProjectSetup)
 Tools/osm_to_unity.py        OSM → Unity data pipeline
+Tools/osm_relations.py       adds OSM building relations (courtyard blocks) to world.json
 ```
 
 ### Automated check

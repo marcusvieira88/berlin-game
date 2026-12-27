@@ -319,34 +319,33 @@ namespace Stralau.Gameplay
             maja.Options.Add(new DialogueOption("You'll drown if you stay here!", () =>
                 "Then I will go calmly. I've been running my whole life. Not today. Namaste, and good luck.", null, null, true));
 
-            // ---- Lina and Jamal: straight out of the club Renate, on their way to the demo, flags and all
-            var renate = Shops.Find("EDEKA");
-            Vector3 rp = renate != null && !float.IsNaN(renate.floorY) ? renate.P(-8f, 0, -7f) : L(-220f, 0, 230f);
-            var lina = PersonW("Lina", "Lina, 27 · still dressed for the club", new Look
+            // ---- Lina and Jamal: left home last night for Berghain, queued, danced till morning, and took the S-Bahn
+            // out to Stralau to watch the sunrise. Now the bridge is gone and they are stuck on the peninsula.
+            var meet = Shops.Find("EDEKA");
+            Vector3 rp = meet != null && !float.IsNaN(meet.floorY) ? meet.P(-8f, 0, -7f) : L(-220f, 0, 230f);
+            var lina = PersonW("Lina", "Lina, 27 · on her way back from Berghain", new Look
             {
                 Height = 1.7f, Build = 0.88f, Skin = new Color(0.93f, 0.8f, 0.72f), Hair = Hair.Long, HairColor = new Color(0.08f, 0.07f, 0.07f),
                 Top = new Color(0.06f, 0.06f, 0.07f), Pants = new Color(0.05f, 0.05f, 0.06f), Shoes = new Color(0.05f, 0.05f, 0.05f), ChunkyShoes = true,
                 SunglassesOnHead = true, Chain = new Color(0.8f, 0.8f, 0.82f), Earrings = true, Bag = new Color(0.1f, 0.1f, 0.1f),
             }, rp, Site.Yaw, true);
-            var jamal = PersonW("Jamal", "Jamal, 31 · on his way to the demo", new Look
+            var jamal = PersonW("Jamal", "Jamal, 31 · on his way back from Berghain", new Look
             {
                 Height = 1.8f, Build = 1.0f, Skin = new Color(0.72f, 0.55f, 0.42f), Hair = Hair.Curly, HairColor = new Color(0.07f, 0.06f, 0.05f), Beard = true,
                 BeardColor = new Color(0.07f, 0.06f, 0.05f),
-                Top = new Color(0.05f, 0.05f, 0.06f), ShortSleeves = true, Oversized = true, FrontText = "FREE\nPALESTINE", FrontTextSize = 0.012f, PrintColor = Color.white,
+                Top = new Color(0.05f, 0.05f, 0.06f), ShortSleeves = true, Oversized = true,
                 Pants = new Color(0.08f, 0.08f, 0.09f), Baggy = true, Shoes = new Color(0.95f, 0.95f, 0.93f), ChunkyShoes = true, Chain = new Color(0.8f, 0.8f, 0.82f),
             }, rp + new Vector3(1.1f, 0, 0.4f), Site.Yaw + 20f, true);
-            Flags.Palestine(lina.Body.ArmR);
-            Flags.Palestine(jamal.Body.ArmR);
             lina.Group = jamal.Group = new List<Npc> { lina, jamal };
-            lina.Greeting = () => lina.State == NpcState.Follow ? "Right behind you. Flag up, so the boats see us." :
-                "We came straight out of Renate, danced all night, and now the whole city is... wait. Is that a siren? Is this real?";
-            lina.Options.Add(new DialogueOption("It's real. The bridge is gone. Come with us to the boat.", () =>
-                "A boat. Okay. Okay! Jamal, roll up the flag. No, keep it up, so they can see us from the water.", () => lina.Follow(), () => lina.State == NpcState.Idle));
+            lina.Greeting = () => lina.State == NpcState.Follow ? "Right behind you. Don't lose us." :
+                "We left home at eleven last night for Berghain. Two hours in the queue, ten hours inside, and then we came out here to see the sunrise over the water. Now the bridge is... gone? How do we get home?";
+            lina.Options.Add(new DialogueOption("The bridge is gone. Come with us to the boat.", () =>
+                "A boat. Okay. Okay! Jamal, wake up, we're leaving.", () => lina.Follow(), () => lina.State == NpcState.Idle));
             FollowOptions(lina);
             jamal.Greeting = () => jamal.State == NpcState.Follow ? "We're with you." :
-                "We were heading to the demo at Oranienplatz. Free Palestine, always. But now... is it true about the water?";
-            jamal.Options.Add(new DialogueOption("What's the flag for?", () =>
-                "My grandparents were from Jaffa. Wherever I go, it comes with me. Today too.", null, null, true));
+                "I've been awake for twenty-six hours and my ears are still ringing. Someone said the peninsula is cut off. Is it true about the water?";
+            jamal.Options.Add(new DialogueOption("How did you end up here?", () =>
+                "After the club we took the Ringbahn to Ostkreuz and walked out here for the river. Best idea of the night, I said. Lina will never let me forget it.", null, null, true));
             jamal.Options.Add(new DialogueOption("Come with us, there is a boat.", () =>
                 "Then let's go. Lina, yalla!", () => jamal.Follow(), () => jamal.State == NpcState.Idle));
             FollowOptions(jamal);
@@ -512,12 +511,25 @@ namespace Stralau.Gameplay
                     Top = new Color(0.32f, 0.28f, 0.22f), Plaid = new Color(0.45f, 0.38f, 0.3f), Under = new Color(0.9f, 0.88f, 0.82f), Pants = new Color(0.28f, 0.26f, 0.24f),
                 }, -w + 1.6f, D * 0.45f - 0.62f, false, true);
                 // the newspaper, held open in front of him
+                // the newspaper, held open with both hands in front of his chest (parented to the torso, so it stays in his hands)
+                albrecht.Body.Reading = true;
                 var paper = new MeshBuilder();
                 var sheet = Mats.Colored(new Color(0.9f, 0.88f, 0.82f), 0.05f);
-                paper.Box(sheet, new Vector3(-0.28f, 0.8f, 0.32f), new Vector3(0.28f, 1.14f, 0.335f));
-                paper.Box(Mats.Colored(new Color(0.25f, 0.25f, 0.25f), 0.05f), new Vector3(-0.25f, 1.04f, 0.336f), new Vector3(0.25f, 1.1f, 0.34f));
-                var pg = paper.Build("Newspaper", albrecht.transform, false);
-                pg.transform.localPosition = Vector3.zero; pg.transform.localRotation = Quaternion.Euler(-12f, 0, 0);
+                var ink = Mats.Colored(new Color(0.25f, 0.25f, 0.25f), 0.05f);
+                // two open pages with a slight fold in the middle, headline band and text columns
+                paper.Box(sheet, new Vector3(-0.27f, -0.17f, -0.004f), new Vector3(0f, 0.17f, 0.004f));
+                paper.Box(sheet, new Vector3(0f, -0.17f, -0.004f), new Vector3(0.27f, 0.17f, 0.004f));
+                var print = Mats.Colored(new Color(0.55f, 0.55f, 0.53f), 0.05f);
+                foreach (float f in new[] { -1f, 1f })   // print on both sides: front page outward, inner pages to him
+                {
+                    paper.Box(ink, new Vector3(-0.25f, 0.1f, f * 0.0055f - 0.0015f), new Vector3(0.25f, 0.14f, f * 0.0055f + 0.0015f));
+                    for (int c = 0; c < 4; c++)
+                        paper.Box(print, new Vector3(-0.24f + c * 0.125f, -0.14f, f * 0.005f - 0.001f), new Vector3(-0.14f + c * 0.125f, 0.07f, f * 0.005f + 0.001f));
+                }
+                var pg = paper.Build("Newspaper", albrecht.Body.Body, false);
+                // body space: hands end up about 0.38 m above the hip pivot and 0.6 m forward
+                pg.transform.localPosition = new Vector3(0f, 0.4f, 0.6f);
+                pg.transform.localRotation = Quaternion.Euler(-20f, 0, 0);   // top tilted towards him
                 albrecht.Greeting = () => "Hm? ...Ah. Sit, sit, but quietly. The Morgenpost says the water is coming. The Morgenpost has said many things in ninety years.";
                 albrecht.Options.Add(new DialogueOption("Herr Albrecht, please, come with us. The flood will reach the café.", () =>
                     "I painted this river for seventy years. Every grey, every green it has. Today it brings me a colour I have never seen. I would like to stay and look. Go on, young man.", null, null, true));
@@ -557,6 +569,27 @@ namespace Stralau.Gameplay
                 hoffmann.Greeting = () => "Don't distract her, she's counting the till. We close at ten. Not one minute before.";
                 hoffmann.Options.Add(new DialogueOption("Please, there's a boat. Come with us.", () =>
                     "A boat? I get seasick on the Spreedampfer. Nee, we stay. Somebody has to keep order here, or they all walk out without paying.", null, null, true));
+            }
+
+            // ---- Radladen.: the owner gives every bike away, there is no tomorrow to sell them
+            var rad = Shops.Find("Radladen.");
+            if (rad != null && !float.IsNaN(rad.floorY))
+            {
+                float w = rad.width / 2, D = rad.depth;
+                var joerg = ShopNpc(rad, "Jörg", "Jörg Lindemann, 61 · owns the bike shop · staying", new Look
+                {
+                    Height = 1.84f, Build = 1.05f, Skin = new Color(0.9f, 0.74f, 0.64f), Hair = Hair.Short, HairColor = new Color(0.62f, 0.6f, 0.56f),
+                    Beard = true, BeardColor = new Color(0.6f, 0.58f, 0.55f), Glasses = true,
+                    Top = new Color(0.2f, 0.22f, 0.25f), Apron = true, ApronColor = new Color(0.12f, 0.12f, 0.13f), Pants = new Color(0.2f, 0.25f, 0.35f),
+                    Shoes = new Color(0.25f, 0.2f, 0.15f),
+                }, -w + 2.8f, D - 0.75f, true, false);
+                joerg.Greeting = () => "Moin! Na, looking for a bike? Take one. Any one. Free. Who is going to pay for them tomorrow, the Spree?";
+                joerg.Options.Add(new DialogueOption("Really? For free?", () =>
+                    "Look out the window. In half an hour this shop is an aquarium. I'd rather watch my bikes ride away than rust under the water. Take one for your friend too. And a helmet, ja?", null, null, true));
+                joerg.Options.Add(new DialogueOption("Which one is the fastest?", () =>
+                    $"The {Shops.FlagshipModel}, there on the podium. Carbon, two batteries, motor unlocked: twice as fast as any normal bike. Not street legal, not even close. Today nobody is checking.", null, null, true));
+                joerg.Options.Add(new DialogueOption("Come with us, there's a boat.", () =>
+                    "Thirty years I fix bikes on this island. Every chain, every puncture on Stralau went through these hands. I stay with my shop. Somebody has to switch off the lights. Now ride, ride!", null, null, true));
             }
         }
 

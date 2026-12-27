@@ -12,6 +12,7 @@ namespace Stralau.Gameplay
         public Transform Seat;
         public bool Driving { get; private set; }
         float speed, yawVel;
+        public float? TestThrottle, TestSteer;          // capture tests drive the boat without a keyboard
         AudioSource engine;
         WorldBuilder world;
         Vector3 rescue;
@@ -23,6 +24,9 @@ namespace Stralau.Gameplay
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             var b = go.AddComponent<Boat>();
+            // it moves every frame: a kinematic body, so PhysX doesn't rebuild a 'static' mesh collider each frame (stutter)
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None;
             b.BoatName = name;
             b.IsEscapeBoat = escape;
             b.world = world;
@@ -36,7 +40,40 @@ namespace Stralau.Gameplay
             mb.Box(Mats.HullWhite, new Vector3(-B * 0.36f, 2.2f, -0.6f), new Vector3(B * 0.36f, 2.3f, 1.45f));
             // seats & console
             mb.Box(Mats.Fabric(new Color(0.2f, 0.25f, 0.3f)), new Vector3(-0.5f, 0.6f, -1.6f), new Vector3(0.5f, 1.0f, -0.9f));
-            mb.Box(Mats.Wood, new Vector3(-B * 0.42f, 0.55f, -L * 0.45f), new Vector3(B * 0.42f, 0.6f, 0.9f));
+            // teak deck a few cm above the hull top (sharing the hull's top plane made the two flicker), white gunwales
+            // along both sides and the stern, a steel rail round the bow
+            mb.Box(Mats.Wood, new Vector3(-B * 0.42f, 0.6f, -L * 0.45f), new Vector3(B * 0.42f, 0.64f, L * 0.15f));
+            float hb = B * 0.5f, bowZ = L * 0.15f;
+            mb.Box(Mats.HullWhite, new Vector3(-hb, 0.6f, -L * 0.5f), new Vector3(-hb + 0.09f, 0.95f, bowZ));
+            mb.Box(Mats.HullWhite, new Vector3(hb - 0.09f, 0.6f, -L * 0.5f), new Vector3(hb, 0.95f, bowZ));
+            mb.Box(Mats.HullWhite, new Vector3(-hb, 0.6f, -L * 0.5f), new Vector3(hb, 0.95f, -L * 0.5f + 0.09f));
+            mb.Box(Mats.HullWhite, new Vector3(-hb, 0.95f, -L * 0.5f), new Vector3(-hb + 0.14f, 0.98f, bowZ));       // capping
+            mb.Box(Mats.HullWhite, new Vector3(hb - 0.14f, 0.98f - 0.03f, -L * 0.5f), new Vector3(hb, 0.98f, bowZ));
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                mb.Wall(Mats.Metal, new Vector2(sx * (hb - 0.05f), bowZ), new Vector2(0, L * 0.5f - 0.15f), 1.05f, 1.09f, 0.04f);
+                for (int k = 0; k <= 3; k++)
+                {
+                    var q = Vector2.Lerp(new Vector2(sx * (hb - 0.05f), bowZ), new Vector2(0, L * 0.5f - 0.15f), k / 3f);
+                    float y0 = Mathf.Lerp(0.6f, 0.75f, k / 3f);
+                    mb.Box(Mats.Metal, new Vector3(q.x - 0.02f, y0, q.y - 0.02f), new Vector3(q.x + 0.02f, 1.08f, q.y + 0.02f));
+                }
+            }
+            if (escape)
+            {
+                // cushioned benches for the passengers (tops at 0.98 m): a row behind the helm, beside the helm,
+                // ledges along the cabin and a pad on the bow
+                var cushion = Mats.Fabric(new Color(0.85f, 0.83f, 0.78f));
+                mb.Box(cushion, new Vector3(-1.15f, 0.64f, -2.75f), new Vector3(1.15f, 0.98f, -2.3f));
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    mb.Box(cushion, new Vector3(sx > 0 ? 0.7f : -1.2f, 0.64f, -1.5f), new Vector3(sx > 0 ? 1.2f : -0.7f, 0.98f, -1.1f));
+                    mb.Box(cushion, new Vector3(sx > 0 ? 0.97f : -1.26f, 0.64f, -0.5f), new Vector3(sx > 0 ? 1.26f : -0.97f, 0.98f, 1.0f));
+                }
+                mb.Box(cushion, new Vector3(-0.32f, 0.64f, 1.5f), new Vector3(0.32f, 0.98f, 2.65f));
+            }
+            // stern bench across the back
+            mb.Box(Mats.Fabric(new Color(0.2f, 0.25f, 0.3f)), new Vector3(-hb + 0.1f, 0.64f, -L * 0.5f + 0.1f), new Vector3(hb - 0.1f, 1.0f, -L * 0.5f + 0.55f));
             // outboard motor
             mb.Box(Mats.Black, new Vector3(-0.3f, 0.3f, -L * 0.5f - 0.6f), new Vector3(0.3f, 1.3f, -L * 0.5f));
             var hull = mb.Build("Hull", go.transform, true);
@@ -100,16 +137,21 @@ namespace Stralau.Gameplay
             return textMat;
         }
 
-        /// <summary>Places on deck for passengers (boat-local).</summary>
+        /// <summary>
+        /// Places on deck for passengers (boat-local), all inside the hull and facing forward: the stern bench, a row
+        /// on the deck behind the helm, beside the helm, along the cabin and two on the bow's centre line.
+        /// </summary>
         public List<Vector3> PassengerSeats()
         {
             var seats = new List<Vector3>();
-            foreach (var z in new[] { 2.6f, 1.9f })
-                foreach (var x in new[] { -0.6f, 0f, 0.6f }) seats.Add(new Vector3(x, 0.6f, z));
-            foreach (var z in new[] { 0.9f, -0.1f })
-                foreach (var x in new[] { -1.15f, 1.15f }) seats.Add(new Vector3(x, 0.6f, z));
-            foreach (var z in new[] { -2.3f, -3.1f })
-                foreach (var x in new[] { -1.0f, -0.35f, 0.35f, 1.0f }) seats.Add(new Vector3(x, 0.6f, z));
+            float sternZ = -3.8f + 0.35f;                                   // escape boat: L 7.6
+            foreach (var x in new[] { -0.85f, -0.28f, 0.28f, 0.85f }) seats.Add(new Vector3(x, 0.5f, sternZ));   // on the stern bench (hips 0.5 m above the root)
+            foreach (var x in new[] { -0.85f, -0.28f, 0.28f, 0.85f }) seats.Add(new Vector3(x, 0.48f, -2.5f));
+            foreach (var x in new[] { -0.95f, 0.95f }) seats.Add(new Vector3(x, 0.48f, -1.3f));
+            foreach (var z in new[] { -0.25f, 0.75f })
+                foreach (var x in new[] { -1.12f, 1.12f }) seats.Add(new Vector3(x, 0.48f, z));
+            seats.Add(new Vector3(0f, 0.48f, 1.75f));
+            seats.Add(new Vector3(0f, 0.48f, 2.4f));
             return seats;
         }
 
@@ -155,8 +197,8 @@ namespace Stralau.Gameplay
             if (gm.Phase != Phase.Playing) { speed = Mathf.MoveTowards(speed, 0, 5 * Time.deltaTime); }
             else
             {
-                float throttle = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 0.5f : 0f);
-                float steer = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+                float throttle = TestThrottle ?? (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 0.5f : 0f);
+                float steer = TestSteer ?? (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
                 speed = Mathf.MoveTowards(speed, throttle * 21f, (throttle != 0 ? 6f : 3f) * Time.deltaTime);
                 yawVel = Mathf.Lerp(yawVel, steer * Mathf.Lerp(25f, 55f, Mathf.Abs(speed) / 21f) * Mathf.Sign(speed + 0.01f), 4f * Time.deltaTime);
             }

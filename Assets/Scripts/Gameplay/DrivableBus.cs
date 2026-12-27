@@ -28,6 +28,8 @@ namespace Stralau.Gameplay
         public static DrivableBus Attach(GameObject go, string line, float length, float width)
         {
             var b = go.AddComponent<DrivableBus>();
+            var rb = go.AddComponent<Rigidbody>();      // moved when driven: kinematic, not a static collider
+            rb.isKinematic = true;
             b.Line = line; b.L = length; b.W = width;
             var s = new GameObject("Driver seat");
             s.transform.SetParent(go.transform, false);

@@ -52,6 +52,7 @@ namespace Stralau.Characters
         public Look Look;
         public float Speed;                 // set by the owner (m/s), drives the walk cycle
         public bool Talking, Sitting, Swimming, Riding;
+        public bool Reading;                // seated, holding a newspaper open in front of the chest with both hands
         public Transform LookTarget;
         float phase, nod;
         Vector3 lastPos;
@@ -190,8 +191,10 @@ namespace Stralau.Characters
                 if (!string.IsNullOrEmpty(L.BackText))
                     Gameplay.Boat.AddLabel(Body, L.BackText, new Vector3(0, string.IsNullOrEmpty(L.BackName) ? 0.36f : 0.3f, -fz), Quaternion.identity, L.BackTextSize, L.PrintColor);
             }
+            // trapezius: the shirt rises from the shoulders into the base of the neck, so the neck doesn't stand on a flat top
+            Part(Body, PrimitiveType.Sphere, new Vector3(0, 0.545f, -0.005f), new Vector3(chest.x * (L.Oversized ? 0.78f : 0.7f), 0.11f, chest.z * 0.82f), L.Plaid.HasValue ? top : top, "trapezius");
             if (L.Collar.HasValue)
-                Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.6f, 0), new Vector3(0.17f, 0.02f, 0.15f), Mats.Colored(L.Collar.Value, 0.15f), "collar");
+                Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.583f, 0.004f), new Vector3(woman ? 0.135f : 0.15f, 0.014f, woman ? 0.125f : 0.14f), Mats.Colored(L.Collar.Value, 0.15f), "collar");
             if (L.Chain.HasValue)
             {
                 var gold = Mats.Colored(L.Chain.Value, 0.75f);
@@ -207,10 +210,12 @@ namespace Stralau.Characters
                 Part(Body, PrimitiveType.Cube, new Vector3(0.21f, 0.02f, 0.06f), new Vector3(0.07f, 0.15f, 0.2f), bag, "bag");
                 Part(Body, PrimitiveType.Cube, new Vector3(0, 0.33f, 0.125f), new Vector3(0.03f, 0.62f, 0.01f), bag, "strap", new Vector3(0, 0, -38f));
             }
-            Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.62f, 0), new Vector3(woman ? 0.085f : 0.1f, 0.06f, 0.095f), skin, "neck");
+            // neck: short and solid, slightly forward, tapering into the jaw
+            Part(Body, PrimitiveType.Cylinder, new Vector3(0, 0.6f, 0.008f), new Vector3(woman ? 0.098f : 0.118f, 0.05f, woman ? 0.1f : 0.115f), skin, "neck");
+            Part(Body, PrimitiveType.Sphere, new Vector3(0, 0.638f, 0.012f), new Vector3(woman ? 0.1f : 0.12f, 0.05f, woman ? 0.1f : 0.115f), skin, "neckTop");
 
             // head: skull, jaw and chin, ears, eyes with white, iris and pupil, brows, nose, lips
-            Head = Pivot(Body, new Vector3(0, 0.66f, 0), "Head");
+            Head = Pivot(Body, new Vector3(0, 0.645f, 0), "Head");
             var hp = Pivot(Head, Vector3.zero, "HeadScale");
             hp.localScale = Vector3.one * headScale;
             Part(hp, PrimitiveType.Sphere, new Vector3(0, 0.135f, -0.005f), new Vector3(0.2f, 0.24f, 0.225f), skin, "skull");
@@ -270,8 +275,14 @@ namespace Stralau.Characters
             if (L.Cap) Part(hp, PrimitiveType.Cube, new Vector3(0, 0.23f, 0.07f), new Vector3(0.2f, 0.03f, 0.22f), Mats.Colored(L.Top * 0.7f, 0.2f), "cap");
             if (L.SunglassesOnHead)
             {
-                Part(hp, PrimitiveType.Cube, new Vector3(-0.05f, 0.27f, 0.07f), new Vector3(0.07f, 0.035f, 0.05f), black, "shades", new Vector3(-35, 0, 0));
-                Part(hp, PrimitiveType.Cube, new Vector3(0.05f, 0.27f, 0.07f), new Vector3(0.07f, 0.035f, 0.05f), black, "shades", new Vector3(-35, 0, 0));
+                // pushed up onto the hair: thin lenses lying back on the crown, a bridge, the arms running back over the ears
+                var lens = Mats.Colored(new Color(0.05f, 0.05f, 0.06f), 0.85f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    Part(hp, PrimitiveType.Cube, new Vector3(sx * 0.047f, 0.265f, 0.079f), new Vector3(0.072f, 0.01f, 0.05f), lens, "shades", new Vector3(-22f, 0, sx * -6f));
+                    Part(hp, PrimitiveType.Cube, new Vector3(sx * 0.103f, 0.245f, -0.005f), new Vector3(0.008f, 0.008f, 0.13f), black, "shadesArm", new Vector3(-12f, 0, 0));
+                }
+                Part(hp, PrimitiveType.Cube, new Vector3(0, 0.27f, 0.09f), new Vector3(0.025f, 0.008f, 0.01f), black, "shadesBridge", new Vector3(-22f, 0, 0));
             }
             if (L.Glasses)
             {
@@ -423,7 +434,13 @@ namespace Stralau.Characters
                 Body.localPosition = new Vector3(0, 0.5f, 0);
                 LegL.localRotation = LegR.localRotation = Quaternion.Euler(-85f, 0, 0);
                 SetKnees(85f, 85f);
-                ArmL.localRotation = ArmR.localRotation = Quaternion.Euler(-25f, 0, 0);
+                if (Reading)
+                {
+                    // both arms forward and a little inward: the hands hold the paper's sides at chest height
+                    ArmL.localRotation = Quaternion.Euler(-72f, 0, 9f);
+                    ArmR.localRotation = Quaternion.Euler(-72f, 0, -9f);
+                }
+                else ArmL.localRotation = ArmR.localRotation = Quaternion.Euler(-25f, 0, 0);
             }
             else if (Swimming)
             {

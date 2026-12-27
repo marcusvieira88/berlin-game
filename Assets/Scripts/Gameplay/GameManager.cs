@@ -114,7 +114,8 @@ namespace Stralau.Gameplay
             if (Talking != null && Talking.Body != null && Player != null && Vector3.Distance(Talking.transform.position, Player.transform.position) > 6f) EndDialogue();
             if (KeypadOpen) { KeypadInput(); return; }
             if (Talking != null) DialogueInput();
-            else if (Input.GetKeyDown(KeyCode.Escape) && !Unattended) Paused = !Paused;
+            else if (Input.GetKeyDown(KeyCode.Escape) && !Unattended) { if (UI.MapView.Open) UI.MapView.Toggle(this); else Paused = !Paused; }
+            else if (Input.GetKeyDown(KeyCode.M) && !Unattended) { if (Paused && !UI.MapView.Open) UI.MapView.Open = true; else UI.MapView.Toggle(this); }
             if (Input.GetKeyDown(KeyCode.F9)) TimeScale = TimeScale > 1f ? 1f : 15f;
             if (Paused) { if (Input.GetKeyDown(KeyCode.R)) Restart(); if (Input.GetKeyDown(KeyCode.G)) Performance.Cycle(); return; }
 

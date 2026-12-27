@@ -127,38 +127,4 @@ namespace Stralau.Gameplay
             return route;
         }
     }
-
-    /// <summary>A flag on a pole, carried in the right hand.</summary>
-    public static class Flags
-    {
-        public static void Palestine(Transform hand)
-        {
-            var mb = new MeshBuilder();
-            var pole = Mats.Colored(new Color(0.55f, 0.42f, 0.28f), 0.3f);
-            mb.Box(pole, new Vector3(-0.015f, -0.1f, -0.015f), new Vector3(0.015f, 1.75f, 0.015f));
-            float x0 = 0.02f, x1 = 0.92f, top = 1.72f, h = 0.6f;
-            Color[] stripes = { new Color(0.05f, 0.05f, 0.05f), new Color(0.96f, 0.96f, 0.95f), new Color(0.0f, 0.48f, 0.24f) };
-            for (int i = 0; i < 3; i++)
-            {
-                var m = Mats.Colored(stripes[i], 0.1f);
-                float y1 = top - i * h / 3, y0 = y1 - h / 3;
-                Quad2(mb, m, new Vector3(x0, y0, 0), new Vector3(x0, y1, 0), new Vector3(x1, y1, 0), new Vector3(x1, y0, 0));
-            }
-            var red = Mats.Colored(new Color(0.82f, 0.07f, 0.1f), 0.1f);
-            Vector3 t0 = new Vector3(x0, top, 0.002f), t1 = new Vector3(x0, top - h, 0.002f), t2 = new Vector3(x0 + 0.32f, top - h / 2, 0.002f);
-            mb.Triangle(red, t0, t2, t1, Vector2.zero, Vector2.zero, Vector2.zero);
-            Vector3 b0 = t0 - new Vector3(0, 0, 0.004f), b1 = t1 - new Vector3(0, 0, 0.004f), b2 = t2 - new Vector3(0, 0, 0.004f);
-            mb.Triangle(red, b0, b1, b2, Vector2.zero, Vector2.zero, Vector2.zero);
-            var go = mb.Build("Flag", hand, false);
-            go.transform.localPosition = new Vector3(0, -0.62f, 0.06f);
-            go.transform.localRotation = Quaternion.Euler(0, 90f, 0);
-        }
-
-        static void Quad2(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-        {
-            mb.Quad(m, a, b, c, d);
-            Vector3 o = new Vector3(0, 0, -0.002f);
-            mb.Quad(m, d + o, c + o, b + o, a + o);
-        }
-    }
 }

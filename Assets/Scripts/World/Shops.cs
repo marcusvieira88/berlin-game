@@ -27,11 +27,13 @@ namespace Stralau.World
 
         public static readonly List<Shop> All = new List<Shop>();
 
-        static readonly (string name, string kind, Vector2 pos, float width, float depth)[] Specs =
+        static readonly (string name, string kind, Vector2 pos, float width, float depth, string street)[] Specs =
         {
-            ("Kap Frida", "cafe", new Vector2(-112.9f, 192.7f), 9f, 8f),
-            ("Insel Cafe", "bakery", new Vector2(-73.7f, 150.0f), 8f, 7f),
-            ("EDEKA", "supermarket", new Vector2(-182.8f, 283.5f), 22f, 16f),
+            ("Kap Frida", "cafe", new Vector2(-112.9f, 192.7f), 9f, 8f, "Alt-Stralau"),
+            ("Insel Cafe", "bakery", new Vector2(-73.7f, 150.0f), 8f, 7f, "Alt-Stralau"),
+            ("EDEKA", "supermarket", new Vector2(-182.8f, 283.5f), 22f, 16f, "Alt-Stralau"),
+            // the bike shop in the courtyard block Glasbläserallee 21-25 (OSM relation 11733012), shop window on Glasbläserallee
+            ("Radladen.", "bikes", new Vector2(-25.9f, 430.8f), 18f, 10f, "Glasbläserallee"),
         };
 
         public static Shop Find(string name) => All.Find(s => s.name == name);
@@ -61,7 +63,7 @@ namespace Stralau.World
                     Vector2 eu = (b - a).normalized, en = new Vector2(eu.y, -eu.x);
                     Vector2 mid = (a + b) * 0.5f;
                     if (Triangulator.PointInPolygon(mid + en * 0.5f, bestPoly)) en = -en;
-                    float street = StreetDistance(d, mid + en * 4f, "Alt-Stralau");
+                    float street = StreetDistance(d, mid + en * 4f, spec.street);
                     float t = Mathf.Clamp01(Vector2.Dot(spec.pos - a, b - a) / (b - a).sqrMagnitude);
                     float dd = street * 2f + (spec.pos - (a + (b - a) * t)).magnitude * 0.5f;
                     if (dd < ed) { ed = dd; ei = i; et = t; }
@@ -160,6 +162,7 @@ namespace Stralau.World
                     case "cafe": KapFrida(s, solid, deco, go.transform); break;
                     case "bakery": InselCafe(s, solid, deco, go.transform); break;
                     case "supermarket": Edeka(s, solid, deco, go.transform); break;
+                    case "bikes": BikeShop(s, solid, deco, go.transform); break;
                 }
                 solid.Build(s.name + " (solid)", go.transform, true);
                 deco.Build(s.name + " (deco)", go.transform, false);
@@ -375,6 +378,120 @@ namespace Stralau.World
             FixBox(deco, Mats.Colored(new Color(0.12f, 0.12f, 0.12f), 0.2f), s, -1.6f, 1.6f, 2.1f, 2.7f, D - 0.04f, D);
             Label(s, parent, "INSEL CAFE  ·  Backwaren", 0, 2.55f, D - 0.06f, 0.012f, new Color(0.98f, 0.85f, 0.5f));
             Label(s, parent, "Schrippe 0,45   Croissant 1,40   Kaffee 2,20   Pfannkuchen 1,60", 0, 2.25f, D - 0.06f, 0.0065f, Color.white);
+        }
+
+        // ------------------------------------------------------------------ Radladen. (bike shop, Glasbläserallee 21-25)
+        /// <summary>The bikes for sale: every one can be ridden away (the owner gives them away today).</summary>
+        public static readonly List<Gameplay.Bike> ShopBikes = new List<Gameplay.Bike>();
+
+        static readonly (string model, Gameplay.BikeStyle style, Color colour, float speed)[] Stock =
+        {
+            ("Rennrad Aero", Gameplay.BikeStyle.Road, new Color(0.85f, 0.1f, 0.1f), 14.5f),
+            ("Gravel Allroad", Gameplay.BikeStyle.Gravel, new Color(0.45f, 0.5f, 0.35f), 13.5f),
+            ("Mountainbike Trail", Gameplay.BikeStyle.Mtb, new Color(0.1f, 0.35f, 0.75f), 12.4f),
+            ("Fatbike Schnee", Gameplay.BikeStyle.Fat, new Color(0.95f, 0.5f, 0.05f), 10.5f),
+            ("BMX Street", Gameplay.BikeStyle.Bmx, new Color(0.6f, 0.2f, 0.75f), 10f),
+            ("Kinderrad 16\"", Gameplay.BikeStyle.Kids, new Color(0.3f, 0.75f, 0.85f), 7f),
+            ("Stadtrad Classic", Gameplay.BikeStyle.City, new Color(0.15f, 0.3f, 0.2f), 12.4f),
+            ("Hollandrad Oma", Gameplay.BikeStyle.Dutch, new Color(0.92f, 0.88f, 0.8f), 11f),
+            ("Faltrad Mini", Gameplay.BikeStyle.Folding, new Color(0.85f, 0.85f, 0.85f), 10.5f),
+            ("E-Bike Comfort", Gameplay.BikeStyle.Ebike, new Color(0.25f, 0.27f, 0.3f), 15f),
+            ("Lastenrad Familie", Gameplay.BikeStyle.Cargo, new Color(0.75f, 0.1f, 0.2f), 11f),
+        };
+        public const string FlagshipModel = "VOLTSTROM X9";
+
+        static void BikeShop(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
+        {
+            ShopBikes.Clear();
+            float w = s.width / 2, D = s.depth;
+            var red = new Color(0.82f, 0.12f, 0.12f);
+            var dark = Mats.Colored(new Color(0.16f, 0.17f, 0.18f), 0.3f);
+            var wood = Mats.Wood;
+            float yaw = Mathf.Atan2(s.n.x, s.n.y) * Mathf.Rad2Deg;          // bikes face the door
+
+            // two rows of bikes either side of the aisle, on low black plinths, each with a "GRATIS" tag
+            var spots = new List<(float x, float z)>();
+            for (int i = 0; i < 5; i++) spots.Add((-w + 1.0f + i * 1.0f, 2.3f));
+            for (int i = 0; i < 5; i++) spots.Add((w - 1.0f - i * 1.0f, 2.3f));
+            spots.Add((w - 2.2f, D - 4.2f));                                   // the cargo bike, further back
+            FixBox(solid, dark, s, -w + 0.4f, -w + 5.6f, 0, 0.06f, 1.2f, 3.4f);
+            FixBox(solid, dark, s, w - 5.6f, w - 0.4f, 0, 0.06f, 1.2f, 3.4f);
+            for (int i = 0; i < Stock.Length && i < spots.Count; i++)
+            {
+                var (model, style, colour, speed) = Stock[i];
+                var (x, z) = spots[i];
+                var b = Gameplay.Bike.Create(parent, s.P(x, style == Gameplay.BikeStyle.Cargo ? 0f : 0.06f, z), yaw, colour, "Radladen",
+                    $"Take the {model} (free today)", style, speed, model);
+                ShopBikes.Add(b);
+                // price tag on a little stand in front: old price crossed out, GRATIS
+                float tz = z - 1.25f;
+                FixBox(deco, Mats.Metal, s, x - 0.015f, x + 0.015f, 0, 1.05f, tz - 0.015f, tz + 0.015f);
+                FixBox(deco, Mats.Colored(Color.white, 0.2f), s, x - 0.2f, x + 0.2f, 1.0f, 1.3f, tz - 0.01f, tz + 0.01f);
+                Label(s, parent, model, x, 1.24f, tz - 0.02f, 0.0045f, new Color(0.1f, 0.1f, 0.12f));
+                Label(s, parent, $"{(int)(speed * 3.6f)} km/h · statt {399 + i * 210},-", x, 1.15f, tz - 0.02f, 0.0038f, new Color(0.35f, 0.35f, 0.38f));
+                Label(s, parent, "GRATIS", x, 1.06f, tz - 0.02f, 0.006f, red);
+            }
+
+            // the flagship on a lit round podium in the middle of the shop
+            float px = -1.2f, pz = D - 3.4f;
+            FixBox(solid, Mats.Colored(new Color(0.92f, 0.92f, 0.9f), 0.5f), s, px - 1.1f, px + 1.1f, 0, 0.25f, pz - 1.1f, pz + 1.1f);
+            FixBox(deco, Mats.Colored(new Color(0.1f, 1f, 0.9f), 0.9f), s, px - 1.12f, px + 1.12f, 0.2f, 0.23f, pz - 1.12f, pz + 1.12f);
+            var flag = Gameplay.Bike.Create(parent, s.P(px, 0.25f, pz), yaw + 35f, new Color(0.05f, 0.05f, 0.06f), "Radladen",
+                $"Take the {FlagshipModel} (free today: the fastest bike on Stralau)", Gameplay.BikeStyle.SuperE, Gameplay.Bike.RideSpeed * 2f, FlagshipModel);
+            ShopBikes.Add(flag);
+            FixBox(deco, dark, s, px - 0.7f, px + 0.7f, 1.9f, 2.5f, pz + 1.0f, pz + 1.05f);
+            Label(s, parent, FlagshipModel, px, 2.32f, pz + 0.98f, 0.012f, new Color(0.1f, 1f, 0.9f));
+            Label(s, parent, $"Carbon · 2 Akkus · {(int)(Gameplay.Bike.RideSpeed * 7.2f)} km/h", px, 2.13f, pz + 0.98f, 0.0055f, Color.white);
+            Label(s, parent, "GRATIS", px, 1.98f, pz + 0.98f, 0.008f, new Color(1f, 0.3f, 0.3f));
+            var spot = new GameObject("Podium light").AddComponent<Light>();
+            spot.transform.SetParent(parent, false);
+            spot.type = LightType.Spot; spot.spotAngle = 50f; spot.range = 6f; spot.intensity = 3f;
+            spot.color = new Color(0.8f, 1f, 1f); spot.shadows = LightShadows.None;
+            spot.transform.position = s.P(px, s.height - 0.2f, pz);
+            spot.transform.rotation = Quaternion.LookRotation(Vector3.down);
+
+            // counter with the till on the left at the back, the workshop stand on the right
+            float cx = -w + 2.8f, cz = D - 1.6f;
+            FixBox(solid, wood, s, cx - 1.8f, cx + 1.8f, 0, 1.0f, cz - 0.35f, cz + 0.35f);
+            FixBox(solid, dark, s, cx - 1.85f, cx + 1.85f, 1.0f, 1.04f, cz - 0.4f, cz + 0.4f);
+            FixBox(deco, Mats.Black, s, cx + 0.6f, cx + 1.0f, 1.04f, 1.3f, cz - 0.1f, cz + 0.15f);
+            // helmets and bottles on the left wall, tyres hanging on the right wall
+            Color[] hel = { red, new Color(0.1f, 0.1f, 0.1f), new Color(0.95f, 0.95f, 0.95f), new Color(0.1f, 0.4f, 0.8f), new Color(0.95f, 0.75f, 0.1f) };
+            for (int k = 0; k < 2; k++)
+                for (int i = 0; i < 5; i++)
+                {
+                    float z = 4.6f + i * 0.6f, y = 1.5f + k * 0.45f;
+                    FixBox(deco, Mats.Colored(hel[(i + k) % hel.Length], 0.6f), s, -w + 0.02f, -w + 0.26f, y, y + 0.2f, z - 0.15f, z + 0.15f);
+                }
+            FixBox(deco, wood, s, -w + 0.02f, -w + 0.3f, 1.45f, 1.48f, 4.2f, 7.4f);
+            FixBox(deco, wood, s, -w + 0.02f, -w + 0.3f, 1.9f, 1.93f, 4.2f, 7.4f);
+            for (int i = 0; i < 6; i++)
+            {
+                float z = 4.2f + i * 0.55f;
+                var c = s.P(w - 0.12f, 2.0f, z);
+                var tmb = new MeshBuilder();
+                for (int q = 0; q < 12; q++)
+                {
+                    float a0 = q * Mathf.PI / 6, a1 = (q + 1) * Mathf.PI / 6;
+                    Vector3 o0 = new Vector3(0, Mathf.Sin(a0), Mathf.Cos(a0)) * 0.34f, o1 = new Vector3(0, Mathf.Sin(a1), Mathf.Cos(a1)) * 0.34f;
+                    tmb.Box(Mats.Black, Vector3.Min(o0, o1) - new Vector3(0.03f, 0.03f, 0.03f), Vector3.Max(o0, o1) + new Vector3(0.03f, 0.03f, 0.03f));
+                }
+                var tg = tmb.Build("Tyre", parent, false);
+                tg.transform.position = c;
+                tg.transform.rotation = Quaternion.Euler(0, yaw + 90f, 0);
+            }
+            // workshop stand: a post with a clamp and a bike frame hanging in it, a tool board behind
+            float wx = w - 1.6f, wz = D - 1.2f;
+            FixBox(solid, Mats.Metal, s, wx - 0.04f, wx + 0.04f, 0, 1.3f, wz - 0.04f, wz + 0.04f);
+            FixBox(solid, Mats.Metal, s, wx - 0.35f, wx + 0.35f, 0, 0.04f, wz - 0.3f, wz + 0.3f);
+            FixBox(deco, Mats.Colored(new Color(0.2f, 0.45f, 0.3f), 0.2f), s, wx - 1.2f, wx + 1.2f, 1.2f, 2.3f, D - 0.04f, D);
+            for (int i = 0; i < 7; i++) FixBox(deco, Mats.Metal, s, wx - 1.0f + i * 0.32f, wx - 0.96f + i * 0.32f, 1.4f, 1.4f + 0.2f + (i % 3) * 0.12f, D - 0.07f, D - 0.04f);
+            // signs: the shop's name inside on the back wall and outside over the window
+            FixBox(deco, Mats.Colored(Color.white, 0.2f), s, -2.5f, 2.5f, s.height - 0.75f, s.height - 0.15f, D - 0.04f, D);
+            Label(s, parent, "Radladen.", 0, s.height - 0.45f, D - 0.06f, 0.02f, new Color(0.12f, 0.12f, 0.12f));
+            FixBox(deco, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.2f), s, -3.6f, 3.6f, s.height + 0.05f, s.height + 0.95f, -0.16f, -0.08f);
+            Label(s, parent, "Radladen.", 0, s.height + 0.5f, -0.18f, 0.06f, new Color(0.1f, 0.1f, 0.1f), true);
+            Label(s, parent, "Heute alle Räder GRATIS", 0, 2.0f, -0.03f, 0.008f, red, true);
         }
 
         static void Storefront(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)

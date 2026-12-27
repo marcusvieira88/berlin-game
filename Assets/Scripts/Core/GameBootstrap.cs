@@ -262,7 +262,7 @@ namespace Stralau.Core
             if (edeka != null && !float.IsNaN(edeka.floorY))
                 yield return Shot("39_edeka_aerial", edeka.P(0, 30f, -40f), edeka.P(0, 0, 4f));
             if (edeka != null && !float.IsNaN(edeka.floorY))
-                yield return Shot("37_lina_jamal_flags", edeka.P(-5.5f, 1.6f, -10.5f), edeka.P(-7.5f, 1.2f, -7f));
+                yield return Shot("37_lina_jamal", edeka.P(-5.5f, 1.6f, -10.5f), edeka.P(-7.5f, 1.2f, -7f));
             yield return Shot("40_street_caroline-tuebbecke-ufer", new Vector3(-58f, G + 1.7f, 22f), new Vector3(-81.4f, G + 6f, 45.8f));
             yield return Shot("41_street_dora-benjamin-park", new Vector3(-233.5f, G + 1.7f, 188.3f), new Vector3(-215.9f, G + 6f, 175.9f));
             yield return Shot("42_street_palmkernzeile", new Vector3(301.8f, G + 1.7f, 106.6f), new Vector3(274.8f, G + 6f, 107.8f));
@@ -346,6 +346,21 @@ namespace Stralau.Core
                 yield return Shot("68_insel_cafe_people", insel.P(1.6f, 1.6f, 0.7f), insel.P(-0.8f, 1.1f, insel.depth - 1.6f));
             if (edeka != null && !float.IsNaN(edeka.floorY))
                 yield return Shot("69_edeka_cashiers", edeka.P(0.6f, 1.7f, 5.2f), edeka.P(3.9f, 1.0f, 1.8f));
+            var radladen = Shops.Find("Radladen.");
+            if (radladen != null && !float.IsNaN(radladen.floorY))
+            {
+                yield return Shot("71_radladen_outside", radladen.P(-3f, 1.7f, -9f), radladen.P(0f, 2.2f, 0f));
+                yield return Shot("71b_radladen_inside", radladen.P(2.5f, 1.65f, 0.6f), radladen.P(-2.5f, 0.9f, radladen.depth - 2.5f));
+                yield return Shot("71c_radladen_bikes", radladen.P(-1.5f, 1.5f, 5.0f), radladen.P(-6.5f, 0.7f, 2.0f));
+                yield return Shot("71d_radladen_flagship", radladen.P(0.8f, 1.4f, radladen.depth - 5.6f), radladen.P(-1.2f, 0.7f, radladen.depth - 3.4f));
+            }
+            // the map from the pause menu
+            UI.MapView.Open = true; gm.Paused = true;
+            yield return new WaitForSecondsRealtime(1.5f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "73_map.png"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            UI.MapView.Open = false; gm.Paused = false;
+            yield return Shot("72_glasblaeserallee_block_aerial", new Vector3(30f, G + 45f, 400f), new Vector3(-38f, G + 5f, 450f));
             yield return Shot("14d_ramp_inside", L(6f, G - 1.2f, 31.5f), L(-12f, YG + 0.5f, 31.5f));
             yield return Shot("61_grounds_fence_street", L(30f, G + 1.7f, 40f), L(42f, G + 0.6f, 24f));
             yield return Shot("61b_grounds_spree_side", L(20f, G + 1.7f, -17f), L(60f, G + 0.8f, -12f));
@@ -516,6 +531,30 @@ namespace Stralau.Core
                 }
                 Find($"Lift button Alt-Stralau 13 {btn}").Use();
                 yield return new WaitForSeconds(0.5f);
+                if (btn == "K")
+                {
+                    // the long ride DG -> K: screenshots from the player's camera, and anything solid found inside the shaft
+                    int shotN = 0; float nextShot = 0f, tt = 0f;
+                    var intruders = new HashSet<string>();
+                    while (tt < 30f && !(lift.CurrentLevel == to && !lift.Moving && tt > 3f))
+                    {
+                        tt += Time.deltaTime;
+                        Vector3 cabinMid = h13.World(2.7f, Local().y + 1.2f, 9.7f);
+                        var cols = Physics.OverlapBox(cabinMid, new Vector3(0.95f, 1.2f, 0.88f), h13.Root.rotation, ~0, QueryTriggerInteraction.Ignore);
+                        foreach (var cl in cols)
+                        {
+                            if (cl.transform.IsChildOf(pc.transform) || cl.transform.IsChildOf(lift.transform.Find("Lift cabin")) || cl.GetComponentInParent<Npc>() != null || cl.GetComponentInParent<Animal>() != null) continue;
+                            intruders.Add($"{cl.name} (parent {(cl.transform.parent ? cl.transform.parent.name : "-")}) at {Site.FloorName(Mathf.RoundToInt((Local().y - Site.LevelY(0)) / 3f))}");
+                        }
+                        if (tt >= nextShot && shotN < 5)
+                        {
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"08d_lift_ride_{shotN++}.png"));
+                            nextShot = tt + 1.8f;
+                        }
+                        yield return null;
+                    }
+                    log.AppendLine($"  inside the shaft on the ride down: {(intruders.Count == 0 ? "nothing" : string.Join("; ", intruders))} -> {(intruders.Count == 0 ? "OK" : "FAIL")}");
+                }
                 yield return WaitFor(to);
                 float ly = Local().y - Site.LevelY(to);
                 {
@@ -671,6 +710,28 @@ namespace Stralau.Core
                 yield return new WaitForSeconds(0.3f);
                 bool parked = heroBike.Rider == null;
                 log.AppendLine($"bike {ride:0.0} m/s (run {run:0.0}), riding {riding}, parked after [B] {parked} -> {(ride > run * 1.8f && riding && parked ? "OK" : "FAIL")}");
+
+                // 3c) the Radladen flagship e-bike, ridden along the same aisle: twice as fast as the normal bike
+                Bike flagship = null;
+                foreach (var bk in Shops.ShopBikes) if (bk.Model == Shops.FlagshipModel) flagship = bk;
+                if (flagship != null)
+                {
+                    Vector3 home = flagship.transform.position; Quaternion homeRot = flagship.transform.rotation;
+                    Place(new Vector3(-12f, YG + 0.05f, 27.6f), 90f);
+                    yield return new WaitForSeconds(0.2f);
+                    pc.MountBike(flagship);
+                    pc.Face(YawLocal(90f)); pc.TestInput = Vector3.forward;
+                    yield return new WaitForSeconds(5.2f);
+                    a = pc.transform.position;
+                    yield return new WaitForSeconds(1.0f);
+                    float fast = Vector3.Distance(a, pc.transform.position) / 1.0f;
+                    pc.TestInput = null;
+                    pc.DismountBike();
+                    flagship.transform.SetPositionAndRotation(home, homeRot);
+                    yield return new WaitForSeconds(0.3f);
+                    log.AppendLine($"{Shops.FlagshipModel} {fast:0.0} m/s vs normal bike {ride:0.0} m/s ({fast / Mathf.Max(0.1f, ride):0.00}x), {Shops.ShopBikes.Count} bikes in the shop -> {(fast > ride * 1.8f && Shops.ShopBikes.Count >= 10 ? "OK" : "FAIL")}");
+                }
+                else log.AppendLine("Radladen flagship: not found -> FAIL");
             }
             else log.AppendLine("bike: no bike found in the Fahrradraum -> FAIL");
 
@@ -888,6 +949,36 @@ namespace Stralau.Core
             yield return null;
             Use("Boat SPREEPERLE");
             yield return new WaitForSeconds(0.5f);
+            // drive the escape boat for a few seconds with everyone on board and look at it from the helm and from the side
+            Boat spree = null;
+            foreach (var bt in FindObjectsByType<Boat>(FindObjectsSortMode.None)) if (bt.IsEscapeBoat) spree = bt;
+            if (spree != null && spree.Driving)
+            {
+                Vector3 s0 = spree.transform.position;
+                float minY = float.MaxValue, maxY = float.MinValue;
+                spree.TestThrottle = 1f; spree.TestSteer = 0.3f;
+                for (float t = 0; t < 4f; t += Time.deltaTime) { minY = Mathf.Min(minY, spree.transform.position.y); maxY = Mathf.Max(maxY, spree.transform.position.y); yield return null; }
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "70_boat_escape_helm.png"));
+                yield return null;
+                for (float t = 0; t < 1.5f; t += Time.deltaTime) yield return null;
+                var pcam = Camera.main;
+                var player = gm.Player;
+                player.enabled = false;
+                pcam.transform.position = spree.transform.position + spree.transform.right * 9f + Vector3.up * 3f;
+                pcam.transform.LookAt(spree.transform.position + Vector3.up * 0.8f);
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "70b_boat_escape_side.png"));
+                yield return null;
+                pcam.transform.position = spree.transform.position + spree.transform.forward * -4f + Vector3.up * 5.5f;
+                pcam.transform.LookAt(spree.transform.position + spree.transform.forward * 1.5f);
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "70c_boat_escape_deck.png"));
+                yield return null;
+                player.enabled = true;
+                spree.TestThrottle = 0f; spree.TestSteer = 0f;
+                int onBoard = 0; foreach (var n in Npc.All) if (n.State == NpcState.Boarded) onBoard++;
+                log.AppendLine($"boat drive: moved {Vector3.Distance(s0, spree.transform.position):0.0} m in 5.5 s, height {minY:0.00}..{maxY:0.00}, {onBoard} people on board, {Time.frameCount} frames");
+            }
             log.AppendLine($"items: {string.Join(", ", gm.ItemNames)}");
             log.AppendLine($"player in boat: {gm.Player.InBoat}, partner saved: {gm.PartnerSaved}, neighbours saved: {gm.SavedNeighbours}/{gm.TotalNeighbours}, dogs: {gm.SavedDogs}, phase: {gm.Phase}");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "story_test.txt"), log.ToString());
