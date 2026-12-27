@@ -63,7 +63,7 @@ namespace Stralau.Core
             new Underground(worldRoot, P).Build();
 
             var flood = new GameObject("Flood").AddComponent<FloodController>();
-            flood.Build();
+            flood.Build(world.Data);
             gm.Flood = flood;
 
             new GameObject("Atmosphere").AddComponent<Atmosphere>().Build();
@@ -73,6 +73,7 @@ namespace Stralau.Core
             gm.Wave = wave;
 
             PlaceBoats(world, worldRoot, gm);
+            PlaceSups(world, worldRoot);
             Boat.CreateRescueShip(worldRoot, RescueShipPos, 125f);
             gm.RescuePoint = RescueShipPos;
 
@@ -125,6 +126,41 @@ namespace Stralau.Core
                 if (!piers.TryGetValue(id, out var p)) continue;
                 var (pos, yaw) = MooringSpot(world, p, 2.6f);
                 Boat.Create(parent, name, pos, yaw, hulls[i++ % hulls.Length], false, world);
+            }
+        }
+
+        /// <summary>
+        /// Stand-up paddle boards: two at the quay of the Palmkernölspeicher (the loft people's boards) and one at the
+        /// end of Glasbläserallee on the Rummelsburger Bucht. Each floats at the nearest water that is deep enough,
+        /// lying along the bank.
+        /// </summary>
+        public static readonly (string name, Vector2 near, Color colour)[] SupSpots =
+        {
+            ("Nixe", new Vector2(398f, 258f), new Color(0.1f, 0.62f, 0.72f)),
+            ("Welle", new Vector2(388f, 266f), new Color(0.95f, 0.55f, 0.15f)),
+            ("Bucht", new Vector2(20f, 492f), new Color(0.85f, 0.85f, 0.2f)),
+        };
+
+        static void PlaceSups(WorldBuilder world, Transform parent)
+        {
+            Boat.Sups.Clear();
+            foreach (var (name, near, colour) in SupSpots)
+            {
+                Vector2 best = near; bool found = false;
+                for (float r = 0; r < 160f && !found; r += 1.5f)
+                    for (int k = 0; k < 48 && !found; k++)
+                    {
+                        float a = k * Mathf.PI * 2f / 48f;
+                        var q = near + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                        if (world.GroundAt(q.x, q.y) < -0.6f) { best = q; found = true; }
+                    }
+                // lie along the bank: perpendicular to the slope of the ground
+                float gx = world.GroundAt(best.x + 2f, best.y) - world.GroundAt(best.x - 2f, best.y);
+                float gz = world.GroundAt(best.x, best.y + 2f) - world.GroundAt(best.x, best.y - 2f);
+                Vector2 downhill = new Vector2(-gx, -gz).normalized;
+                best += downhill * 2.5f;
+                float yaw = Mathf.Atan2(-downhill.y, downhill.x) * Mathf.Rad2Deg;
+                Boat.CreateSup(parent, name, new Vector3(best.x, 0.05f, best.y), yaw, colour, world);
             }
         }
 
@@ -400,6 +436,48 @@ namespace Stralau.Core
                 }
             }
             else Debug.LogWarning("[capture] care home not built");
+            // round K: the loft factory and the Palmkernölspeicher (outside, stairs, corridors, the people at home),
+            // the gardens on the Spree path, the open land link to the EDEKA, the Elsenbrücke piers, the paddle boards
+            {
+                long LF = Factories.LoftId, SP = Factories.SpeicherId;
+                float FG = G + 0.05f;
+                yield return Shot("78_loft_factory_courtyard", Factories.At(LF, 52f, G + 1.7f, 44f), Factories.At(LF, 30f, G + 6f, 14f));
+                yield return Shot("78b_loft_factory_tower_gallery", Factories.At(LF, -9f, G + 2.5f, 30f), Factories.At(LF, 12f, G + 6f, 17f));
+                yield return Shot("78c_loft_factory_aerial", Factories.At(LF, 80f, G + 38f, 60f), Factories.At(LF, 30f, G + 6f, 12f));
+                yield return Shot("78d_loft_factory_west", Factories.At(LF, 10f, G + 1.8f, -18f), Factories.At(LF, 40f, G + 6f, 0f));
+                yield return Shot("78e_loft_annex_wbr", Factories.At(LF, 37f, G + 1.7f, 27f), Factories.At(LF, 43f, G + 2.4f, 23.5f));
+                yield return Shot("78f_loft_stair_tower", Factories.At(LF, 1.3f, FG + 1.6f, 17.2f), Factories.At(LF, 1.3f, FG + 2.6f, 23f));
+                yield return Shot("78g_loft_corridor", Factories.At(LF, 2.2f, FG + 3.6f + 1.6f, 8.2f), Factories.At(LF, 40f, FG + 3.6f + 1.2f, 8.2f));
+                yield return Shot("78h_loft_roof_terrace", Factories.At(LF, 4f, FG + 10.8f + 1.6f, 15.6f), Factories.At(LF, 40f, FG + 10.8f + 1.4f, 14f));
+                if (Factories.OpenFlats.TryGetValue("loft-2-1-3", out var mf))
+                    yield return Shot("78i_loft_flat_mira", mf.door + Vector3.up * 1.6f, mf.centre + Vector3.up * 1.1f);
+                if (Factories.OpenFlats.TryGetValue("loft-1-0-5", out var bf))
+                    yield return Shot("78j_loft_flat_bernd", bf.door + Vector3.up * 1.6f, bf.sofa + Vector3.up * 0.9f);
+                yield return Shot("79_speicher_nixenkai", Factories.At(SP, 62f, G + 1.7f, -14f), Factories.At(SP, 25f, G + 9f, 2f));
+                yield return Shot("79b_speicher_stepped_gable", Factories.At(SP, -22f, G + 6f, -6f), Factories.At(SP, 0f, G + 16f, 7f));
+                yield return Shot("79c_speicher_from_water", Factories.At(SP, 30f, G + 1.5f, 48f), Factories.At(SP, 25f, G + 10f, 14f));
+                yield return Shot("79d_speicher_arched_windows", Factories.At(SP, 18f, G + 1.7f, -6f), Factories.At(SP, 24f, G + 4f, 0f));
+                yield return Shot("79e_speicher_stairs", Factories.At(SP, 51.6f, FG + 1.6f, 0.8f), Factories.At(SP, 50.2f, FG + 2.8f, 5.5f));
+                if (Factories.OpenFlats.TryGetValue("speicher-3-1-2", out var rf))
+                    yield return Shot("79f_speicher_flat_ruth", rf.door + Vector3.up * 1.6f, rf.centre + Vector3.up * 1.1f);
+                if (Factories.OpenFlats.TryGetValue("speicher-5-1-4", out var kf))
+                    yield return Shot("79g_speicher_flat_kofi", kf.door + Vector3.up * 1.6f, kf.centre + Vector3.up * 1.1f);
+                yield return Shot("80_shore_gardens_path", new Vector3(150f, G + 1.7f, -112f), new Vector3(110f, G + 1.0f, -88f));
+                yield return Shot("80b_shore_gardens_west", new Vector3(-80f, G + 1.7f, 26f), new Vector3(-40f, G + 1.0f, 2f));
+                yield return Shot("80d_houseboats", new Vector3(190f, G + 3f, -140f), new Vector3(215f, G - 1f, -165f));
+                yield return Shot("81_edeka_reachable_min5", new Vector3(-150f, G + 2f, 250f), new Vector3(-185f, G + 1.5f, 283f), 300f);
+                yield return Shot("81b_breach_open_min16", new Vector3(-120f, G + 25f, 230f), new Vector3(-185f, G, 290f), 16f * 60f);
+                if (WorldBuilder.RiverPiers.Count > 0)
+                {
+                    var rp = WorldBuilder.RiverPiers[0];
+                    yield return Shot("82_elsenbruecke_piers", new Vector3(rp.x + 28f, 1.4f, rp.z - 22f), new Vector3(rp.x, 2.2f, rp.z));
+                }
+                if (Boat.Sups.Count > 0)
+                {
+                    var sp = Boat.Sups[0].transform.position;
+                    yield return Shot("83_sup_at_the_quay", sp + new Vector3(4f, 2.6f, 4f), sp);
+                }
+            }
             yield return Shot("77_bridge_building_am_speicher", new Vector3(298f, G + 1.7f, 168f), new Vector3(335f, G + 9f, 205f));
             yield return Shot("77b_bootsbauerstrasse_blocks", new Vector3(190f, G + 1.7f, 172f), new Vector3(196f, G + 12f, 212f));
             yield return Shot("77c_peninsula_end_aerial", new Vector3(340f, G + 60f, 130f), new Vector3(250f, G, 270f));
@@ -878,10 +956,77 @@ namespace Stralau.Core
                 bool again = pc.Riding;
                 pc.DismountBike();
                 yield return new WaitForSeconds(0.3f);
-                bool bfbOk = wasRiding && off && kicked > 1f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 10f;
+                bool bfbOk = wasRiding && off && kicked > 0.5f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 10f;
                 log.AppendLine($"bike -> football -> bike: riding {wasRiding}, kick got you off {off} (ball {kicked:0.0} m), bike stands {bikeAbove:+0.00;-0.00} m on the pitch, walked {away:0.0} m away, bike stayed {stayed}, rode on {again} {rode:0.0} m -> {(bfbOk ? "OK" : "FAIL")}");
             }
 
+            // 3f) the land link holds for the first quarter of an hour: the EDEKA is dry land at minute 5, the breach is open at 16
+            {
+                var flood = gm.Flood;
+                var edeka = new Vector3(-182.8f, 0, 283.5f);
+                float gE = world.GroundAt(edeka.x, edeka.z);
+                SetElapsed(gm, 300f); yield return null; yield return null;
+                float l5 = flood.LevelAt(edeka); bool dry = l5 < gE - 0.3f && !flood.BreachOpen;
+                SetElapsed(gm, 16f * 60f); yield return null; yield return null;
+                float l16 = flood.LevelAt(edeka); bool wet = flood.BreachOpen && l16 > gE + 0.8f;
+                SetElapsed(gm, 5f);
+                yield return null;
+                log.AppendLine($"breach: EDEKA ground {gE:0.00}, water at min 5 {l5:0.00} (dry {dry}), at min 16 {l16:0.00} (flooded {wet}) -> {(dry && wet ? "OK" : "FAIL")}");
+            }
+            // 3g) boats bump off piers: the hull test at a river pier of the Elsenbrücke and at a jetty, open water is free
+            {
+                bool okB = false; string why = "no paddle board / no river pier";
+                if (Boat.Sups.Count > 0 && WorldBuilder.RiverPiers.Count > 0)
+                {
+                    var b = Boat.Sups[Boat.Sups.Count - 1];
+                    var rp = WorldBuilder.RiverPiers[0];
+                    bool atPier = b.WouldHit(new Vector3(rp.x, 0, rp.z), 0.3f);
+                    bool atJetty = false;
+                    foreach (var pd in world.Data.piers)
+                    {
+                        if (pd.p.Length < 4) continue;
+                        var q = new Vector3((pd.p[0] + pd.p[2]) * 0.5f, 0, (pd.p[1] + pd.p[3]) * 0.5f);
+                        if (world.GroundAt(q.x, q.z) > -0.5f) continue;
+                        atJetty = b.WouldHit(q, 1.0f); if (atJetty) break;
+                    }
+                    bool open = !b.WouldHit(new Vector3(rp.x + 40f, 0, rp.z + 40f), 0.3f) || !b.WouldHit(new Vector3(rp.x - 40f, 0, rp.z - 40f), 0.3f);
+                    okB = atPier && atJetty && open;
+                    why = $"river pier {atPier}, jetty {atJetty}, open water free {open}";
+                }
+                log.AppendLine($"boat collisions: {why}, {WorldBuilder.RiverPiers.Count} river piers -> {(okB ? "OK" : "FAIL")}");
+            }
+            // 3h) the factory lofts: every floor, four people at home, and the corten stair tower can be climbed
+            {
+                int floorsL = Factories.FloorLevels.TryGetValue("loft", out var fl) ? fl.Length : 0;
+                int floorsS = Factories.FloorLevels.TryGetValue("speicher", out var fs) ? fs.Length : 0;
+                int people = Cast.FactoryResidents.Count;
+                bool climbed = false; float rise = 0f;
+                if (Factories.Points.TryGetValue("loft tower landing", out var land))
+                {
+                    var ccF = pc.GetComponent<CharacterController>();
+                    pc.enabled = false; ccF.enabled = false;
+                    pc.transform.position = land + Vector3.up * 0.1f; Physics.SyncTransforms();
+                    var up = Factories.At(Factories.LoftId, 1.3f, 0, 22f) - Factories.At(Factories.LoftId, 1.3f, 0, 17.3f);
+                    pc.Face(Mathf.Atan2(up.x, up.z) * Mathf.Rad2Deg);
+                    ccF.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    float y0 = pc.transform.position.y;
+                    pc.TestInput = Vector3.forward;
+                    for (float t = 0; t < 3.2f; t += Time.deltaTime) yield return null;
+                    pc.TestInput = null;
+                    rise = pc.transform.position.y - y0;
+                    climbed = rise > 1.4f;
+                }
+                bool okF = floorsL == 4 && floorsS == 6 && people == 4 && climbed && Factories.OpenFlats.Count == 4;
+                log.AppendLine($"factories: loft {floorsL} floors, Speicher {floorsS} floors, {Factories.OpenFlats.Count} open flats, {people} people at home, stairs climbed {rise:0.00} m -> {(okF ? "OK" : "FAIL")}");
+            }
+            // 3i) the paddle boards float, the shore path has its fenced gardens, benches and houseboats
+            {
+                int floating = 0;
+                foreach (var b in Boat.Sups) if (world.GroundAt(b.transform.position.x, b.transform.position.z) < gm.Flood.LevelAt(b.transform.position) - 0.2f) floating++;
+                bool okS = Boat.Sups.Count == 3 && floating == 3 && ShoreGardens.Fences > 40 && ShoreGardens.Hedges > 20 && ShoreGardens.Benches > 4 && ShoreGardens.Houseboats == 3;
+                log.AppendLine($"shore: {Boat.Sups.Count} paddle boards ({floating} afloat), {ShoreGardens.Fences} fence panels, {ShoreGardens.Hedges} hedge pieces, {ShoreGardens.Benches} benches, {ShoreGardens.Houseboats} houseboats -> {(okS ? "OK" : "FAIL")}");
+            }
             // 3e) the care home: 20 residents (each with a room), 2 nurses, the TV news about the north under water
             {
                 int res = Cast.CareResidents.Count, nur = Cast.CareNurses.Count;

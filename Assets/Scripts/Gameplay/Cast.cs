@@ -80,6 +80,7 @@ namespace Stralau.Gameplay
             Neighbours();
             StreetPeople();
             ShopPeople();
+            FactoryPeople();
             Footballers();
             Gardener();
             Animals();
@@ -320,7 +321,7 @@ namespace Stralau.Gameplay
                 "Then I will go calmly. I've been running my whole life. Not today. Namaste, and good luck.", null, null, true));
 
             // ---- Lina and Jamal: left home last night for Berghain, queued, danced till morning, and took the S-Bahn
-            // out to Stralau to watch the sunrise. Now the bridge is gone and they are stuck on the peninsula.
+            // out to Stralau to watch the sunrise. Now the land link is about to break and they are stuck on the peninsula.
             var meet = Shops.Find("EDEKA");
             Vector3 rp = meet != null && !float.IsNaN(meet.floorY) ? meet.P(-8f, 0, -7f) : L(-220f, 0, 230f);
             var lina = PersonW("Lina", "Lina, 27 · on her way back from Berghain", new Look
@@ -338,8 +339,8 @@ namespace Stralau.Gameplay
             }, rp + new Vector3(1.1f, 0, 0.4f), Site.Yaw + 20f, true);
             lina.Group = jamal.Group = new List<Npc> { lina, jamal };
             lina.Greeting = () => lina.State == NpcState.Follow ? "Right behind you. Don't lose us." :
-                "We left home at eleven last night for Berghain. Two hours in the queue, ten hours inside, and then we came out here to see the sunrise over the water. Now the bridge is... gone? How do we get home?";
-            lina.Options.Add(new DialogueOption("The bridge is gone. Come with us to the boat.", () =>
+                "We left home at eleven last night for Berghain. Two hours in the queue, ten hours inside, and then we came out here to see the sunrise over the water. Now they say Markgrafendamm is about to break? How do we get home?";
+            lina.Options.Add(new DialogueOption("The land strip won't hold. Come with us to the boat.", () =>
                 "A boat. Okay. Okay! Jamal, wake up, we're leaving.", () => lina.Follow(), () => lina.State == NpcState.Idle));
             FollowOptions(lina);
             jamal.Greeting = () => jamal.State == NpcState.Follow ? "We're with you." :
@@ -628,6 +629,103 @@ namespace Stralau.Gameplay
                 dad.transform.rotation = Quaternion.LookRotation(new Vector3(bar.u.x, 0, bar.u.y));
                 dad.Greeting = () => "Our little Emil turns one today. He's asleep in the stroller, he doesn't know anything. We just wanted ten minutes with the cake, then we run. Promise.";
                 dad.Options.Add(new DialogueOption("Run now. The boats are at Alt-Stralau.", () => "Ja, ja. Ten minutes. Happy birthday, Emil.", null, null, true));
+            }
+        }
+
+        // ===================================================================================== the factory lofts
+        public static readonly List<Npc> FactoryResidents = new List<Npc>();
+
+        /// <summary>People still at home in the loft factory and the Palmkernölspeicher, each with a tip for getting away.</summary>
+        void FactoryPeople()
+        {
+            FactoryResidents.Clear();
+            Npc At(string key, string name, string title, Look look, string voice, bool sit)
+            {
+                if (!World.Factories.OpenFlats.TryGetValue(key, out var flat)) return null;
+                var pos = sit ? flat.sofa : Vector3.Lerp(flat.centre, flat.door, 0.45f);
+                var n = Npc.Create(name, title, look, pos, sit ? flat.sofaYaw : flat.yaw, people);
+                n.Rescuable = false;
+                n.Voice = voice;
+                if (sit) n.Body.Sitting = true;
+                FactoryResidents.Add(n);
+                return n;
+            }
+
+            // ---- loft factory, 2nd floor, courtyard side: the SUP instructor
+            var mira = At("loft-2-1-3", "Mira", "Mira Sandoval, 34 · teaches stand-up paddling · waiting for her girlfriend", new Look
+            {
+                Height = 1.72f, Skin = new Color(0.78f, 0.6f, 0.46f), Hair = Hair.Bun, HairColor = new Color(0.15f, 0.1f, 0.07f), Woman = true,
+                Top = new Color(0.1f, 0.55f, 0.62f), ShortSleeves = true, Pants = new Color(0.12f, 0.12f, 0.14f), Shoes = new Color(0.9f, 0.9f, 0.88f), SunglassesOnHead = true,
+            }, "mira", false);
+            if (mira != null)
+            {
+                mira.Greeting = () => "Oh! The door was open, sorry, I'm packing. Dry bag, phone, whistle. Are you from the house? You look like you're looking for a way off this island.";
+                mira.Options.Add(new DialogueOption("Is there any way off without a key?", () =>
+                    "My paddle boards! Two of them, Nixe and Welle, at the quay in front of the Palmkernölspeicher, the big brick warehouse on Nixenkai. Nobody needs a key for a SUP. Take one. I marked them on your map.",
+                    () => { GM.Flag("sup"); GM.Toast("The paddle boards are marked on your map (M).", 3f); }, null, true));
+                mira.Options.Add(new DialogueOption("How do I paddle one of those?", () =>
+                    "Stand in the middle, feet apart, knees soft. Paddle three strokes on one side, three on the other, and don't look down. It's slow, five kilometres an hour, so start now. Hug the bank, and keep away from the bridge piers. In this current they'll eat you.",
+                    null, null, true));
+                mira.Options.Add(new DialogueOption("Where is the rescue ship?", () =>
+                    "On the Spree, east of the Insel der Jugend. You can see the orange lights from the roof terrace. Go round the tip of Stralau, past the Speicher, and keep going. Don't even think about the breach at Markgrafendamm.",
+                    null, null, true));
+                mira.Options.Add(new DialogueOption("Come with us!", () =>
+                    "Jule is on the S-Bahn from Erkner, she's twenty minutes away. If she's not here in ten, I'll take the last board myself. Go. Really, go.", null, null, true));
+            }
+
+            // ---- loft factory, 1st floor, west side: the old glassblower
+            var bernd = At("loft-1-0-5", "Bernd", "Bernd Kowalczyk, 71 · blew glass in this hall for 30 years", new Look
+            {
+                Height = 1.74f, Belly = 0.5f, Skin = new Color(0.9f, 0.76f, 0.66f), Hair = Hair.Short, HairColor = new Color(0.82f, 0.82f, 0.8f), Beard = true,
+                BeardColor = new Color(0.85f, 0.85f, 0.83f), Top = new Color(0.25f, 0.3f, 0.38f), Plaid = new Color(0.55f, 0.15f, 0.12f), Pants = new Color(0.3f, 0.27f, 0.22f), Glasses = true,
+            }, "bernd", true);
+            if (bernd != null)
+            {
+                bernd.Greeting = () => "Come in, come in. I worked in this hall when it still made glass. Bottles, jars, thousands a day. Now I live in it. Funny, no? And now the Spree wants it back.";
+                bernd.Options.Add(new DialogueOption("You have to get out, the wave is coming.", () =>
+                    "I know, I know. My knees don't do stairs fast any more. The stair tower is the rusty one outside, the corten. Go up it to the roof terrace and look east: you'll see where the boats are going.",
+                    null, null, true));
+                bernd.Options.Add(new DialogueOption("Any idea how to get across the water?", () =>
+                    "The young woman upstairs, Mira, second floor, she has those surfboards you stand on. Ask her. And the Speicher people keep boats at the quay. Everything that floats is gold today.",
+                    null, null, true));
+                bernd.Options.Add(new DialogueOption("Why did the glassworks close?", () =>
+                    "The East went, the market went, the furnace went cold. They kept the walls and put in these windows. Good windows. I'll watch the water come from here. I've seen worse.", null, null, true));
+            }
+
+            // ---- Palmkernölspeicher, 3rd floor, water side: the architect who converted it
+            var ruth = At("speicher-3-1-2", "Ruth", "Ruth Albers, 52 · architect · converted the Speicher into lofts", new Look
+            {
+                Height = 1.68f, Skin = new Color(0.92f, 0.8f, 0.72f), Hair = Hair.Fringe, HairColor = new Color(0.55f, 0.55f, 0.55f), Woman = true,
+                Top = new Color(0.08f, 0.08f, 0.09f), Pants = new Color(0.1f, 0.1f, 0.11f), Glasses = true, Earrings = true,
+            }, "ruth", false);
+            if (ruth != null)
+            {
+                ruth.Greeting = () => "This building stored palm kernel oil for a hundred years and never once flooded inside. The walls are almost a metre thick. But the ground floor will go under today, I'm sure of it.";
+                ruth.Options.Add(new DialogueOption("Is it safe to stay up here?", () =>
+                    "From the river, maybe. From the wave, no. Six floors of brick is not a mountain. The only safe place today is on the water, on something that floats, with an engine or a paddle.",
+                    null, null, true));
+                ruth.Options.Add(new DialogueOption("Do you have a boat?", () =>
+                    "Mine is in Brandenburg, of course. But Mira from the old glass factory leaves her paddle boards at our quay, right below this window. No key, no engine, no problem. Hold on to the paddle if you fall in.",
+                    () => { if (!GM.Is("sup")) { GM.Flag("sup"); GM.Toast("The paddle boards are marked on your map (M).", 3f); } }, null, true));
+                ruth.Options.Add(new DialogueOption("Which way to the rescue ship?", () =>
+                    "Downstream is death today. Go east, along the Stralau shore, past the tip, the ship is east of the Insel der Jugend. The Elsenbrücke is the wrong way, and its piers are like knives in this current.", null, null, true));
+            }
+
+            // ---- Palmkernölspeicher, top floor: the student filming the flood
+            var kofi = At("speicher-5-1-4", "Kofi", "Kofi Mensah-Weber, 23 · student · filming everything", new Look
+            {
+                Height = 1.83f, Skin = new Color(0.36f, 0.24f, 0.17f), Hair = Hair.Curly, HairColor = new Color(0.06f, 0.05f, 0.05f),
+                Top = new Color(0.9f, 0.88f, 0.82f), Oversized = true, Pants = new Color(0.25f, 0.27f, 0.2f), Baggy = true, ChunkyShoes = true, Shoes = Color.white, Cap = true,
+            }, "kofi", false);
+            if (kofi != null)
+            {
+                kofi.Greeting = () => "Bro, look at this! Forty thousand people watching the stream. The whole Rummelsburger Bucht is one lake. Wait, are you in danger? Like, real danger?";
+                kofi.Options.Add(new DialogueOption("Put the phone down, we have to go.", () =>
+                    "Two more minutes. From up here you can see everything. The rescue ship is over there, east, orange lights. And the breach at Markgrafendamm, look, it's a waterfall. Nobody's crossing that.",
+                    null, null, true));
+                kofi.Options.Add(new DialogueOption("How would you get to the ship?", () =>
+                    "Honestly? Paddle board. There are two downstairs at the quay. My followers say lie flat on it if the waves get big, and use your hands. Engines need keys, paddles don't.",
+                    () => { if (!GM.Is("sup")) { GM.Flag("sup"); GM.Toast("The paddle boards are marked on your map (M).", 3f); } }, null, true));
             }
         }
 
@@ -930,7 +1028,7 @@ namespace Stralau.Gameplay
             }, null, 90.0f, 0, 15.7f, -30f);
             var kimGroup = new List<Npc> { kim, mila };
             kim.Group = mila.Group = kimGroup;
-            kim.Greeting = () => kim.State == NpcState.Follow ? "We're right here. Luna, heel!" : "Luna won't stop barking, she knows something's wrong. Is the bridge really gone?";
+            kim.Greeting = () => kim.State == NpcState.Follow ? "We're right here. Luna, heel!" : "Luna won't stop barking, she knows something's wrong. Is the land strip really going to break?";
             kim.Options.Add(new DialogueOption("It's gone. We're getting a boat. Come with us.", () => "A boat. Okay. Mila, hold Luna's lead and stay next to me.", () => kim.Follow(), () => kim.State == NpcState.Idle));
             kim.Options.Add(new DialogueOption("Do you know Jonas Krüger?", () => "Jonas from thirteen? Mila's best friend, apparently. They talk about that boat of his for hours.", null, null, true));
             FollowOptions(kim);

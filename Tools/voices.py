@@ -68,6 +68,10 @@ PROFILES = {
     "hanna":    ("Tessa", 192, 1.03, None),
     "kim":      ("Karen", 182, 1.0, None),
     "mila":     ("Sandy (English (US))", 186, 1.18, None),
+    "mira":     ("Samantha", 188, 1.06, None),
+    "bernd":    ("Grandpa (German (Germany))", 145, 0.92, None),
+    "ruth":     ("Moira", 172, 0.95, None),
+    "kofi":     ("Eddy (English (US))", 192, 1.02, None),
 }
 
 KEEP_CAPS = {"THW", "DG", "OK"}

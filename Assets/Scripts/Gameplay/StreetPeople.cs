@@ -32,7 +32,7 @@ namespace Stralau.Gameplay
         public static readonly string[] RunnerLinesF =
         {
             "Sorry, I can't stop! My kids are at the Kita in Friedrichshain!",
-            "Schnell, schnell! The bridge is gone, go over the Ringbahn!",
+            "Schnell, schnell! Markgrafendamm is breaking, go over the Ringbahn!",
             "Move! The water is coming up the street!",
         };
 

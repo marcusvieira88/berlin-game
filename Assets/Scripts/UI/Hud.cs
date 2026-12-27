@@ -181,7 +181,7 @@ namespace Stralau.UI
                 if (textA < 1f) Box(new Rect(W * 0.15f, H * 0.12f, W * 0.7f, H * 0.76f), new Color(0.01f, 0.05f, 0.1f, 0.55f * textA));
                 else if (!won && gm.CaughtByWave) Box(new Rect(W * 0.15f, H * 0.12f, W * 0.7f, H * 0.76f), new Color(0.01f, 0.05f, 0.1f, 0.55f));
                 var oldC = GUI.color; GUI.color = new Color(1, 1, 1, textA);
-                string head = won ? "YOU SURVIVED" : gm.CaughtByWave ? "YOU COULD NOT ESCAPE" : "YOU DIDN'T MAKE IT";
+                string head = won ? "YOU SURVIVED" : gm.CaughtByWave ? "WE LOST · THE FLOOD TOOK YOU" : "YOU DIDN'T MAKE IT";
                 Shadow(new Rect(0, H * 0.18f, W, 70), head, title, won ? new Color(0.6f, 0.9f, 1f) : new Color(0.75f, 0.88f, 1f));
                 var r = new Rect(W * 0.22f, H * 0.32f, W * 0.56f, H * 0.4f);
                 Shadow(r, won ? Story.Win(gm.SavedNeighbours, gm.TotalNeighbours, gm.SavedDogs, gm.PartnerSaved, gm.CompanionName) : gm.DeathReason, center, Color.white);

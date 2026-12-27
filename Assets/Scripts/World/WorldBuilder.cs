@@ -29,6 +29,7 @@ namespace Stralau.World
             new Places(this, root).Build();
             Allotments.Build(root);
             BuildPiers();
+            ShoreGardens.Build(Data, root, GroundAt);
             BuildTrees();
             new StreetLife(this, root).Build();
             Shops.Build(root);
@@ -121,6 +122,8 @@ namespace Stralau.World
                 // the Lauben of the Kleingartenanlage "Alfred Kowalke"
                 if (Allotments.IsLaube(bd.id)) { Allotments.Laube(mb, poly, baseY + 0.4f, bd); continue; }
                 // Alt-Stralau: buildings described from the street (storeys, colours, windows, roofs, balconies)
+                // the loft factory on Glasbläserallee and the Palmkernölspeicher: built by hand, with every floor inside
+                if (Factories.Build(mb, bd, root, GroundAt)) continue;
                 if (Facades.TryGet(bd.id, out var facade)) { Facades.Build(mb, poly, baseY, facade); continue; }
 
                 int variant = (int)(Mathf.Abs(bd.id) % 8);
@@ -209,6 +212,11 @@ namespace Stralau.World
                 bool foot = r.hw == "footway" || r.hw == "path" || r.hw == "cycleway" || r.hw == "pedestrian" || r.hw == "track" || r.hw == "bridleway";
                 Material m = foot ? FootSurface(r) : Mats.Asphalt;
                 float lift = foot ? 0.05f : 0.08f;
+                if (r.bridge == 1 && RiverBridge(pts, out float total))
+                {
+                    AddRiverBridge(bridges, m, pts, total, r.w, land + 0.6f + Mathf.Max(0, r.layer - 1) * 0.5f);
+                    continue;
+                }
                 for (int i = 0; i + 1 < pts.Count; i++)
                 {
                     Vector2 a = pts[i], b = pts[i + 1];
@@ -230,6 +238,75 @@ namespace Stralau.World
             }
             foreach (var kv in surface) kv.Value.Build($"Streets {kv.Key.x},{kv.Key.y}", parent, false);
             bridges.Build("Bridges", parent, true);
+        }
+
+        /// <summary>A long bridge whose middle stands over the river (the Elsenbrücke): it gets an arched deck and river piers.</summary>
+        bool RiverBridge(List<Vector2> pts, out float total)
+        {
+            total = 0f;
+            for (int i = 0; i + 1 < pts.Count; i++) total += (pts[i + 1] - pts[i]).magnitude;
+            if (total < 60f) return false;
+            Vector2 mid = PointAlong(pts, total * 0.5f, out _);
+            return GroundAt(mid.x, mid.y) < Data.terrain.landY - 2f;
+        }
+
+        static Vector2 PointAlong(List<Vector2> pts, float dist, out Vector2 dir)
+        {
+            dir = Vector2.right;
+            for (int i = 0; i + 1 < pts.Count; i++)
+            {
+                float l = (pts[i + 1] - pts[i]).magnitude;
+                if (l < 1e-4f) continue;
+                dir = (pts[i + 1] - pts[i]) / l;
+                if (dist <= l) return pts[i] + dir * dist;
+                dist -= l;
+            }
+            return pts[pts.Count - 1];
+        }
+
+        /// <summary>Arched deck in short pieces (boats pass under the middle), and heavy concrete river piers that block them.</summary>
+        public static readonly List<Vector3> RiverPiers = new List<Vector3>();
+        void AddRiverBridge(MeshBuilder mb, Material m, List<Vector2> pts, float total, float w, float deck)
+        {
+            int n = Mathf.Max(4, Mathf.CeilToInt(total / 6f));
+            float Y(float t) => deck + 3.4f * Mathf.Sin(Mathf.PI * t);
+            for (int k = 0; k < n; k++)
+            {
+                float t0 = k / (float)n, t1 = (k + 1) / (float)n;
+                Vector2 a = PointAlong(pts, t0 * total, out _), b = PointAlong(pts, t1 * total, out _);
+                AddRoadSegment(mb, m, a, b, w, Y(t0), Y(t1), true);
+            }
+            // two river piers, each a long concrete block with pointed cutwaters, under the deck
+            int piers = total > 80f ? 2 : 1;
+            for (int k = 1; k <= piers; k++)
+            {
+                float t = k / (float)(piers + 1);
+                Vector2 c = PointAlong(pts, t * total, out Vector2 dir);
+                if (GroundAt(c.x, c.y) > Data.terrain.landY - 1f) continue;   // stands on land: no river pier
+                float top = Y(t) - 1.2f;
+                var rot = Matrix4x4.TRS(new Vector3(c.x, 0, c.y), Quaternion.LookRotation(new Vector3(-dir.y, 0, dir.x)), Vector3.one);
+                // the long axis runs across the bridge (along the river), so local z = across the deck
+                float half = w * 0.5f + 1.2f;
+                mb.Transform = rot;
+                mb.Box(Mats.Concrete, new Vector3(-1.6f, -6f, -half), new Vector3(1.6f, top, half));
+                mb.Box(Mats.Concrete, new Vector3(-2.0f, top - 0.6f, -half - 0.3f), new Vector3(2.0f, top, half + 0.3f));   // cap
+                for (int e = -1; e <= 1; e += 2)
+                {
+                    // cutwater: a wedge at each end
+                    Vector3 tip = new Vector3(0, 0, e * (half + 2.2f));
+                    Vector3 l = new Vector3(-1.6f, 0, e * half), r2 = new Vector3(1.6f, 0, e * half);
+                    var up = Vector3.up * (top - 0.6f + 6f); var dn = Vector3.down * 6f;
+                    // both windings: the wedges are seen from every side and must not vanish
+                    mb.Quad(Mats.Concrete, l + dn, l + up, tip + up, tip + dn, 0.5f);
+                    mb.Quad(Mats.Concrete, tip + dn, tip + up, l + up, l + dn, 0.5f);
+                    mb.Quad(Mats.Concrete, tip + dn, tip + up, r2 + up, r2 + dn, 0.5f);
+                    mb.Quad(Mats.Concrete, r2 + dn, r2 + up, tip + up, tip + dn, 0.5f);
+                    mb.Triangle(Mats.Concrete, l + up, r2 + up, tip + up, Vector2.zero, Vector2.right, Vector2.up);
+                    mb.Triangle(Mats.Concrete, r2 + up, l + up, tip + up, Vector2.zero, Vector2.right, Vector2.up);
+                }
+                mb.Transform = Matrix4x4.identity;
+                RiverPiers.Add(new Vector3(c.x, top, c.y));
+            }
         }
 
         /// <summary>Paths by their OSM surface: the Spree paths are packed earth and gravel, not paving.</summary>

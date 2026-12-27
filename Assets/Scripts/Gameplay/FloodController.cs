@@ -26,6 +26,16 @@ namespace Stralau.Gameplay
         Transform outer, inner;
         Material outerMat, innerMat;
 
+        // the breach at Markgrafendamm: the strip of land holds for the first quarter of an hour, then the Spree
+        // tears through it into the Rummelsburger See and the water stands well above the old street level
+        public const float BreachStart = 13.4f, BreachFull = 15.4f;   // minutes
+        public float Breach { get; private set; } = -9f;               // water surface in the breach channel
+        public bool BreachOpen => Breach > Site.GroundY + 0.2f;
+        Transform breach;
+        Material breachMat;
+        Neck neck;
+        AudioSource breachRoar;
+
         public float Outer { get; private set; }
         public float Underground { get; private set; }
 
@@ -38,7 +48,7 @@ namespace Stralau.Gameplay
             return keys[keys.Length - 1].y;
         }
 
-        public void Build()
+        public void Build(WorldData data = null)
         {
             // hole/interior rectangle in the building frame
             Rect h = Site.UndergroundBounds;
@@ -78,6 +88,26 @@ namespace Stralau.Gameplay
             inner = innerGo.transform;
             innerMat = Mats.InteriorWater;
 
+            // the breach channel: a strip of rushing water along the neck, hidden below ground until it opens
+            neck = data != null ? data.neck : null;
+            if (neck != null)
+            {
+                var mbb = new MeshBuilder();
+                breachMat = new Material(Mats.Water) { name = "Breach water" };
+                breachMat.color = new Color(0.36f, 0.33f, 0.25f, breachMat.color.a);   // muddy, full of earth
+                Vector3 a = new Vector3(neck.ax, 0, neck.az), b = new Vector3(neck.bx, 0, neck.bz);
+                Vector3 dir = (b - a).normalized, side = new Vector3(dir.z, 0, -dir.x) * (neck.w + 2f);
+                a -= dir * 30f; b += dir * 30f;
+                AddUpQuad(mbb, breachMat, a - side, a + side, b + side, b - side, 1f / 40f);
+                var bgo = mbb.Build("Water (breach)", transform, false);
+                bgo.isStatic = false;
+                breach = bgo.transform;
+                var roarHost = new GameObject("Breach roar");
+                roarHost.transform.SetParent(transform, false);
+                roarHost.transform.position = (a + b) * 0.5f + Vector3.up * 2f;
+                breachRoar = Audio.Sfx.Loop(roarHost, Audio.Sfx.WaveRoar, 0f, true);
+                breachRoar.maxDistance = 420f;
+            }
             foreach (var mr in GetComponentsInChildren<MeshRenderer>())
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Update();
@@ -100,9 +130,18 @@ namespace Stralau.Gameplay
             float u = Eval(UndergroundKeys, minute);
             Underground = Outer > Site.GroundY - 0.05f ? Mathf.Max(u, Outer) : u;
             float bob = Mathf.Sin(Time.time * 0.9f) * 0.03f;
+            float t = Time.time;
             if (outer) outer.position = new Vector3(0, Outer + bob, 0);
             if (inner) inner.position = new Vector3(0, Underground + bob * 0.5f, 0);
-            float t = Time.time;
+            float bk = Mathf.Clamp01((minute - BreachStart) / (BreachFull - BreachStart));
+            Breach = bk <= 0f ? -9f : Mathf.Lerp(Site.GroundY - 0.6f, Site.GroundY + 1.25f, Mathf.SmoothStep(0, 1, bk));
+            if (breach)
+            {
+                breach.gameObject.SetActive(bk > 0f);
+                breach.position = new Vector3(0, Mathf.Max(Breach, Outer) + bob * 2f, 0);
+                if (breachMat) breachMat.mainTextureOffset = new Vector2(t * 0.09f, -t * 0.12f);   // fast, towards the See
+                if (breachRoar) breachRoar.volume = bk > 0f ? 0.9f : 0f;
+            }
             if (outerMat) outerMat.mainTextureOffset = new Vector2(t * 0.004f, t * 0.0025f);
             if (innerMat) innerMat.mainTextureOffset = new Vector2(t * 0.01f, -t * 0.006f);
         }
@@ -113,8 +152,23 @@ namespace Stralau.Gameplay
             float level = Site.InUnderground(p) ? Underground : Outer;
             var wave = GameManager.I ? GameManager.I.Wave : null;
             if (wave != null && wave.Active && p.x < wave.FrontX) level = Mathf.Max(level, wave.Height);
+            if (Breach > level && InBreach(p)) level = Breach;
             return level;
         }
+
+        /// <summary>Distance from the centre line of the breach channel, and where along it (0 = Spree bank, 1 = See).</summary>
+        public float BreachDistance(Vector3 p, out Vector2 along)
+        {
+            along = Vector2.zero;
+            if (neck == null) return 9999f;
+            Vector2 q = new Vector2(p.x, p.z), a = new Vector2(neck.ax, neck.az), b = new Vector2(neck.bx, neck.bz), ab = b - a;
+            float tt = Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude);
+            along = ab.normalized;
+            return Vector2.Distance(q, a + ab * tt);
+        }
+
+        public bool InBreach(Vector3 p) => neck != null && BreachDistance(p, out _) < neck.w;
+        public Neck NeckData => neck;
 
         /// <summary>True when standing in the open river (not on the peninsula interior) — used for current.</summary>
         public bool InRiver(Vector3 p, float groundY) => !Site.InUnderground(p) && groundY < Site.GroundY - 1.5f;

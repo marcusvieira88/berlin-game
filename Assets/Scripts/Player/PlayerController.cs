@@ -224,23 +224,19 @@ namespace Stralau.Player
 
             // river current: drags swimmers downstream; in the breach it is overwhelming
             float ground = world.GroundAt(transform.position.x, transform.position.z);
-            if (WaterDepth > 0.8f && gm.Flood.InRiver(transform.position, ground))
+            bool inBreach = gm.Flood.BreachOpen && gm.Flood.InBreach(transform.position);
+            if (WaterDepth > 0.8f && (inBreach || gm.Flood.InRiver(transform.position, ground)))
             {
-                Vector2 p = new Vector2(transform.position.x, transform.position.z);
-                Vector2 a = new Vector2(neck.ax, neck.az), b = new Vector2(neck.bx, neck.bz);
-                Vector2 ab = b - a;
-                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
-                Vector2 closest = a + ab * t;
-                float d = Vector2.Distance(p, closest);
-                if (d < neck.w + 15f)
+                float d = gm.Flood.BreachDistance(transform.position, out Vector2 along);
+                if (gm.Flood.BreachOpen && d < neck.w + 15f)
                 {
-                    // push back towards the peninsula (east side of the breach) and drain stamina
-                    Vector2 away = new Vector2(ab.y, -ab.x).normalized;
-                    move += new Vector3(away.x, 0, away.y) * 4.5f + new Vector3(-ab.x, 0, -ab.y).normalized * 2f;
+                    // the breach: the Spree pours through towards the Rummelsburger See and throws you back to the peninsula
+                    Vector2 away = new Vector2(along.y, -along.x);
+                    move += new Vector3(away.x, 0, away.y) * 4.5f + new Vector3(along.x, 0, along.y) * 3f;
                     Stamina = Mathf.Max(0, Stamina - Time.deltaTime * 6f);
                     if (Time.time - lastCurrentToast > 4f) { gm.Toast("The current in the breach is far too strong!"); lastCurrentToast = Time.time; }
                 }
-                else move += new Vector3(-0.8f, 0, 0.35f);   // the Spree flows west towards Mitte
+                else if (!inBreach) move += new Vector3(-0.8f, 0, 0.35f);   // the Spree flows west towards Mitte
             }
 
             cc.Move(move * Time.deltaTime);
@@ -250,7 +246,14 @@ namespace Stralau.Player
             UpdateBreath(gm, true);
             UpdateFocus(gm, canAct);
             if (transform.position.y < -40f) gm.Die("You fell into the dark.");
+            // the streets flood in the last minutes: once you are swept off your feet outside, it is over
+            bool streetFlood = gm.Phase == Phase.Playing && Swimming && gm.Elapsed > 26.5f * 60f &&
+                               !Site.InUnderground(transform.position) && !gm.Flood.InRiver(transform.position, ground) &&
+                               gm.Flood.Outer > Site.GroundY + 0.15f;
+            floodSwept = streetFlood ? floodSwept + Time.deltaTime : 0f;
+            if (floodSwept > 3f) gm.Die(Story.FloodEnd, true);
         }
+        float floodSwept;
 
         public bool Running { get; private set; }
         public bool RunToggle;
@@ -320,7 +323,7 @@ namespace Stralau.Player
                 string where = Site.InUnderground(transform.position)
                     ? (transform.position.y < Site.LevelY(-1) ? "in the flooded Tiefgarage under Alt-Stralau 13–15" : "in the flooded Keller")
                     : "in the Spree";
-                gm.Die($"You ran out of air {where}.\n\nThe water was too cold and too dark to find the way back up.");
+                gm.Die($"You ran out of air {where}.\n\nThe water was too cold and too dark to find the way back up.", true);
             }
         }
 
@@ -365,7 +368,7 @@ namespace Stralau.Player
             {
                 Model.SetSpeed(InVehicle || Playing != null ? 0 : speedSmoothed);
                 Model.Swimming = Swimming;
-                Model.Sitting = InVehicle || (Playing != null && PlaySeated);
+                Model.Sitting = (InVehicle && !(InBoat && boat.Paddle)) || (Playing != null && PlaySeated);
                 Model.Riding = Riding && !InVehicle;
                 Model.SetVisible(!FirstPerson || InVehicle);
             }

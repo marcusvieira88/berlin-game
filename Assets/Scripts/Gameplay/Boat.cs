@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Stralau.Characters;
 using Stralau.World;
 using UnityEngine;
 
@@ -9,6 +10,9 @@ namespace Stralau.Gameplay
     {
         public string BoatName;
         public bool IsEscapeBoat;
+        public bool Paddle;                              // a stand-up paddle board: no key, one person, slow, standing
+        Transform paddleTf;
+        public static readonly List<Boat> Sups = new List<Boat>();
         public Transform Seat;
         public bool Driving { get; private set; }
         float speed, yawVel;
@@ -93,6 +97,61 @@ namespace Stralau.Gameplay
             return b;
         }
 
+        /// <summary>
+        /// A stand-up paddle board (SUP) left at the water: 3.4 m inflatable board with a deck pad and a fin, the paddle
+        /// lying on it. Anyone can take it, it carries one person standing, and it is slow, but it floats.
+        /// </summary>
+        public static Boat CreateSup(Transform parent, string name, Vector3 pos, float yaw, Color colour, WorldBuilder world)
+        {
+            var go = new GameObject("SUP " + name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var b = go.AddComponent<Boat>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None;
+            b.BoatName = name; b.Paddle = true; b.world = world;
+
+            var mb = new MeshBuilder();
+            var skin = Mats.Colored(colour, 0.55f);
+            var white = Mats.Colored(new Color(0.95f, 0.95f, 0.93f), 0.5f);
+            float hw = 0.42f, hz = 1.45f, t = 0.15f;
+            mb.Box(skin, new Vector3(-hw, 0, -hz), new Vector3(hw, t, hz));
+            // rounded nose and tail: narrowing boxes
+            for (int k = 1; k <= 4; k++)
+            {
+                float w2 = hw * (1f - k * 0.2f), z0 = hz + (k - 1) * 0.1f, z1 = hz + k * 0.1f;
+                mb.Box(skin, new Vector3(-w2, 0.01f * k, z0), new Vector3(w2, t + 0.01f * k, z1));
+                float w3 = hw * (1f - k * 0.12f);
+                mb.Box(skin, new Vector3(-w3, 0, -hz - k * 0.06f), new Vector3(w3, t, -hz - (k - 1) * 0.06f));
+            }
+            mb.Box(white, new Vector3(-hw - 0.005f, 0.05f, -hz), new Vector3(hw + 0.005f, 0.08f, hz));          // rail stripe
+            mb.Box(Mats.Fabric(new Color(0.15f, 0.15f, 0.16f)), new Vector3(-0.32f, t, -0.9f), new Vector3(0.32f, t + 0.012f, 0.6f));   // deck pad
+            mb.Box(Mats.Black, new Vector3(-0.01f, -0.18f, -hz + 0.1f), new Vector3(0.01f, 0f, -hz + 0.35f));  // fin
+            var hull = mb.Build("Board", go.transform, true);
+            hull.isStatic = false;
+
+            // the paddle: lying on the board until you take it
+            var pm = new MeshBuilder();
+            pm.Box(Mats.Black, new Vector3(-0.015f, -0.015f, -0.9f), new Vector3(0.015f, 0.015f, 0.95f));
+            pm.Box(Mats.Black, new Vector3(-0.06f, -0.015f, 0.92f), new Vector3(0.06f, 0.015f, 0.98f));    // T-grip
+            pm.Box(Mats.Colored(colour * 0.8f, 0.5f), new Vector3(-0.1f, -0.01f, -1.35f), new Vector3(0.1f, 0.01f, -0.9f));   // blade
+            var paddle = pm.Build("Paddle", go.transform, false);
+            paddle.transform.localPosition = new Vector3(0.12f, t + 0.03f, 0.1f);
+            b.paddleTf = paddle.transform;
+
+            var seat = new GameObject("Stand");
+            seat.transform.SetParent(go.transform, false);
+            seat.transform.localPosition = new Vector3(0, t + 0.01f, -0.15f);
+            b.Seat = seat.transform;
+
+            var inter = hull.AddComponent<Interactable>();
+            inter.Prompt = () => b.Driving ? "" : $"Take the paddle board ({name})";
+            inter.OnUse = b.TryBoard;
+            Sups.Add(b);
+            return b;
+        }
+
         static void BuildHull(MeshBuilder mb, float L, float B, Material side)
         {
             // simple planing hull: box aft section + wedge bow, deck at y=0.6, keel at -0.5
@@ -159,6 +218,16 @@ namespace Stralau.Gameplay
         {
             var gm = GameManager.I;
             if (Driving) return;
+            if (Paddle)
+            {
+                Driving = true;
+                rescue = gm.RescuePoint;
+                gm.Player.EnterBoat(this);
+                gm.SetObjective("Paddle to the rescue ship on the Spree, east of Insel der Jugend.\nW/S paddle · A/D steer. Slow, so keep going!", rescue, "Rescue ship");
+                gm.Toast("You stand up on the board. Wobbly, slow, but it floats.");
+                gm.Toast(gm.PartnerSaved || gm.SavedNeighbours > 0 ? "The board carries only you. The others have to find another way." : "Just you and the paddle.", 5f);
+                return;
+            }
             if (!IsEscapeBoat)
             {
                 gm.Toast($"The {BoatName} is locked. No key, no chance.");
@@ -182,6 +251,42 @@ namespace Stralau.Gameplay
             gm.Toast(n > 0 ? $"{n} neighbour{(n > 1 ? "s" : "")} on board" + (gm.PartnerSaved ? $", and {gm.CompanionName}." : ".") : (gm.PartnerSaved ? $"{gm.CompanionName} jumps in next to you." : "You are alone on the boat."), 5f);
         }
 
+        float lastBump;
+        static readonly Collider[] hits = new Collider[24];
+        Vector3 hullHalf;
+
+        /// <summary>Would the hull, moved to <paramref name="next"/>, run into anything solid above or just below the waterline?</summary>
+        bool Blocked(Vector3 next, float water)
+        {
+            if (hullHalf == Vector3.zero)
+            {
+                // the hull's size from its own meshes, measured in the boat's frame
+                var b = new Bounds(Vector3.zero, Vector3.zero);
+                foreach (var mf in GetComponentsInChildren<MeshFilter>())
+                {
+                    if (mf.sharedMesh == null) continue;
+                    var mb = mf.sharedMesh.bounds;
+                    var m = transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    for (int i = 0; i < 8; i++)
+                        b.Encapsulate(m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))));
+                }
+                hullHalf = new Vector3(Mathf.Clamp(b.extents.x * 0.85f, 0.8f, 3f), 0.7f, Mathf.Clamp(b.extents.z * 0.9f, 2f, 9f));
+            }
+            var centre = new Vector3(next.x, water + 0.25f, next.z);
+            int n = Physics.OverlapBoxNonAlloc(centre, hullHalf, hits, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = hits[i];
+                if (c is TerrainCollider || c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<CharacterController>() || c.GetComponentInParent<Npc>()) continue;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Test hook: would this hull hit something with its centre at <paramref name="at"/> (water level given)?</summary>
+        public bool WouldHit(Vector3 at, float water) => Blocked(at, water);
+
         void Update()
         {
             var gm = GameManager.I;
@@ -199,25 +304,47 @@ namespace Stralau.Gameplay
             {
                 float throttle = TestThrottle ?? (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 0.5f : 0f);
                 float steer = TestSteer ?? (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-                speed = Mathf.MoveTowards(speed, throttle * 21f, (throttle != 0 ? 6f : 3f) * Time.deltaTime);
-                yawVel = Mathf.Lerp(yawVel, steer * Mathf.Lerp(25f, 55f, Mathf.Abs(speed) / 21f) * Mathf.Sign(speed + 0.01f), 4f * Time.deltaTime);
+                float top = Paddle ? 4.2f : 21f;
+                speed = Mathf.MoveTowards(speed, throttle * top, (throttle != 0 ? (Paddle ? 1.6f : 6f) : (Paddle ? 0.8f : 3f)) * Time.deltaTime);
+                float turn = Paddle ? 38f : Mathf.Lerp(25f, 55f, Mathf.Abs(speed) / 21f);
+                yawVel = Mathf.Lerp(yawVel, steer * turn * (Paddle ? 1f : Mathf.Sign(speed + 0.01f)), 4f * Time.deltaTime);
             }
             transform.Rotate(0, yawVel * Time.deltaTime, 0, Space.World);
             Vector3 fwd = transform.forward; fwd.y = 0; fwd.Normalize();
             Vector3 next = transform.position + fwd * speed * Time.deltaTime;
             // run aground: check ground just ahead of the bow
-            Vector3 probe = next + fwd * Mathf.Sign(speed) * 4.5f;
+            Vector3 probe = next + fwd * Mathf.Sign(speed) * (Paddle ? 2f : 4.5f);
             float ground = world != null ? world.GroundAt(probe.x, probe.z) : -10f;
-            if (ground > gm.Flood.LevelAt(probe) - 0.5f)
+            if (ground > gm.Flood.LevelAt(probe) - (Paddle ? 0.2f : 0.5f))
             {
                 speed *= -0.25f;
                 next = transform.position;
                 gm.Toast("Too shallow!", 1f);
             }
+            else if (Mathf.Abs(speed) > 0.05f && Blocked(next, water) && !Blocked(transform.position, water))   // already touching (casting off): let it pull away
+            {
+                // piers, jetties, bridge piers, moored boats, quay walls: the hull bumps off them
+                if (Mathf.Abs(speed) > 4f) Audio.Sfx.Play(Audio.Sfx.Splash, transform.position, 0.5f);
+                speed *= -0.3f;
+                next = transform.position;
+                if (Time.time - lastBump > 1.5f) { gm.Toast("Bump! You can't get through there.", 1.2f); lastBump = Time.time; }
+            }
             next.y = water + 0.1f + Mathf.Sin(Time.time * 2f) * 0.05f;
             transform.position = next;
             transform.rotation = Quaternion.Euler(-Mathf.Abs(speed) * 0.35f, transform.eulerAngles.y, Mathf.Sin(Time.time * 1.7f) * 1.5f - yawVel * 0.05f);
             if (engine) engine.pitch = 0.8f + Mathf.Abs(speed) / 21f * 0.9f;
+            if (Paddle)
+            {
+                // the paddle in your hands: dip on one side, pull back, swing over to the other
+                transform.rotation = Quaternion.Euler(Mathf.Sin(Time.time * 1.9f) * 2.5f, transform.eulerAngles.y, Mathf.Sin(Time.time * 1.3f) * 3f);
+                if (paddleTf)
+                {
+                    float ph = Time.time * (Mathf.Abs(speed) > 0.3f || yawVel * yawVel > 4f ? 2.4f : 0.6f);
+                    float side = Mathf.Sign(Mathf.Sin(ph * 0.5f));
+                    paddleTf.localPosition = new Vector3(side * 0.42f, 1.05f, -0.05f + Mathf.Sin(ph) * 0.35f);
+                    paddleTf.localRotation = Quaternion.Euler(-70f + Mathf.Cos(ph) * 18f, 0, side * -12f);
+                }
+            }
 
             if (gm.Phase == Phase.Playing && Vector3.Distance(new Vector3(next.x, 0, next.z), new Vector3(rescue.x, 0, rescue.z)) < 40f)
             {

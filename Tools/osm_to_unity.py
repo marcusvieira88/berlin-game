@@ -150,7 +150,8 @@ ax, az = NECK_A; bx, bz = NECK_B
 t = np.clip(((lx - ax) * (bx - ax) + (lz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
 dn = np.hypot(lx - (ax + t * (bx - ax)), lz - (az + t * (bz - az)))
 neck = np.clip((NECK_HALF_WIDTH - dn) / 12.0, 0, 1)
-h = h * (1 - neck) + (-1.6) * neck
+# The land is no longer carved here: the strip stays walkable for the first quarter of an hour and the
+# game opens the breach itself (FloodController), so the EDEKA and Markgrafendamm can still be reached.
 
 h = np.flipud(h)  # row 0 = south for Unity (heights[z, x])
 h16 = np.clip((h - TERRAIN_MIN_Y) / TERRAIN_HEIGHT, 0, 1)
@@ -182,13 +183,16 @@ def num(v, default=None):
         return default
 
 
+# mapped but not there in the game's afternoon: the event ship moored in the bay behind the peninsula
+NOT_THERE = {1243196838}   # Kulturschiff Paula
+
 buildings, roads, piers, greens, paved = [], [], [], [], []
 for e in region:
     if e["type"] != "way" or "geometry" not in e:
         continue
     t = e.get("tags", {})
     pts = [to_local(p) for p in e["geometry"] if p]
-    if "building" in t and e["id"] != MAIN_BUILDING_WAY:
+    if "building" in t and e["id"] != MAIN_BUILDING_WAY and e["id"] not in NOT_THERE:
         if len(pts) < 4 or pts[0] != pts[-1]:
             continue
         if t.get("building") in ("roof", "carport") or t.get("location") == "underground":
@@ -500,7 +504,7 @@ mainpts = [to_local(p) for p in main["geometry"][:-1]]
 if poly_area(mainpts + [mainpts[0]]) < 0:
     mainpts = mainpts[::-1]
 # the Kleingartenanlage "Alfred Kowalke": its outline, so the game can fence it and lay out the gardens
-for el in region["elements"]:
+for el in region:
     t = el.get("tags", {})
     if t.get("landuse") == "allotments" and "Kowalke" in t.get("name", "") and "geometry" in el:
         pts = [to_local(g) for g in el["geometry"]]

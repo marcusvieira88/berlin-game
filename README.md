@@ -2,8 +2,9 @@
 
 A 3D survival game for Unity, set on the Stralau peninsula in Berlin-Friedrichshain.
 
-It is the afternoon of 26 December. A storm surge is rolling up the Spree, and the strip of land at
-Markgrafendamm, the only link between Stralau and the rest of Berlin, has already been washed away.
+It is the afternoon of 26 December. A storm surge is rolling up the Spree, and the water is already running
+over the strip of land at Markgrafendamm, the only link between Stralau and the rest of Berlin. It holds for
+about a quarter of an hour (you can still walk to the EDEKA) and then breaks.
 In **30 real-time minutes** a giant wave reaches **Alt-Stralau 13** and then floods the whole city.
 
 **Marcus** (38, from Brazil) and **Avgu** (34, from Israel) are at home in **flat 407 on the 4th floor
@@ -98,6 +99,16 @@ arrives.
 | ![](Docs/screenshots/76d_care_chess.jpg) | ![](Docs/screenshots/76f_care_resident_room.jpg) |
 | **Bootsbauerstraße: steel roof canopies** | **The end of the peninsula from above** |
 | ![](Docs/screenshots/77b_bootsbauerstrasse_blocks.jpg) | ![](Docs/screenshots/77c_peninsula_end_aerial.jpg) |
+| **The loft factory on Glasbläserallee** | **Corten stair tower, steel gallery, annex** |
+| ![](Docs/screenshots/78_loft_factory_courtyard.jpg) | ![](Docs/screenshots/78b_loft_factory_tower_gallery.jpg) |
+| **Climb the stair tower: every floor is there** | **Mira teaches stand-up paddling** |
+| ![](Docs/screenshots/78f_loft_stair_tower.jpg) | ![](Docs/screenshots/78i_loft_flat_mira.jpg) |
+| **The Palmkernölspeicher from Nixenkai** | **Stepped gable with pilaster strips** |
+| ![](Docs/screenshots/79_speicher_nixenkai.jpg) | ![](Docs/screenshots/79b_speicher_stepped_gable.jpg) |
+| **Fenced gardens on the Spree path** | **Houseboats at the bank** |
+| ![](Docs/screenshots/80_shore_gardens_path.jpg) | ![](Docs/screenshots/80d_houseboats.jpg) |
+| **Markgrafendamm breaks at minute 15** | **A paddle board at the Speicher quay** |
+| ![](Docs/screenshots/81b_breach_open_min16.jpg) | ![](Docs/screenshots/83_sup_at_the_quay.jpg) |
 
 ![Stralau peninsula from above](Docs/screenshots/02_aerial_peninsula.jpg)
 
@@ -199,10 +210,17 @@ stele to read about them.
 **Animals:** dogs, foxes in the green areas (they run away), beavers near the bank (they dive),
 ducks and swans on the water, gulls overhead.
 
-When the wave is close, the camera turns round to show it coming. If it catches you, the screen fills with water and the current carries fish, cars, bikes, benches
-and people past you before the game tells you that you could not escape and offers to try again.
-You can also run out of air: in the flooded garage or cellar, trying to swim the breach at Markgrafendamm,
-or running out of stamina in the river. If you fall into the Spree, swim
+When the wave is close, the camera turns round to show it coming. If the water gets you (the wave, the flooded
+streets in the last minutes, or running out of air), you don't just float about: the whole screen turns blue,
+you drift in the middle of it with fish, cars, bikes and benches tumbling past, and the game says **WE LOST ·
+THE FLOOD TOOK YOU** and offers to try again. You can run out of air in the flooded garage or cellar, trying to
+swim the breach at Markgrafendamm once it has opened, or running out of stamina in the river.
+
+**Escape vehicles:** the SPREEPERLE (with its key), and three stand-up paddle boards (SUP): two at the quay of
+the Palmkernölspeicher and one at the end of Glasbläserallee. A board needs no key, carries only you, standing,
+and is slow (about 4 m/s against the boat's 21), but it floats. Mira in the loft factory, Ruth and Kofi in the
+Speicher tell you about them and mark them on the map. Boats and boards bump off jetties, moored boats and the
+concrete river piers of the Elsenbrücke instead of sailing through them. If you fall into the Spree, swim
 to the bank and keep pressing W: you pull yourself up onto the path and play on.
 
 ### How the water works
@@ -212,6 +230,9 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Underground** (`FloodController.UndergroundKeys`): the ramps let water into the shared car park
   from minute 3. It is knee-deep by minute 13 and waist-deep by minute 21. The cellar floods from
   minute 21 and is full by minute 28.
+* **Breach** (`FloodController.Breach`): the strip at Markgrafendamm is dry land until minute 13.4. Then the
+  Spree tears through it into the Rummelsburger See: muddy, roaring water rises 1.25 m above the old street by
+  minute 15.4, and its current throws swimmers back to the peninsula. The EDEKA can be reached until then.
 * **Wave** (`Wave.cs`): you can see it from 90 s before impact. It moves west to east at 24 m/s and
   reaches Alt-Stralau 13 at exactly 30:00.
 
@@ -220,10 +241,9 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Map data: © OpenStreetMap contributors (ODbL).** Raw extracts are in `Tools/osm/`:
   buildings, streets, water, parks and piers for the area marked on the map.
   `Tools/osm_to_unity.py` converts them into `Assets/Resources/World/`:
-  * a 1025² heightmap with the river bed, the banks and the **breach channel along Markgrafendamm**
-    that cuts the peninsula off,
+  * a 1025² heightmap with the river bed and the banks (the breach at Markgrafendamm is opened in game, at minute 13–15),
   * a ground colour map,
-  * `world.json` with 1522 building footprints (heights from `building:levels` / `height`),
+  * `world.json` with 1548 building footprints (heights from `building:levels` / `height`),
     2890 streets and paths, 82 piers, real and filled-in trees, bus stops and the rail lines
     (`Tools/osm/extra.json`).
   `Tools/preview_map.png` shows the result. Local coordinates are metres with the origin at
@@ -275,6 +295,23 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   nightstand, wardrobe, armchair and a name plate. 20 residents, most of them simply waiting, some playing
   chess or watching the news; two nurses, Anja and Kwame, stay with them. The TV (`World/TvNews.cs`) runs a
   breaking-news loop: Finland, Norway and Denmark are under water and the wave is coming to Berlin.
+* **The loft factory on Glasbläserallee** (`World/Factories.cs`): the old dark red-brown brick glassworks hall,
+  built by hand after the photos: big white steel-grid windows, a dark steel gallery along the courtyard at the
+  first floor, a recessed dark top storey with a roof terrace, railings and planters, a corten stair tower and
+  a little gabled brick annex with "WBR" sprayed on it. The courtyard in front has sand, raised beds, sunflowers
+  and an anthracite bar fence to the street. Inside, every floor is there: a corridor with flats on both sides,
+  switchback stairs in the tower up to the roof terrace. Most doors are shut; Mira (SUP teacher, 2nd floor) and
+  Bernd (who blew glass in this hall for 30 years, 1st floor) are at home.
+* **The Palmkernölspeicher**, Am Speicher 11–15: red brick, six storeys of small round-arched windows over big
+  arched windows and doors (one orange), cornice bands, pilaster strips, a corbelled eave and a stepped gable
+  with blind arches at each end under a pitched roof. Six floors of lofts inside with a stair tower at the street
+  end; Ruth (the architect who converted it) and Kofi (filming everything from the top floor) are at home.
+* **Gardens on the Spree path** (`World/ShoreGardens.cs`): after the photos of Caroline-Tübbecke-Ufer opposite
+  Hafen Treptow, each block's garden is fenced off from the earth path with green wire mesh, mostly with a dense
+  hedge behind and shrubs in the lawn; gates where paths come down. Benches face the water, three houseboats are
+  moored at the bank (they float up with the flood).
+* **Bridges**: the long river bridge (Elsenbrücke) now has an arched deck and heavy concrete river piers with
+  cutwaters. The event ship that OSM maps in the bay behind the peninsula (Kulturschiff Paula) is left out.
 * **The grounds of 13–15** (`World/SiteGrounds.cs`): as in Street View and the aerial photo, a mown lawn
   surrounds the three houses on top of the shared garage. Paved paths lead to the doors and the garage
   driveways. There are clipped hedges, small round-crowned trees and shrubs, and a low (1 m) anthracite
@@ -394,6 +431,8 @@ Assets/Scripts/
   UI/WaveEnd.cs              the underwater end screen
   World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA, the Radladen., URBAyN and the care home
   World/TvNews.cs            the care home's TV: breaking news, map, ticker, the anchor's voice
+  World/Factories.cs         the loft factory and the Palmkernölspeicher: facades, floors, stairs, flats
+  World/ShoreGardens.cs      fenced gardens, hedges, benches and houseboats on the Spree path
   Gameplay/SBahn.cs          S-Bahn trains with announcements
   Gameplay/Bike.cs           rideable bikes in twelve styles, each with its own speed
   Gameplay/DrivableBus.cs    get into a parked bus and drive it, with passengers

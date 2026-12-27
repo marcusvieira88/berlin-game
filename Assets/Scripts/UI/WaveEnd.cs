@@ -17,7 +17,7 @@ namespace Stralau.UI
             public float y, speed, size, spin, phase, delay, wobble;
         }
 
-        static Texture2D fish, person, car, bike, bench, bubble, gradient;
+        static Texture2D fish, person, car, bike, bench, bubble, gradient, hero;
         static Item[] items;
 
         static void Init()
@@ -28,6 +28,7 @@ namespace Stralau.UI
             bike = Paint(64, 40, BikeShape);
             bench = Paint(64, 32, BenchShape);
             bubble = Paint(32, 32, BubbleShape);
+            hero = PaintHero(160, 240);
             gradient = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
             for (int i = 0; i < 64; i++)
             {
@@ -64,7 +65,7 @@ namespace Stralau.UI
         {
             if (items == null) Init();
             var old = GUI.color;
-            float flood = Mathf.Clamp01(t / 1.1f);
+            float flood = Mathf.Clamp01(t / 0.55f);
             // the water rises up the screen from the bottom, then covers it
             float top = H * (1f - flood);
             GUI.color = new Color(1, 1, 1, Mathf.Lerp(0.6f, 1f, flood));
@@ -105,6 +106,27 @@ namespace Stralau.UI
                 GUI.color = new Color(c.r, c.g, c.b, c.a * Mathf.Clamp01(lt * 1.5f) * 0.92f);
                 GUI.DrawTexture(new Rect(x - w / 2, y - h / 2, w, h), it.tex);
                 GUI.matrix = m;
+            }
+            // you: floating in the middle of it all, arms spread, turning slowly, hair and clothes drifting
+            {
+                float s = Mathf.Clamp01(t / 1.4f);
+                float hx = W * 0.5f + Mathf.Sin(t * 0.37f) * 26f, hy = H * 0.5f + Mathf.Sin(t * 0.61f) * 18f - (1f - s) * 120f;
+                float hw = 230f, hh = hw * 1.5f;
+                var m0 = GUI.matrix;
+                GUIUtility.RotateAroundPivot(Mathf.Sin(t * 0.23f) * 24f + t * 4f, new Vector2(hx, hy));
+                GUI.color = new Color(0f, 0f, 0f, 0.3f * s);
+                GUI.DrawTexture(new Rect(hx - hw / 2 + 10, hy - hh / 2 + 14, hw, hh), hero);
+                GUI.color = new Color(0.72f, 0.82f, 0.9f, 0.97f * s);   // tinted by the water
+                GUI.DrawTexture(new Rect(hx - hw / 2, hy - hh / 2, hw, hh), hero);
+                GUI.matrix = m0;
+                // a trail of air from the mouth
+                for (int i = 0; i < 7; i++)
+                {
+                    float bt = (t * 0.5f + i / 7f) % 1f;
+                    float bs = 10f + i % 3 * 6f;
+                    GUI.color = new Color(0.85f, 0.95f, 1f, 0.65f * (1f - bt) * s);
+                    GUI.DrawTexture(new Rect(hx + Mathf.Sin(bt * 9f + i) * 14f - bs / 2, hy - hh * 0.38f - bt * H * 0.45f, bs, bs), bubble);
+                }
             }
             // murk over everything, darker at the edges
             GUI.color = new Color(0.0f, 0.05f, 0.12f, 0.25f * flood);
@@ -183,6 +205,49 @@ namespace Stralau.UI
                          Line(x, y, 0.45f, 0.35f, 0.42f, 0.2f, 0.035f) || Line(x, y, 0.36f, 0.18f, 0.5f, 0.18f, 0.05f) ||
                          Line(x, y, 0.72f, 0.35f, 0.7f, 0.15f, 0.035f) || Line(x, y, 0.64f, 0.12f, 0.78f, 0.15f, 0.035f);
             return rims || frame ? 1f : 0f;
+        }
+
+        // the player, seen from the front, arms and legs spread as the water carries them (y = 0 at the top)
+        static Texture2D PaintHero(int w, int h)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    Color acc = Color.clear;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var c = HeroColor((x + 0.25f + 0.5f * (k & 1)) / w, 1f - (y + 0.25f + 0.5f * (k >> 1)) / h);
+                        acc += new Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a);
+                    }
+                    px[y * w + x] = acc.a > 0 ? new Color(acc.r / acc.a, acc.g / acc.a, acc.b / acc.a, acc.a / 4f) : Color.clear;
+                }
+            tex.SetPixels(px); tex.Apply();
+            return tex;
+        }
+
+        // the player, seen from the front, arms and legs spread as the water carries them (y = 0 at the top)
+        static Color HeroColor(float x, float y)
+        {
+            var skin = new Color(0.86f, 0.68f, 0.56f); var hairC = new Color(0.22f, 0.15f, 0.1f);
+            var jacket = new Color(0.78f, 0.22f, 0.16f); var jeans = new Color(0.2f, 0.27f, 0.42f); var shoe = new Color(0.12f, 0.12f, 0.13f);
+            if (Ellipse(x, y, 0.45f, 0.1f, 0.024f, 0.008f) || Ellipse(x, y, 0.55f, 0.1f, 0.024f, 0.008f)) return new Color(0.25f, 0.15f, 0.12f);   // closed eyes
+            if (Ellipse(x, y, 0.5f, 0.138f, 0.03f, 0.012f)) return new Color(0.45f, 0.2f, 0.2f);                                              // mouth
+            bool hair = Ellipse(x, y, 0.5f, 0.065f, 0.12f, 0.055f) || Line(x, y, 0.41f, 0.05f, 0.33f, 0.0f, 0.03f) || Line(x, y, 0.59f, 0.05f, 0.69f, 0.01f, 0.03f);
+            if (hair && y < 0.08f) return hairC;
+            if (Ellipse(x, y, 0.5f, 0.105f, 0.095f, 0.065f) || Rect(x, y, 0.46f, 0.16f, 0.54f, 0.2f)) return skin;
+            if (Ellipse(x, y, 0.04f, 0.065f, 0.035f, 0.025f) || Ellipse(x, y, 0.96f, 0.1f, 0.035f, 0.025f)) return skin;   // hands
+            bool torso = Ellipse(x, y, 0.5f, 0.33f, 0.15f, 0.15f) && y > 0.19f || Rect(x, y, 0.37f, 0.3f, 0.63f, 0.52f);
+            if (torso) return Mathf.Abs(x - 0.5f) < 0.01f && y < 0.5f ? new Color(0.85f, 0.85f, 0.8f) : jacket;
+            bool arms = Line(x, y, 0.38f, 0.24f, 0.18f, 0.2f, 0.045f) || Line(x, y, 0.18f, 0.2f, 0.05f, 0.08f, 0.04f) ||
+                        Line(x, y, 0.62f, 0.24f, 0.82f, 0.22f, 0.045f) || Line(x, y, 0.82f, 0.22f, 0.95f, 0.12f, 0.04f);
+            if (arms) return jacket * 0.9f + new Color(0, 0, 0, 0.1f);
+            if (Ellipse(x, y, 0.24f, 0.95f, 0.05f, 0.025f) || Ellipse(x, y, 0.79f, 0.93f, 0.05f, 0.025f)) return shoe;
+            bool legs = Line(x, y, 0.44f, 0.52f, 0.33f, 0.76f, 0.06f) || Line(x, y, 0.33f, 0.76f, 0.26f, 0.92f, 0.05f) ||
+                        Line(x, y, 0.56f, 0.52f, 0.66f, 0.74f, 0.06f) || Line(x, y, 0.66f, 0.74f, 0.76f, 0.9f, 0.05f);
+            if (legs) return jeans;
+            return Color.clear;
         }
 
         static float BenchShape(float x, float y)

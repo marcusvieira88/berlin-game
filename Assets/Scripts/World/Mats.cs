@@ -98,6 +98,8 @@ namespace Stralau.World
         public static Material Paper => Get("paper", () => Opaque(new Color(0.96f, 0.95f, 0.88f), 0.05f));
         public static Material Black => Get("black", () => Opaque(new Color(0.05f, 0.05f, 0.05f), 0.6f));
         public static Material Brick => Get("brick", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = BrickTex(); return m; });
+        /// <summary>The brick texture tinted (darker red-brown for the old factory, warmer for the Speicher).</summary>
+        public static Material BrickTinted(Color tint) => Get("brickT" + tint, () => { var m = Opaque(tint, 0.05f); m.mainTexture = BrickTex(); return m; });
         public static Material Colored(Color c, float gloss = 0.3f) => Get("col" + c + gloss, () => Opaque(c, gloss));
         /// <summary>Cached metallic paint (cars, trains, steel).</summary>
         public static Material Metallic(Color c, float gloss, float metal) => Get("met" + c + gloss + "/" + metal, () => Opaque(c, gloss, metal));

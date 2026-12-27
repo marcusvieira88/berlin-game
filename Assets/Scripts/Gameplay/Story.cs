@@ -9,13 +9,20 @@ namespace Stralau.Gameplay
             "the fish, and everyone who was still on the peninsula.\n\n" +
             "Maybe next time there is still a way out.";
 
+        public const string FloodEnd =
+            "The Spree came up over the kerbs, then over the garden fences, and then it lifted you off your feet.\n\n" +
+            "There was nothing left to stand on and nothing to hold on to. The current took you with the cars, " +
+            "the benches and the bikes, out towards the city.\n\n" +
+            "Maybe next time you find a boat, a bus, or a paddle board in time.";
+
         public const string Title = "STRALAU · 30 MINUTES";
         public const string PadlockCode = "7187";        // parking space 171 → "71", SPREEPERLE built 1987 → "87"
 
         public const string Intro =
             "Saturday afternoon, 26 December. Alt-Stralau 13, Berlin-Friedrichshain. 4th floor, flat 407.\n\n" +
             "A storm surge has pushed up the Elbe and the Havel. Since noon the Spree has been rising faster than any gauge can follow. " +
-            "Twenty minutes ago the water broke through at Markgrafendamm: the only strip of land that joins the Stralau peninsula to the rest of Berlin is gone.\n\n" +
+            "The water is already running over Markgrafendamm, the only strip of land that joins the Stralau peninsula to the rest of Berlin. " +
+            "The fire brigade gives it a quarter of an hour before it breaks, and then Stralau is an island.\n\n" +
             "The radio says the real wave is still coming. It will reach Stralau in thirty minutes, and after that it will flood the whole city.\n\n" +
             "Marcus and Avgu are at home. The power is out. There are boats at the jetties along the shore, but a boat is no use without its key. " +
             "And the house is full of neighbours: families, kids, dogs, old people who won't leave on their own.";
@@ -25,20 +32,22 @@ namespace Stralau.Gameplay
         {
             ("radio_de", "Achtung, Achtung! Hier spricht die Berliner Feuerwehr. Dies ist eine amtliche Gefahrenmeldung."),
             ("radio", "This is an official emergency warning for Berlin. A storm surge is moving up the Spree from Spandau. " +
-                      "The land link to Stralau at Markgrafendamm has been washed away. " +
+                      "The land link to Stralau at Markgrafendamm is about to give way. It may hold for another quarter of an hour, but do not count on it. " +
                       "In about thirty minutes a flood wave will reach Friedrichshain, Treptow and the Stralau peninsula. " +
-                      "Leave cellars and underground car parks now. Do not try to cross to the mainland. " +
+                      "Leave cellars and underground car parks now. " +
                       "If you have access to a boat, go to the water, and take your neighbours with you."),
             ("radio", "I repeat: in about thirty minutes, a flood wave will reach Stralau. This is not a drill."),
         };
 
         public static readonly (float time, string text)[] Radio =
         {
-            (16f,  "RADIO: \"The land link to Stralau at Markgrafendamm has been washed away. Residents of Stralau: do NOT try to cross. The current is deadly.\""),
+            (16f,  "RADIO: \"Markgrafendamm is under water up to the kerbs. The strip to Stralau will not hold for long. Do not get caught on it.\""),
             (30f,  "RADIO: \"THW rescue vessels are gathering on the Spree east of Insel der Jugend. Anyone with access to a boat should head there, and take your neighbours.\""),
             (300f, "RADIO: \"...water has entered the U-Bahn at Schlesisches Tor. Elsenbrücke is closed...\""),
             (600f, "RADIO: \"Twenty minutes. Underground car parks along the Spree are flooding. Stay out of basements.\""),
-            (900f, "RADIO: \"Fifteen minutes. The THW ship at the Spree bend is still taking people on board.\""),
+            (780f, "RADIO: \"Markgrafendamm is breaking up! Anyone on the strip by the EDEKA: get off it now, to either side!\""),
+            (930f, "RADIO: \"The land link to Stralau is gone. The water is pouring through from the Spree into the Rummelsburger See. The current is deadly.\""),
+            (960f, "RADIO: \"Fourteen minutes. The THW ship at the Spree bend is still taking people on board.\""),
             (1200f,"RADIO: \"Ten minutes. The wave has passed Charlottenburg. Water levels in Mitte are rising by the minute.\""),
             (1500f,"RADIO: \"Five minutes. If you can hear this and you are still on Stralau... get on the water now.\""),
             (1680f,"RADIO: \"Two minutes. The wave is visible from the Oberbaumbrücke. God help us.\""),

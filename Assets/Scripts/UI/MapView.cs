@@ -349,6 +349,14 @@ namespace Stralau.UI
             // the boat and the rescue ship, then you (an arrow pointing where you face)
             if (gm.BoatPoint != Vector3.zero) Marker(S(new Vector2(gm.BoatPoint.x, gm.BoatPoint.z)) - off, new Color(0.1f, 0.35f, 0.85f), "SPREEPERLE");
             if (gm.RescuePoint != Vector3.zero) Marker(S(new Vector2(gm.RescuePoint.x, gm.RescuePoint.z)) - off, new Color(0.95f, 0.6f, 0.05f), "Rescue ship");
+            // the stand-up paddle boards, once somebody has told you about them
+            if (GameManager.I != null && GameManager.I.Is("sup"))
+                foreach (var sup in Boat.Sups)
+                    if (sup != null && !sup.Driving)
+                    {
+                        var sp = sup.transform.position;
+                        Marker(S(new Vector2(sp.x, sp.z)) - off, new Color(0.1f, 0.65f, 0.75f), "SUP " + sup.BoatName);
+                    }
             // where you left your bike and the bus you drove
             if (Bike.LastParked != null && Bike.LastParked.Rider == null)
             {
