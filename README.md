@@ -161,8 +161,12 @@ arrives.
 | ![](Docs/screenshots/16e_pavement_cycle_track.jpg) | ![](Docs/screenshots/16g_tiefgarage_ramp.jpg) |
 | **Front doors where OSM puts them** | **Garage blocks with roller doors** |
 | ![](Docs/screenshots/16h_front_door.jpg) | ![](Docs/screenshots/16j_garage_doors.jpg) |
-| **Fences, walls and hedges along their OSM lines** | |
-| ![](Docs/screenshots/16i_fence.jpg) | |
+| **Fences, walls and hedges along their OSM lines** | **A Berlin junction: rounded kerb, bollards, street-name sign, give-way teeth** |
+| ![](Docs/screenshots/16i_fence.jpg) | ![](Docs/screenshots/16k_junction_corner.jpg) |
+| **A zebra crossing with lowered kerbs and its signs** | **Traffic lights at a signal crossing, with the Fußgängerfurt** |
+| ![](Docs/screenshots/16m_crossing.jpg) | ![](Docs/screenshots/16l_traffic_light.jpg) |
+| **Surveyed frontage: front fences, garage doors, doors where they really are** | |
+| ![](Docs/screenshots/16n_survey_frontage.jpg) | |
 | **Shoes shaped like feet: heel, instep, rounded sole** | **The river around the rescue ship from above** |
 | ![](Docs/screenshots/16b_feet_closeup.jpg) | ![](Docs/screenshots/19g_riverside_aerial.jpg) |
 
@@ -305,7 +309,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 
 * **Map data: © OpenStreetMap contributors (ODbL).** Raw extracts are in `Tools/osm/`:
   buildings, streets, water, parks and piers for the area marked on the map, and (`entrances.json`) the
-  entrances, parking entrances, fences, walls, hedges, gates, bollards and garages.
+  entrances, parking entrances, fences, walls, hedges, gates, bollards and garages, and (`crossings.json`) the
+  pedestrian crossings, traffic signals, give-way and stop points and kerb nodes (`Tools/osm_crossings.py`).
   `Tools/osm_to_unity.py` converts them into `Assets/Resources/World/`:
   * a 1025² heightmap with the river bed and the banks (the breach at Markgrafendamm is opened in game, at minute 13–15),
   * a ground colour map,
@@ -489,8 +494,26 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   pavement (`cycleway=track`, as on Alt-Stralau, Stralauer Allee and Markgrafendamm) get a strip of red pavers
   between the setts and the slabs, and the cycle tracks OSM maps as their own ways are raised and red. Where OSM
   maps the pavement separately, that path is raised to pavement height and paved right up to the kerb. Sides
-  tagged `sidewalk=no` stay bare, and pavements stop at junctions, at buildings and at the water. The kerbs are
-  solid: you step up onto the pavement.
+  tagged `sidewalk=no` stay bare, and pavements stop at buildings and at the water. Across the mouth of a driveway
+  or a living street the pavement carries on at kerb-stone height (Gehwegüberfahrt). The kerbs are solid: you step
+  up onto the pavement.
+* **Junctions** (`World/Junctions.cs`, data from `Tools/osm_crossings.py`): as at Berlin crossroads, the pavements
+  turn the corner on a kerb radius (4.5 m, 6 m where two main roads meet) instead of stopping. Where people cross,
+  the kerb is lowered to 3 cm with light ribbed tactile slabs (Bordsteinabsenkung): at both ends of every corner,
+  at every OSM crossing and at every lowered-kerb node. The three OSM zebra crossings have their stripes and blue
+  signs, and the marked and signal crossings have the dashed Fußgängerfurt. At the OSM traffic signals there are
+  stop lines and grey poles with a three-lamp head facing the traffic, the pedestrian head and the yellow button
+  box. OSM give-way and stop points get the white teeth (Haifischzähne) and the sign. Where a side street meets a
+  main road there is a Wartelinie and the red-and-white triangle. Main-road corners have bollards, and each
+  crossroads has a white Berlin street-name sign on a pole.
+* **Frontage survey, building by building** (`Assets/Resources/World/frontage.json`, read by `World/Entrances.cs`):
+  the 97 peninsula buildings along Alt-Stralau, Tunnelstraße, Fischzug, Krachtstraße, Bahrfeldtstraße,
+  Glasbläserallee, Friedrich-Junge-Straße, Bootsbauerstraße, Palmkernzeile, Jollenseglerstraße and Am Speicher were
+  each compared with Street View. For the 65 where something could be seen, the file records by hand where the front
+  doors are (and how many steps lead up to them), the front fences, railings, hedges, walls, planters, bike stands
+  and bin shelters, the garage doors and Tiefgarage ramps, and the bollard rows along the kerb. The game adds these
+  to the OSM data: 51 doors (with steps, landings and railings where the ground floor is raised), front lines placed
+  between the facade and the pavement, and kerb bollards.
 * **Entrances, garages and fences** (`World/Entrances.cs`, data from `Tools/osm_entrances.py`): the front doors
   stand at the entrance points OpenStreetMap records (glazed door, canopy, step, lamp, bell panel and house number),
   with roller doors for garage entrances and steel doors for service entrances. At every underground parking
@@ -572,7 +595,9 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 
 > **About Street View:** Google Street View was used only as a visual reference, looked at in a browser.
 > No Street View imagery is stored in this repository or used as game data. The facades in
-> `facades.json` are written descriptions (colours, storeys, window and roof types) taken by eye.
+> `facades.json` are written descriptions (colours, storeys, window and roof types) taken by eye, and
+> `frontage.json` likewise lists only what was seen (door positions along the facade, fence and hedge types,
+> garage doors), as numbers and words.
 > The footprints come from OpenStreetMap, the layout of 13–15 from the floor plans, and the facades
 > are still an approximation. The floor plans and photos used as reference are not part
 > of this repository.
@@ -628,7 +653,8 @@ Assets/Scripts/
   World/Hideouts.cs          five secret ways out on existing roofs, a garage and a jetty
   Gameplay/HideoutCast.cs    their people, puzzles and escapes (helicopter, glider, zip line, amphibious car, fire boat)
   World/Entrances.cs         doors at the OSM entrances, Tiefgarage ramps, fences, walls, hedges, gates, bollards, garages
-  World/Sidewalks.cs         pavements along every street: kerbs, setts, slabs and red cycle tracks
+  World/Sidewalks.cs         pavements along every street: kerbs, setts, slabs, red cycle tracks, lowered kerbs
+  World/Junctions.cs         Berlin crossroads: rounded kerb corners, crossings, traffic lights, give-way and street-name signs
   World/Landmarks.cs         the Fernsehturm, the Molecule Man and the river barrier below the Elsenbrücke
   Gameplay/FootballMatch.cs  the first-to-3 match against the kids
   Gameplay/Barista.cs        Nele's coffee routine at Kap Frida
@@ -641,6 +667,7 @@ Assets/Scripts/
 Assets/Icons/icon.png        app icon (set by ProjectSetup)
 Tools/osm_to_unity.py        OSM → Unity data pipeline
 Tools/osm_entrances.py       OSM entrances, parking entrances, barriers and garages → entrances.json
+Tools/osm_crossings.py       OSM crossings, traffic signals, give-way/stop and kerb nodes → crossings.json
 Tools/osm_relations.py       adds OSM building relations (courtyard blocks) to world.json
 ```
 
@@ -650,7 +677,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements and walking down a Tiefgarage ramp (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements and walking down a Tiefgarage ramp, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

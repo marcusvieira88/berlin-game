@@ -4,12 +4,18 @@ using UnityEngine;
 
 namespace Stralau.World
 {
-    [Serializable] public class EntranceDoor { public float x, z; public string kind, no; }
+    [Serializable] public class EntranceDoor { public float x, z; public string kind, no; public int steps, survey; }
     [Serializable] public class EntranceGarage { public float x, z, mh; public string kind; }
     [Serializable] public class EntranceGate { public float x, z, w; public string kind; }
-    [Serializable] public class EntranceBarrier { public string kind, ft, mat; public float h; public float[] p; }
+    [Serializable] public class EntranceBarrier { public string kind, ft, mat; public float h; public float[] p; public int survey; }
     [Serializable] public class EntranceRamp { public string tun, svc; public int layer; public float[] p; }
     [Serializable] public class EntranceBlock { public long id; public string kind; public float[] p; }
+    // the street-frontage survey, building by building (Resources/World/frontage.json): facade A→B, outward n
+    [Serializable] public class FrontDoor { public float t; public string kind; public int steps, ramp; }
+    [Serializable] public class FrontFeature { public string kind, at; public float h, t0, t1; }
+    [Serializable] public class FrontGarage { public string type; public float t; }
+    [Serializable] public class FrontEntry { public long id; public float[] a, b, n; public string gf; public int bollards; public FrontDoor[] doors; public FrontFeature[] front; public FrontGarage[] garage; }
+    [Serializable] public class FrontageData { public FrontEntry[] b; }
     [Serializable] public class EntranceData
     {
         public EntranceDoor[] doors; public EntranceGarage[] garages; public float[] bollards; public EntranceGate[] gates;
@@ -98,7 +104,11 @@ namespace Stralau.World
                 for (int i = 0; i + 1 < pts.Count; i++)
                     Index(roads, Vector2.Min(pts[i], pts[i + 1]) - Vector2.one * 8f, Vector2.Max(pts[i], pts[i + 1]) + Vector2.one * 8f, (pts[i], pts[i + 1], r.w, r.hw));
             }
-            if (data?.doors == null) return;
+            if (data == null) return;
+            var fa = Resources.Load<TextAsset>("World/frontage");
+            frontage = fa != null ? JsonUtility.FromJson<FrontageData>(fa.text) : null;
+            MergeSurvey();
+            if (data.doors == null) return;
             foreach (var d in data.doors)
             {
                 var p = new Vector2(d.x, d.z);
@@ -123,9 +133,146 @@ namespace Stralau.World
                 if (!found) continue;
                 if (Shops.Opening(hit.id, hit.a, hit.b, out _, out _, out _) || SecretParties.Opening(hit.id, hit.a, hit.b, out _, out _, out _)) continue;
                 if (Allotments.IsLaube(hit.id)) continue;
+                // a surveyed door where OSM already has one on this wall: keep the OSM door, take the survey's steps
+                if (d.survey == 1)
+                {
+                    bool twin = false;
+                    for (int q = 0; q < placed.Count; q++)
+                        if (placed[q].id == hit.id && placed[q].d.survey == 0 && (new Vector2(placed[q].d.x, placed[q].d.z) - p).sqrMagnitude < 2.5f * 2.5f)
+                        { twin = true; if (placed[q].d.steps == 0) placed[q].d.steps = d.steps; }
+                    if (twin) continue;
+                }
                 withDoors.Add(hit.id);
                 placed.Add((d, hit.id, hit.a, hit.b, hit.o));
             }
+        }
+
+        static FrontageData frontage;
+        public static int SurveyBuildings => frontage?.b?.Length ?? 0;
+        public static int SurveyDoors { get; private set; }
+        public static int SurveyFronts { get; private set; }
+        static readonly List<Vector2> surveyBollards = new List<Vector2>();
+        public static int SurveyPieces { get; private set; }
+        static int surveySkipped, surveyShallow;
+
+        /// <summary>The surveyed street facade of a building: its middle and outward normal (for the screenshots).</summary>
+        public static bool SurveyFacade(long id, out Vector3 mid, out Vector3 outward)
+        {
+            mid = outward = Vector3.zero;
+            if (frontage?.b == null) return false;
+            foreach (var e in frontage.b)
+            {
+                if (e.id != id) continue;
+                var m = (FA(e) + FB(e)) * 0.5f;
+                mid = new Vector3(m.x, G(m), m.y); outward = new Vector3(e.n[0], 0, e.n[1]);
+                return true;
+            }
+            return false;
+        }
+
+        static Vector2 FA(FrontEntry e) => new Vector2(e.a[0], e.a[1]);
+        static Vector2 FB(FrontEntry e) => new Vector2(e.b[0], e.b[1]);
+        static Vector2 FN(FrontEntry e) => new Vector2(e.n[0], e.n[1]);
+
+        /// <summary>Doors and garage entrances from the frontage survey join the OSM ones (OSM doors go first, so they win a tie).</summary>
+        static void MergeSurvey()
+        {
+            SurveyDoors = 0;
+            if (frontage?.b == null) return;
+            var doors = new List<EntranceDoor>(data.doors ?? new EntranceDoor[0]);
+            var garages = new List<EntranceGarage>(data.garages ?? new EntranceGarage[0]);
+            foreach (var e in frontage.b)
+            {
+                Vector2 a = FA(e), b = FB(e), n = FN(e);
+                if (e.doors != null)
+                    foreach (var d in e.doors)
+                    {
+                        var p = Vector2.Lerp(a, b, d.t) + n * 0.05f;
+                        doors.Add(new EntranceDoor { x = p.x, z = p.y, kind = d.kind == "service" ? "service" : "yes", no = "", steps = Mathf.Clamp(d.steps, 0, 10), survey = 1 });
+                        SurveyDoors++;
+                    }
+                if (e.garage != null)
+                    foreach (var g in e.garage)
+                    {
+                        var p = Vector2.LerpUnclamped(a, b, Mathf.Clamp(g.t, -0.1f, 1.1f));
+                        if (g.type == "garage_door" && g.t >= 0f && g.t <= 1f)
+                            doors.Add(new EntranceDoor { x = p.x + n.x * 0.05f, z = p.y + n.y * 0.05f, kind = "garage", no = "", survey = 1 });
+                        else if (g.type == "ramp_down")
+                            garages.Add(new EntranceGarage { x = p.x + n.x * 0.6f, z = p.y + n.y * 0.6f, kind = "underground" });
+                    }
+            }
+            data.doors = doors.ToArray();
+            data.garages = garages.ToArray();
+        }
+
+        // how far out from the facade the free front strip goes: to the pavement or the carriageway (0: none found)
+        static float FrontDepth(Vector2 p, Vector2 n)
+        {
+            for (float e = 0.25f; e < 14f; e += 0.25f)
+            {
+                var q = p + n * e;
+                if (Sidewalks.On(q) || OnCarriageway(q, 0.2f) || OnPath(q) || G(q) < land - 0.4f) return e;
+                if (InHouse(q)) return 0f;
+            }
+            return 0f;
+        }
+
+        /// <summary>After the pavements exist: the surveyed front fences, hedges, walls, planters, bike stands and kerb bollards become barriers.</summary>
+        static void SurveyFrontage()
+        {
+            SurveyFronts = 0; SurveyPieces = 0; surveySkipped = 0; surveyShallow = 0; surveyBollards.Clear();
+            if (frontage?.b == null) return;
+            var list = new List<EntranceBarrier>(data.barriers ?? new EntranceBarrier[0]);
+            foreach (var e in frontage.b)
+            {
+                Vector2 a = FA(e), b = FB(e), n = FN(e);
+                float L = (b - a).magnitude;
+                if (L < 1f) continue;
+                if (e.front != null)
+                    foreach (var f in e.front)
+                    {
+                        string kind = f.kind, ft = "";
+                        if (kind == "railing") { kind = "fence"; ft = "railing"; }
+                        else if (kind == "bins_enclosure") kind = "bins";
+                        int steps = Mathf.Max(1, Mathf.CeilToInt((f.t1 - f.t0) * L / 1.5f));
+                        var pts = new List<float>();
+                        void Flush()
+                        {
+                            if (pts.Count >= 4) { list.Add(new EntranceBarrier { kind = kind, ft = ft, mat = "", h = f.h, p = pts.ToArray(), survey = 1 }); SurveyFronts++; }
+                            pts = new List<float>();
+                        }
+                        for (int i = 0; i <= steps; i++)
+                        {
+                            float t = Mathf.Lerp(f.t0, f.t1, i / (float)steps);
+                            var fp = Vector2.Lerp(a, b, t);
+                            float depth = FrontDepth(fp, n);
+                            if (depth < 0.9f) { surveyShallow++; Flush(); continue; }
+                            float off = f.at == "facade" ? Mathf.Min(0.7f, depth * 0.35f) : f.at == "between" ? depth * 0.5f : depth - 0.3f;
+                            var q = fp + n * off;
+                            pts.Add(q.x); pts.Add(q.y);
+                        }
+                        if (pts.Count == 2 && (kind == "planters" || kind == "bike_racks" || kind == "bins"))
+                        {
+                            // a single spot: give it a short line along the facade
+                            var q = new Vector2(pts[0], pts[1]); var dir = (b - a) / L;
+                            pts = new List<float> { q.x - dir.x * 1.2f, q.y - dir.y * 1.2f, q.x + dir.x * 1.2f, q.y + dir.y * 1.2f };
+                        }
+                        Flush();
+                    }
+                if (e.bollards == 1)
+                    for (float s = 1f; s < L - 0.5f; s += 2.2f)
+                    {
+                        var fp = a + (b - a) * (s / L);
+                        // out to the kerb: the first point on the carriageway
+                        for (float k = 1f; k < 18f; k += 0.25f)
+                        {
+                            var q = fp + n * k;
+                            if (InHouse(q)) break;
+                            if (OnCarriageway(q, 0f, false)) { surveyBollards.Add(fp + n * (k - 0.45f)); break; }
+                        }
+                    }
+            }
+            data.barriers = list.ToArray();
         }
 
         static bool InHouse(Vector2 p, float margin = 0f)
@@ -184,7 +331,8 @@ namespace Stralau.World
             var block = new MeshBuilder();       // unseen collision boxes
             var solid = new MeshBuilder();       // seen and solid: ramp floors, aprons, walls
 
-            BuildDoors(mb);
+            SurveyFrontage();
+            BuildDoors(mb, solid);
             BuildRamps(solid, mb);
             BuildBarriers(mb, cut, block);
             BuildBollards(mb, block);
@@ -195,11 +343,11 @@ namespace Stralau.World
             solid.Build("Ramps and carports", parent, true);
             var bl = block.Build("Fence colliders", parent, true);
             if (bl != null) foreach (var r in bl.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
-            Debug.Log($"[entrances] {Doors} doors, {Ramps} garage ramps, {FencePieces} fence pieces ({FenceMetres:F0} m), {Gates} gates, {BollardCount} bollards, {GarageDoors} garage doors");
+            Debug.Log($"[entrances] {Doors} doors, {Ramps} garage ramps, {FencePieces} fence pieces ({FenceMetres:F0} m), {Gates} gates, {BollardCount} bollards, {GarageDoors} garage doors; survey: {SurveyDoors} doors, {SurveyFronts} front lines ({SurveyPieces} pieces, {surveySkipped} on paths, {surveyShallow} points without room), {surveyBollards.Count} kerb bollards");
         }
 
         // ------------------------------------------------------------------ doors
-        static void BuildDoors(MeshBuilder mb)
+        static void BuildDoors(MeshBuilder mb, MeshBuilder solid)
         {
             var frame = Mats.Colored(new Color(0.2f, 0.21f, 0.23f), 0.4f);
             var glass = Mats.Metallic(new Color(0.12f, 0.15f, 0.18f), 0.9f, 0.3f);
@@ -216,6 +364,34 @@ namespace Stralau.World
                 t = Mathf.Clamp(t, Mathf.Min(half + 0.2f, L * 0.5f), Mathf.Max(L - half - 0.2f, L * 0.5f));
                 c = a + dir * t;
                 float g = Mathf.Max(G(c + o * 0.6f), G(c - o * 0.3f));
+                if (d.steps > 0 && d.kind != "garage")
+                {
+                    // a raised ground floor: a landing and a flight of steps out to the pavement, railings beside them
+                    float rise = d.steps * 0.16f, sw = d.kind == "yes" ? 1.3f : 0.9f;
+                    var stone = Mats.Colored(new Color(0.7f, 0.69f, 0.66f), 0.15f);
+                    float baseY = g - 0.15f;
+                    solid.Wall(stone, c - dir * sw + o * 0.5f, c + dir * sw + o * 0.5f, baseY, g + rise, 1.0f);
+                    for (int st = 1; st <= d.steps; st++)
+                    {
+                        float mid = 1.0f + (st - 0.5f) * 0.3f;
+                        solid.Wall(stone, c - dir * sw + o * mid, c + dir * sw + o * mid, baseY, g + rise - st * 0.16f, 0.3f);
+                    }
+                    if (d.steps >= 3)
+                    {
+                        float run = 1.0f + d.steps * 0.3f;
+                        var railM = Mats.Colored(new Color(0.2f, 0.21f, 0.23f), 0.45f);
+                        for (int sd = -1; sd <= 1; sd += 2)
+                        {
+                            Vector2 e0 = c + dir * sd * (sw - 0.05f) + o * 0.1f, e1 = c + dir * sd * (sw - 0.05f) + o * run;
+                            mb.Box(railM, V(e0, g + rise) - new Vector3(0.025f, 0, 0.025f), V(e0, g + rise + 0.95f) + new Vector3(0.025f, 0, 0.025f));
+                            mb.Box(railM, V(e1, g) - new Vector3(0.025f, 0, 0.025f), V(e1, g + 0.95f) + new Vector3(0.025f, 0, 0.025f));
+                            // the handrail, sloping down the flight
+                            Vector3 h0 = V(e0, g + rise + 0.95f), h1 = V(c + dir * sd * (sw - 0.05f) + o * 1.0f, g + rise + 0.95f), h2 = V(e1, g + 0.95f);
+                            Rail(mb, railM, h0, h1); Rail(mb, railM, h1, h2);
+                        }
+                    }
+                    g += rise;
+                }
                 if (d.kind == "garage")
                 {
                     RollerDoor(mb, c, dir, o, g, 1.35f, 2.15f);
@@ -247,6 +423,15 @@ namespace Stralau.World
                 }
                 Doors++;
             }
+        }
+
+        static void Rail(MeshBuilder mb, Material m, Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a; if (d.sqrMagnitude < 1e-4f) return;
+            Vector3 side = Vector3.Cross(d.normalized, Vector3.up).normalized * 0.025f, up = Vector3.up * 0.025f;
+            mb.Quad(m, a - side + up, b - side + up, b + side + up, a + side + up);
+            mb.Quad(m, a + side + up, b + side + up, b + side - up, a + side - up);
+            mb.Quad(m, a - side - up, b - side - up, b - side + up, a - side + up);
         }
 
         /// <summary>A ribbed roller / sectional garage door in a dark frame, facing o.</summary>
@@ -482,6 +667,8 @@ namespace Stralau.World
                             float s0 = r0 + (r1 - r0) * k / n, s1 = r0 + (r1 - r0) * (k + 1) / n;
                             Vector2 p0 = a + dir * s0, p1 = a + dir * s1, mid = (p0 + p1) * 0.5f;
                             if (HasOwnFences(mid) || InHouse(mid) || OnCarriageway(mid) || G(mid) < land - 0.5f) continue;
+                            if (r.survey == 1 && OnPath(mid)) { surveySkipped++; continue; }
+                            if (r.survey == 1) SurveyPieces++;
                             float g0 = G(p0), g1 = G(p1), gl = Mathf.Min(g0, g1), gh = Mathf.Max(g0, g1);
                             switch (kind)
                             {
@@ -496,6 +683,38 @@ namespace Stralau.World
                                     mb.Wall(wm, p0, p1, gl - 0.3f, gh + h, th);
                                     mb.Wall(Mats.Kerb, p0, p1, gh + h, gh + h + 0.06f, th + 0.06f);
                                     block.Wall(wm, p0, p1, gl - 0.3f, gh + h, th);
+                                    break;
+                                case "planters":
+                                    // concrete troughs with clipped shrubs, one per piece
+                                    {
+                                        Vector2 pc = mid, ph = dir * Mathf.Min(0.7f, (s1 - s0) * 0.4f), pw = o * 0.3f;
+                                        float py = G(pc);
+                                        AABB(mb, Mats.Concrete, pc - ph - pw, pc + ph + pw, py - 0.1f, py + 0.5f);
+                                        AABB(mb, hedge, pc - ph * 0.9f - pw * 0.8f, pc + ph * 0.9f + pw * 0.8f, py + 0.5f, py + 0.95f);
+                                        AABB(block, Mats.Concrete, pc - ph - pw, pc + ph + pw, py - 0.1f, py + 0.5f);
+                                    }
+                                    break;
+                                case "bike_racks":
+                                    // Berlin's steel hoops (Kreuzberger Bügel), across the line, 1.2 m apart
+                                    for (float u = 0.6f; u < s1 - s0; u += 1.2f)
+                                    {
+                                        var hp = p0 + dir * u; float hy = G(hp);
+                                        Vector2 l0 = hp - o * 0.35f, l1 = hp + o * 0.35f;
+                                        mb.Box(steel, V(l0, hy - 0.1f) - new Vector3(0.025f, 0, 0.025f), V(l0, hy + 0.8f) + new Vector3(0.025f, 0, 0.025f));
+                                        mb.Box(steel, V(l1, hy - 0.1f) - new Vector3(0.025f, 0, 0.025f), V(l1, hy + 0.8f) + new Vector3(0.025f, 0, 0.025f));
+                                        mb.Wall(steel, l0, l1, hy + 0.76f, hy + 0.82f, 0.05f);
+                                        block.Wall(steel, l0, l1, hy, hy + 0.8f, 0.08f);
+                                    }
+                                    break;
+                                case "bins":
+                                    // the bin shelter: slatted wooden box with a flat roof
+                                    {
+                                        Vector2 pc = mid + o * 0.3f, ph = dir * Mathf.Min(1.3f, (s1 - s0) * 0.5f), pw = o * 0.6f;
+                                        float py = G(pc);
+                                        AABB(mb, wood, pc - ph - pw, pc + ph + pw, py - 0.05f, py + 1.3f);
+                                        AABB(mb, post, pc - ph * 1.04f - pw * 1.08f, pc + ph * 1.04f + pw * 1.08f, py + 1.3f, py + 1.36f);
+                                        AABB(block, wood, pc - ph - pw, pc + ph + pw, py - 0.05f, py + 1.3f);
+                                    }
                                     break;
                                 case "guard_rail":
                                     mb.Wall(steel, p0, p1, gl + h - 0.33f, gl + h, 0.06f);
@@ -572,6 +791,13 @@ namespace Stralau.World
             }
         }
 
+        // corners of an axis-aligned box spanning two ground points (Box wants min and max)
+        static void AABB(MeshBuilder mb, Material m, Vector2 a, Vector2 b, float y0, float y1)
+        {
+            Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b);
+            mb.Box(m, new Vector3(lo.x, y0, lo.y), new Vector3(hi.x, y1, hi.y));
+        }
+
         static Vector2 Rotate(Vector2 v, float deg)
         {
             float r = deg * Mathf.Deg2Rad, c = Mathf.Cos(r), s = Mathf.Sin(r);
@@ -594,12 +820,13 @@ namespace Stralau.World
         // ------------------------------------------------------------------ bollards
         static void BuildBollards(MeshBuilder mb, MeshBuilder block)
         {
-            if (data.bollards == null) return;
+            var pts = new List<Vector2>();
+            if (data.bollards != null) for (int i = 0; i + 1 < data.bollards.Length; i += 2) pts.Add(new Vector2(data.bollards[i], data.bollards[i + 1]));
+            pts.AddRange(surveyBollards);
             var dark = Mats.Colored(new Color(0.18f, 0.19f, 0.2f), 0.4f);
             var band = Mats.Colored(new Color(0.92f, 0.92f, 0.9f), 0.5f);
-            for (int i = 0; i + 1 < data.bollards.Length; i += 2)
+            foreach (var p in pts)
             {
-                var p = new Vector2(data.bollards[i], data.bollards[i + 1]);
                 if (OnCarriageway(p, 0.1f) || InHouse(p, 0.2f) || HasOwnFences(p) || G(p) < land - 0.5f) continue;
                 float g = G(p) + Sidewalks.Lift(p);
                 mb.Box(dark, V(p, g - 0.1f) - new Vector3(0.06f, 0, 0.06f), V(p, g + 0.9f) + new Vector3(0.06f, 0, 0.06f));

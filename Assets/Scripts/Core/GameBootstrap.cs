@@ -332,6 +332,33 @@ namespace Stralau.Core
                 }
                 int gi = Near(Entrances.GarageSpots, x => x.at);
                 if (gi >= 0) { var (at, og) = Entrances.GarageSpots[gi]; yield return Shot("16j_garage_doors", at + og * 9f + Vector3.up * 2.2f + Vector3.Cross(og, Vector3.up) * 3f, at + Vector3.up * 1.2f); }
+                // Berlin junctions: a rounded kerb corner with its street-name sign, a traffic light, a marked crossing
+                int ci = Near(Junctions.CornerSpots, x => x.at);
+                if (ci >= 0) { var (at, oc) = Junctions.CornerSpots[ci]; yield return Shot("16k_junction_corner", at + oc * 9f + Vector3.up * 3.2f + Vector3.Cross(oc, Vector3.up) * 4f, at + Vector3.up * 0.8f); }
+                var ls = new List<(Vector3 at, Vector3 facing)>(Junctions.LightSpots);
+                ls.Sort((x, y) => (x.at - mid).sqrMagnitude.CompareTo((y.at - mid).sqrMagnitude));
+                foreach (var (at, fl) in ls)
+                {
+                    Vector3 eye = at + fl * 7f + Vector3.up * 2.3f - Vector3.Cross(fl, Vector3.up) * 3.5f;
+                    if (Physics.CheckSphere(eye, 0.5f) || Physics.Linecast(eye, at + fl * 0.5f + Vector3.up * 2.6f)) continue;
+                    yield return Shot("16l_traffic_light", eye, at + Vector3.up * 2.4f);
+                    break;
+                }
+                int xi = Near(Junctions.CrossingSpots, x => x.at);
+                if (xi >= 0) { var (at, al) = Junctions.CrossingSpots[xi]; var sideX = Vector3.Cross(al, Vector3.up); yield return Shot("16m_crossing", at + sideX * 12f + al * 3f + Vector3.up * 4.5f, at); }
+                // the frontage survey: a raised entrance with its steps and railing
+                bool svShot = false;
+                foreach (long sid in new long[] { 32728322, 32653260, 573279963, 548762127, 141639577, 32653865 })
+                {
+                    if (svShot || !Entrances.SurveyFacade(sid, out var sm, out var sn)) continue;
+                    foreach (float back in new[] { 13f, 9f, 6f })
+                    {
+                        Vector3 eye = sm + sn * back + Vector3.up * 3.6f;
+                        if (Physics.CheckSphere(eye, 0.5f) || Physics.Linecast(eye, sm + sn * 0.6f + Vector3.up * 1.4f)) continue;
+                        yield return Shot("16n_survey_frontage", eye, sm + Vector3.up * 1.4f);
+                        svShot = true; break;
+                    }
+                }
             }
             yield return Shot("25_street_brick_25_27", new Vector3(318f, G + 1.7f, -126f), new Vector3(330f, G + 7f, -160f));
             yield return Shot("26_street_west_end", new Vector3(-150f, G + 1.7f, 205f), new Vector3(-250f, G + 8f, 300f));
@@ -1294,6 +1321,18 @@ namespace Stralau.Core
                     if (Physics.Raycast(bot + Vector3.up * 1.5f, Vector3.down, out var hit, 3f) && Mathf.Abs(hit.point.y - bot.y) < 0.15f) downOk++;
                 bool okE = Entrances.Doors > 150 && Entrances.Ramps >= 10 && downOk == Entrances.Ramps && Entrances.FencePieces > 300 && Entrances.Gates > 20;
                 log.AppendLine($"entrances: {Entrances.Doors} doors, {Entrances.Ramps} Tiefgarage ramps ({downOk} with a floor you stand on at the door), {Entrances.FencePieces} fence pieces ({Entrances.FenceMetres:F0} m), {Entrances.Gates} gates, {Entrances.BollardCount} bollards, {Entrances.GarageDoors} garage doors -> {(okE ? "OK" : "FAIL")}");
+            }
+            // 3q) Berlin junctions: rounded kerb corners you stand on, lowered kerbs, crossings, lights, signs; the frontage survey
+            {
+                int onTop = 0, probesJ = 0;
+                for (int i = 0; i < Junctions.CornerSpots.Count && probesJ < 30; i += Mathf.Max(1, Junctions.CornerSpots.Count / 30))
+                {
+                    var at = Junctions.CornerSpots[i].at; probesJ++;
+                    if (Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out var hit, 3f) && Mathf.Abs(hit.point.y - at.y) < 0.08f) onTop++;
+                }
+                bool okJ = Junctions.Corners > 50 && Junctions.LoweredSpots > 100 && Sidewalks.LoweredPieces > 100 && Junctions.Lights >= 10 &&
+                           Junctions.NameSigns > 20 && onTop >= probesJ * 0.8f && Entrances.SurveyDoors >= 40 && Entrances.SurveyFronts >= 30;
+                log.AppendLine($"junctions: {Junctions.Corners} rounded corners ({onTop}/{probesJ} stand on the kerb corner), {Junctions.LoweredSpots} lowered kerbs ({Sidewalks.LoweredPieces} pieces), {Sidewalks.MouthPieces} across driveways, {Junctions.Zebras} zebras, {Junctions.Furts} marked crossings, {Junctions.Lights} traffic lights, {Junctions.GiveWays} give-way signs, {Junctions.NameSigns} street-name signs; survey {Entrances.SurveyBuildings} buildings, {Entrances.SurveyDoors} doors, {Entrances.SurveyFronts} front features -> {(okJ ? "OK" : "FAIL")}");
             }
             // 3j) the rain stops under any roof: in flat 407, in the loft factory, not out on the street
             {

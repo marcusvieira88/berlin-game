@@ -27,6 +27,10 @@ namespace Stralau.World
 
         /// <summary>Extra height of the pavement at p (0 off it): for people placed on the ground by code.</summary>
         public static float Lift(Vector2 p) => On(p) ? Height : 0f;
+        public const float LowY = RoadLift + 0.03f;  // a lowered kerb (Bordsteinabsenkung): 3 cm above the asphalt
+        public static int LoweredPieces { get; private set; }
+        public static int MouthPieces { get; private set; }
+        internal static void CoverAt(Vector2 q) => covered.Add(new Vector2Int(Mathf.FloorToInt(q.x), Mathf.FloorToInt(q.y)));
         public static bool On(Vector2 p) => covered.Contains(new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y)));
         /// <summary>This segment of an OSM footway or cycleway is a pavement beside a street: Sidewalks draws it, raised.</summary>
         public static bool Owns(long id, int seg) => owned.Contains((id, seg));
@@ -133,20 +137,29 @@ namespace Stralau.World
         }
 
         // the spot can be pavement: not in a house, not in the water, not on another carriageway or bridge
-        static bool Free(Vector2 p, long own)
+        static bool Free(Vector2 p, long own) => Block(p, own, Vector2.zero) == 0;
+
+        /// <summary>0: free for pavement. 1: blocked. 2: only the mouth of a driveway or living street crosses here (pass
+        /// dir, the street's direction): the pavement runs on across it, lowered (Gehwegüberfahrt).</summary>
+        static int Block(Vector2 p, long own, Vector2 dir)
         {
             var w3 = new Vector3(p.x, 0, p.y);
-            if (Site.InSlab(w3) || Site.HouseAt(w3, 1f) >= 0 || Site.InRampOpening(w3)) return false;
-            if (world.GroundAt(p.x, p.y) < land - 0.4f) return false;
-            if (InHouse(p)) return false;
+            if (Site.InSlab(w3) || Site.HouseAt(w3, 1f) >= 0 || Site.InRampOpening(w3)) return 1;
+            if (world.GroundAt(p.x, p.y) < land - 0.4f) return 1;
+            if (InHouse(p) || Junctions.InCornerCut(p)) return 1;
+            int res = 0;
             if (segs.TryGetValue(Key(p), out var l))
                 foreach (var s in l)
                 {
                     if (s.id == own || !(Drivable(s.hw) || s.bridge)) continue;
-                    if (SegDist(p, s, out _, out _) < s.w * 0.5f + 0.25f) return false;
+                    if (SegDist(p, s, out var sd, out _) >= s.w * 0.5f + 0.25f) continue;
+                    if (dir != Vector2.zero && !s.bridge && (s.hw == "service" || s.hw == "living_street") && Mathf.Abs(Vector2.Dot(sd, dir)) < 0.6f) res = 2;
+                    else return 1;
                 }
-            return true;
+            return res;
         }
+        internal static bool FreeSpot(Vector2 p) => Free(p, long.MinValue);
+        internal static bool InHouseAt(Vector2 p) => InHouse(p);
 
         // the nearest claimed OSM strip on this side of the street: distance of its near edge from the centre line
         static bool MappedEdge(Vector2 c, Vector2 nn, Vector2 dir, float half, out float edge, out bool bike, out float outer)
@@ -170,7 +183,7 @@ namespace Stralau.World
 
         public static void Build(WorldBuilder w, Transform root)
         {
-            Pieces = 0; Metres = 0f; BikeMetres = 0f; RaisedWays = 0;
+            Pieces = 0; Metres = 0f; BikeMetres = 0f; RaisedWays = 0; LoweredPieces = 0; MouthPieces = 0;
             var data = w.Data;
             var chunks = new Dictionary<Vector2Int, MeshBuilder>();
             MeshBuilder Chunk(Vector2 p)
@@ -211,11 +224,33 @@ namespace Stralau.World
                         bool track = cw == "track";
                         float cwW = side > 0 ? r.cwlw : r.cwrw; if (cwW < 0.9f) cwW = 1.6f;
                         Vector2 nn = left * side;
+                        // 0 none, 1 pavement, 2 lowered kerb, 3 across a driveway mouth
+                        var mode = new int[n];
+                        for (int k = 0; k < n; k++)
+                        {
+                            Vector2 c = a + dir * (L * (k + 0.5f) / n);
+                            int bl = Block(c + nn * (half + KerbW + 0.2f), r.id, dir);
+                            if (bl == 1) continue;
+                            if (bl == 2) { mode[k] = InHouse(c + nn * (half + W)) ? 0 : 3; continue; }
+                            mode[k] = Junctions.LoweredAt(c + nn * (half + 0.1f), (L / n) * 0.55f) ? 2 : 1;
+                        }
                         for (int k = 0; k < n; k++)
                         {
                             float t0 = L * k / n, t1 = L * (k + 1) / n;
                             Vector2 c = a + dir * (t0 + t1) * 0.5f;
-                            if (!Free(c + nn * (half + KerbW + 0.2f), r.id)) continue;
+                            if (mode[k] == 0) continue;
+                            if (mode[k] == 3)
+                            {
+                                // the pavement carries on across the driveway at kerb-stone height, so cars roll over it
+                                Vector2 q0 = a + dir * t0, q1 = a + dir * t1;
+                                var mm = Chunk(c);
+                                Face(mm, Mats.Kerb, At(q0, nn, half, 0f, RoadLift - 0.04f, G), At(q1, nn, half, 0f, RoadLift - 0.04f, G),
+                                     At(q1, nn, half, 0f, LowY, G), At(q0, nn, half, 0f, LowY, G), new Vector3(-nn.x, 0, -nn.y));
+                                StripH(mm, Mats.Kerb, q0, q1, nn, half, 0f, KerbW, LowY, LowY, 0.5f, G);
+                                StripH(mm, Mats.Mosaic, q0, q1, nn, half, KerbW, W, LowY, LowY + 0.02f, 1.1f, G);
+                                MouthPieces++; Pieces++; Metres += t1 - t0;
+                                continue;
+                            }
                             float wNeed = track ? KerbW + SafetyW + cwW + 0.3f + 1.6f : W;
                             float wTo;   // how far out the paving goes from the kerb
                             bool mapped = MappedEdge(c, nn, dir, half, out float edge, out bool mappedBike, out float mappedOuter);
@@ -229,8 +264,34 @@ namespace Stralau.World
                             float e0 = k == 0 ? 0f : 0.03f, e1 = k == n - 1 ? 0f : 0.03f;
                             Vector2 p0 = a + dir * (t0 - e0), p1 = a + dir * (t1 + e1);
                             var mb = Chunk(c);
-                            Kerb(mb, p0, p1, nn, half, G);
-                            if (track && !(mapped && mappedBike) && wTo >= KerbW + SafetyW + cwW + 0.3f)
+                            // open ends (a junction, a driveway, a house corner): close the step with a kerb face
+                            float hEnd = Height;
+                            if (k == 0 ? false : mode[k - 1] != 1 && mode[k - 1] != 2) EndCap(mb, p0, nn, half, wTo, dir, G);
+                            if (k == n - 1 ? false : mode[k + 1] != 1 && mode[k + 1] != 2) EndCap(mb, p1, nn, half, wTo, -dir, G);
+                            if (mode[k] == 2)
+                            {
+                                // Bordsteinabsenkung: the kerb drops to 3 cm, white ribbed tactile slabs ramp up to the pavement
+                                const float rampW = 1.1f;
+                                Face(mb, Mats.Kerb, At(p0, nn, half, 0f, RoadLift - 0.04f, G), At(p1, nn, half, 0f, RoadLift - 0.04f, G),
+                                     At(p1, nn, half, 0f, LowY, G), At(p0, nn, half, 0f, LowY, G), new Vector3(-nn.x, 0, -nn.y));
+                                StripH(mb, Mats.Kerb, p0, p1, nn, half, 0f, KerbW, LowY, LowY, 0.5f, G);
+                                StripH(mb, Mats.Tactile, p0, p1, nn, half, KerbW, rampW, LowY, hEnd, 1.6f, G);
+                                Cheek(mb, p0, nn, half, rampW, dir, G);
+                                Cheek(mb, p1, nn, half, rampW, -dir, G);
+                                if (track && !(mapped && mappedBike) && wTo >= KerbW + SafetyW + cwW + 0.3f)
+                                {
+                                    float r0 = Mathf.Max(KerbW + SafetyW, rampW), r1 = KerbW + SafetyW + cwW;
+                                    Strip(mb, Mats.BikeRed, p0, p1, nn, half, r0, r1, 0.9f, G);
+                                    Strip(mb, Mats.Mosaic, p0, p1, nn, half, r1, Mathf.Min(r1 + 0.3f, wTo), 1.1f, G);
+                                    Strip(mb, Mats.Sidewalk, p0, p1, nn, half, r1 + 0.3f, wTo, 0.7f, G);
+                                    BikeMetres += t1 - t0;
+                                }
+                                else Strip(mb, Mats.Sidewalk, p0, p1, nn, half, rampW, wTo, 0.7f, G);
+                                LoweredPieces++;
+                            }
+                            else Kerb(mb, p0, p1, nn, half, G);
+                            if (mode[k] == 2) { /* drawn above */ }
+                            else if (track && !(mapped && mappedBike) && wTo >= KerbW + SafetyW + cwW + 0.3f)
                             {
                                 float r0 = KerbW + SafetyW, r1 = r0 + cwW;
                                 Strip(mb, Mats.Kerb, p0, p1, nn, half, 0f, KerbW, 0.5f, G);
@@ -305,10 +366,31 @@ namespace Stralau.World
             Debug.Log($"[sidewalks] {Pieces} pieces, {Metres / 1000f:F1} km of street sides, {RaisedWays} OSM pavements raised, {BikeMetres / 1000f:F1} km of cycle track");
         }
 
-        static Vector3 At(Vector2 basePt, Vector2 nn, float half, float off, float lift, System.Func<Vector2, float> G)
+        internal static Vector3 At(Vector2 basePt, Vector2 nn, float half, float off, float lift, System.Func<Vector2, float> G)
         {
             var q = basePt + nn * (half + off);
             return new Vector3(q.x, G(q) + lift, q.y);
+        }
+
+        /// <summary>A strip whose height runs from h0 at offset o0 to h1 at o1 (the ramp of a lowered kerb).</summary>
+        static void StripH(MeshBuilder mb, Material m, Vector2 p0, Vector2 p1, Vector2 nn, float half, float o0, float o1, float h0, float h1, float uv,
+                           System.Func<Vector2, float> G)
+        {
+            if (o1 - o0 < 0.02f) return;
+            Up(mb, m, At(p0, nn, half, o0, h0, G), At(p1, nn, half, o0, h0, G), At(p1, nn, half, o1, h1, G), At(p0, nn, half, o1, h1, G), uv);
+        }
+
+        // the end of a pavement piece: a kerb face across its whole width, facing along `facing`
+        static void EndCap(MeshBuilder mb, Vector2 p, Vector2 nn, float half, float wTo, Vector2 facing, System.Func<Vector2, float> G) =>
+            Face(mb, Mats.Kerb, At(p, nn, half, 0f, -0.12f, G), At(p, nn, half, wTo, -0.12f, G), At(p, nn, half, wTo, Height, G),
+                 At(p, nn, half, 0f, Height, G), new Vector3(-facing.x, 0, -facing.y));
+
+        // the triangle at the side of a lowered kerb, between the ramp and the full-height pavement beside it
+        static void Cheek(MeshBuilder mb, Vector2 p, Vector2 nn, float half, float rampW, Vector2 into, System.Func<Vector2, float> G)
+        {
+            Vector3 a = At(p, nn, half, 0f, LowY, G), b = At(p, nn, half, 0f, Height, G), c = At(p, nn, half, rampW, Height, G);
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), new Vector3(into.x, 0, into.y)) < 0) { var t = b; b = c; c = t; }
+            mb.Triangle(Mats.Kerb, a, b, c, Vector2.zero, new Vector2(0, 0.1f), new Vector2(0.5f, 0.1f));
         }
 
         static void Strip(MeshBuilder mb, Material m, Vector2 p0, Vector2 p1, Vector2 nn, float half, float o0, float o1, float uv,
@@ -330,13 +412,13 @@ namespace Stralau.World
                  At(p0, nn, half, o, Height, G), new Vector3(nn.x, 0, nn.y));
 
         /// <summary>Upward quad with world-planar UVs (the slab grid runs on across pieces).</summary>
-        static void Up(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float s)
+        internal static void Up(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float s)
         {
             if (Vector3.Cross(b - a, c - a).y < 0) { var t = b; b = d; d = t; }
             mb.Quad(m, a, b, c, d, new Vector2(a.x, a.z) * s, new Vector2(b.x, b.z) * s, new Vector2(c.x, c.z) * s, new Vector2(d.x, d.z) * s);
         }
 
-        static void Face(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 want)
+        internal static void Face(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 want)
         {
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), want) < 0) { var t = b; b = d; d = t; }
             mb.Quad(m, a, b, c, d, 0.5f);

@@ -28,8 +28,10 @@ namespace Stralau.World
             Entrances.Plan(this);                    // the real OSM doors, pinned to their walls before the facades are drawn
             BuildBuildings();
             Sidewalks.Plan(this);                  // which OSM footways and cycle tracks are pavements beside a street
+            Junctions.Plan(this);                  // junction corners, lowered kerbs (after the pavement plan, before the pavements)
             BuildRoads();
             Sidewalks.Build(this, root);           // kerbs, Mosaikpflaster and slabs along every street
+            Junctions.Build(this, root);           // rounded kerb corners, crossings, traffic lights, give-way and street-name signs
             new Places(this, root).Build();
             Allotments.Build(root);
             BuildPiers();
