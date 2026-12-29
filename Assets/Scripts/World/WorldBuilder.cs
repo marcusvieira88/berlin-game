@@ -38,8 +38,11 @@ namespace Stralau.World
             ShoreGardens.Build(Data, root, GroundAt);
             Spreetunnel.Build(root, GroundAt);
             BuildTrees();
-            new StreetLife(this, root).Build();
             Entrances.Build(this, root);           // doors, Tiefgarage ramps, fences, walls, hedges, gates, bollards, garages
+            new StreetLife(this, root).Build();    // after the garages: no car parks across a driveway
+            HouseNumbers.Build(this, root);        // blue number plates at every OSM address, beside the doors
+            Werftkran.Build(this, root);           // the blue shipyard crane (Industriedenkmal Werftkran) on its jetty in the Spree
+            Ankerplatz.Build(this, root);          // the gravel quay square by the Schiffskontor harbour, with its anchor
             Shops.Build(root);
             BuildSurroundings();
             SecretParties.Build(this, root);
@@ -163,7 +166,9 @@ namespace Stralau.World
                 float roofH = bd.rlv > 0 ? bd.rlv * 2.6f : 0f;
                 // when the roof storeys are part of the OSM height, the walls stop below them
                 float eave = shape != "flat" && bd.rlv > 0 ? Mathf.Max(baseY + 2.8f, top - roofH) : top;
+                WallOwner = bd.id;
                 AddWalls(mb, poly, baseY, eave, wall, windows);
+                WallOwner = 0;
                 var rc = Roofs.ParseColour(bd.rcol) ?? RoofColours[(variant + 3) % RoofColours.Length];
                 Material roofMat = bd.type == "church" || bd.type == "chapel" ? Mats.HullRed : Mats.RoofTiles(rc);
                 Roofs.Add(mb, poly, eave, shape, bd.type == "church" ? bd.h * 0.6f : roofH, roofMat, wall);
@@ -188,6 +193,10 @@ namespace Stralau.World
             mb.Polygon(Mats.Roof, poly, y1, true);
         }
 
+        /// <summary>The building whose walls AddWalls is drawing (0: none), so garage doors can keep windows out.</summary>
+        public static long WallOwner;
+        static readonly List<(float o0, float o1)> garageCuts = new List<(float, float)>();
+
         public static void AddWalls(MeshBuilder mb, List<Vector2> poly, float y0, float y1, Material wall, bool windows)
         {
             bool ccw = Triangulator.SignedArea(poly) > 0;
@@ -207,6 +216,35 @@ namespace Stralau.World
                 float v0 = -0.4f / 3.2f, v1 = (y1 - y0 - 0.4f) / 3.2f;
                 if (!windows) { u0 = u * 0.5f; u1 = (u + len) * 0.5f; v0 = y0 * 0.5f; v1 = y1 * 0.5f; }
                 // CCW outline in x/z → outside is on the right; quad A0,A1,B1,B0 faces outward
+                if (windows && WallOwner != 0 && Entrances.GarageCuts(WallOwner, a, b, garageCuts))
+                {
+                    // garage doors in this wall: plain wall around them up to the first floor, windows elsewhere
+                    var cuts = new List<float> { 0f, 1f };
+                    foreach (var (g0, g1) in garageCuts) { cuts.Add(g0); cuts.Add(g1); }
+                    cuts.Sort();
+                    float gTop = Mathf.Min(y1, y0 + 3.2f);
+                    for (int c = 0; c + 1 < cuts.Count; c++)
+                    {
+                        float t0 = cuts[c], t1 = cuts[c + 1];
+                        if (t1 - t0 < 1e-4f) continue;
+                        Vector2 p = Vector2.Lerp(a, b, t0), q = Vector2.Lerp(a, b, t1);
+                        float uu0 = (u + len * t0) / 3.4f, uu1 = (u + len * t1) / 3.4f, mid = (t0 + t1) * 0.5f;
+                        bool g = false; foreach (var (g0, g1) in garageCuts) if (mid > g0 && mid < g1) g = true;
+                        float yb = y0;
+                        if (g)
+                        {
+                            float vt = (gTop - y0 - 0.4f) / 3.2f;
+                            mb.Quad(wall, new Vector3(p.x, y0, p.y), new Vector3(p.x, gTop, p.y), new Vector3(q.x, gTop, q.y), new Vector3(q.x, y0, q.y),
+                                    new Vector2(0.02f, v0), new Vector2(0.02f, vt), new Vector2(0.08f, vt), new Vector2(0.08f, v0));
+                            if (y1 <= gTop + 0.01f) continue;
+                            yb = gTop;
+                        }
+                        float vb = (yb - y0 - 0.4f) / 3.2f;
+                        mb.Quad(wall, new Vector3(p.x, yb, p.y), new Vector3(p.x, y1, p.y), new Vector3(q.x, y1, q.y), new Vector3(q.x, yb, q.y),
+                                new Vector2(uu0, vb), new Vector2(uu0, v1), new Vector2(uu1, v1), new Vector2(uu1, vb));
+                    }
+                }
+                else
                 mb.Quad(wall, A0, A1, B1, B0, new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0));
                 u += len;
             }
@@ -248,9 +286,16 @@ namespace Stralau.World
                     }
                     var key = new Vector2Int(Mathf.FloorToInt(mid.x / 250f), Mathf.FloorToInt(mid.y / 250f));
                     if (!surface.TryGetValue(key, out var mb)) surface[key] = mb = new MeshBuilder();
-                    float ya = Site.InSlab(new Vector3(a.x, 0, a.y)) ? land + 0.06f : GroundAt(a.x, a.y);
-                    float yb = Site.InSlab(new Vector3(b.x, 0, b.y)) ? land + 0.06f : GroundAt(b.x, b.y);
-                    AddRoadSegment(mb, m, a, b, r.w, ya + lift, yb + lift, false);
+                    // in pieces of at most 4 m, so the ribbon follows the ground instead of bridging a dip in the air
+                    float segL = (b - a).magnitude;
+                    int nP = Mathf.Max(1, Mathf.CeilToInt(segL / 4f));
+                    for (int k = 0; k < nP; k++)
+                    {
+                        Vector2 pa = Vector2.Lerp(a, b, k / (float)nP), pb = Vector2.Lerp(a, b, (k + 1) / (float)nP);
+                        float ya = Site.InSlab(new Vector3(pa.x, 0, pa.y)) ? land + 0.06f : GroundAt(pa.x, pa.y);
+                        float yb = Site.InSlab(new Vector3(pb.x, 0, pb.y)) ? land + 0.06f : GroundAt(pb.x, pb.y);
+                        AddRoadSegment(mb, m, pa, pb, r.w, ya + lift, yb + lift, false, k == 0, k == nP - 1);
+                    }
                 }
             }
             foreach (var kv in surface) kv.Value.Build($"Streets {kv.Key.x},{kv.Key.y}", parent, false);
@@ -340,21 +385,21 @@ namespace Stralau.World
             }
         }
 
-        static void AddRoadSegment(MeshBuilder mb, Material m, Vector2 a, Vector2 b, float w, float ya, float yb, bool bridge)
+        static void AddRoadSegment(MeshBuilder mb, Material m, Vector2 a, Vector2 b, float w, float ya, float yb, bool bridge, bool extA = true, bool extB = true)
         {
             Vector2 d = b - a;
             float len = d.magnitude;
             if (len < 0.05f) return;
             Vector2 dir = d / len;
             Vector2 n = new Vector2(-dir.y, dir.x) * (w * 0.5f);
-            // extend each segment so consecutive segments overlap at bends
+            // extend each segment so consecutive segments overlap at bends (pieces of one straight segment just meet)
             Vector2 ext = dir * Mathf.Min(w * 0.5f, 3f);
-            Vector2 a2 = a - ext, b2 = b + ext;
+            Vector2 a2 = extA ? a - ext : a, b2 = extB ? b + ext : b;
             Vector3 p0 = new Vector3(a2.x + n.x, ya, a2.y + n.y), p1 = new Vector3(b2.x + n.x, yb, b2.y + n.y);
             Vector3 p2 = new Vector3(b2.x - n.x, yb, b2.y - n.y), p3 = new Vector3(a2.x - n.x, ya, a2.y - n.y);
             float s = 0.25f;
             // n points left of dir; seen from above (x right, z up) p0(left)->p1(left fwd)->p2(right fwd)->p3: clockwise from above
-            mb.Quad(m, p0, p1, p2, p3, new Vector2(0, 0), new Vector2(0, (len + 2 * ext.magnitude) * s), new Vector2(w * s, (len + 2 * ext.magnitude) * s), new Vector2(w * s, 0));
+            mb.Quad(m, p0, p1, p2, p3, new Vector2(0, 0), new Vector2(0, (b2 - a2).magnitude * s), new Vector2(w * s, (b2 - a2).magnitude * s), new Vector2(w * s, 0));
             if (bridge)
             {
                 var down = Vector3.down * 1.2f;

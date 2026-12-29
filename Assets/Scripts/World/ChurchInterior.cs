@@ -46,7 +46,7 @@ namespace Stralau.World
             clipA = -(halfLength - towerSize + 0.05f);
             towerA = -(halfLength - towerSize / 2f);
             towerHalf = towerSize / 2f;
-            G = ground; F = G + 0.48f; C = G + 4.76f; FB = F + 9.59f; TC = G + 15.3f;
+            G = ground; F = G + 0.48f; C = G + 5.6f; FB = F + 9.59f; TC = G + 15.3f;
             planned = true;
             gatePoly = null; HasGate = false;
             instance = null;

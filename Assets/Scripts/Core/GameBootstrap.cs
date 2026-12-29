@@ -254,7 +254,7 @@ namespace Stralau.Core
             string only = Arg("-captureOnly");      // e.g. -captureOnly 76 renders only the care home shots, then quits
             IEnumerator Shot(string name, Vector3 pos, Vector3 lookAt, float elapsed = 5f)
             {
-                if (only != null && !name.StartsWith(only)) yield break;
+                if (only != null && !System.Array.Exists(only.Split(','), o => name.StartsWith(o))) yield break;
                 SetElapsed(gm, elapsed);
                 player.transform.position = pos;
                 cam.position = pos;
@@ -346,6 +346,9 @@ namespace Stralau.Core
                 }
                 int xi = Near(Junctions.CrossingSpots, x => x.at);
                 if (xi >= 0) { var (at, al) = Junctions.CrossingSpots[xi]; var sideX = Vector3.Cross(al, Vector3.up); yield return Shot("16m_crossing", at + sideX * 12f + al * 3f + Vector3.up * 4.5f, at); }
+                // a house-number plate beside a door
+                int hi = Near(HouseNumbers.Spots, x => x.at);
+                if (hi >= 0) { var (at, oh, _) = HouseNumbers.Spots[hi]; yield return Shot("16o_house_number", at + oh * 3.2f - Vector3.up * 0.7f + Vector3.Cross(oh, Vector3.up) * 1.2f, at); }
                 // the frontage survey: a raised entrance with its steps and railing
                 bool svShot = false;
                 foreach (long sid in new long[] { 32728322, 32653260, 573279963, 548762127, 141639577, 32653865 })
@@ -359,6 +362,35 @@ namespace Stralau.Core
                         svShot = true; break;
                     }
                 }
+            }
+            if (Werftkran.Built)
+            {
+                Vector3 wb = Werftkran.Base, wo = Werftkran.Out, ws = Vector3.Cross(wo, Vector3.up);
+                yield return Shot("18e_werftkran", wb - wo * 15f + ws * 7f + Vector3.up * 1.8f, wb + Vector3.up * 8f + wo * 3f);
+                yield return Shot("18f_werftkran_from_spree", wb + wo * 30f - ws * 10f + Vector3.up * 2.5f, wb + Vector3.up * 9f);
+            }
+            // the Ankerplatz quay by the Schiffskontor harbour: along the quay both ways, and the shore houses at the east tip
+            {
+                Vector3 GV(float x, float z, float up) => new Vector3(x, world.GroundAt(x, z) + up, z);
+                yield return Shot("18g_ankerplatz_quay_nw", GV(876.5f, -350.5f, 1.7f), GV(850f, -318f, 1.2f));
+                yield return Shot("18h_ankerplatz_quay_se", GV(866f, -337f, 1.7f), GV(893f, -372f, 2.0f));
+                yield return Shot("18i_shore_houses_east_tip", GV(908.6f, -478f, 1.8f), GV(908.6f - 0.208f * 30f, -478f - 0.978f * 30f, 5f));
+                yield return Shot("18j_shore_balconies", GV(902f, -430f, 3.2f), GV(878f, -448f, 7f));
+                yield return Shot("18k_ankerplatz_anchor", Ankerplatz.Anchor + new Vector3(4f, 2.2f, 3f), Ankerplatz.Anchor);
+            }
+            // garages: a driveway from the street to the door; a pitched roof seen from right below its eaves
+            {
+                Vector3 midG = new Vector3(250f, 0, -60f); int gi = -1; float gd = 1e9f;
+                for (int i = 0; i < Entrances.Driveways.Count; i++) { var dz = Entrances.Driveways[i].door - midG; dz.y = 0; if (dz.sqrMagnitude < gd && Entrances.Driveways[i].path.Count >= 2) { gd = dz.sqrMagnitude; gi = i; } }
+                if (gi >= 0)
+                {
+                    var (gdoor, gow, gpath) = Entrances.Driveways[gi];
+                    Vector3 end = gpath[gpath.Count - 1], back = end - gdoor; back.y = 0;
+                    Vector3 eyeG = end + back.normalized * 3f + Vector3.Cross(back.normalized, Vector3.up) * 2f + Vector3.up * 1.8f;
+                    yield return Shot("16p_garage_driveway", eyeG, gdoor + Vector3.up * 1.2f);
+                }
+                float gR = world.GroundAt(220f, -25.2f);
+                yield return Shot("16q_roof_from_below", new Vector3(220.5f, gR + 1.6f, -25.5f), new Vector3(215f, gR + 17f, -22.5f));
             }
             yield return Shot("25_street_brick_25_27", new Vector3(318f, G + 1.7f, -126f), new Vector3(330f, G + 7f, -160f));
             yield return Shot("26_street_west_end", new Vector3(-150f, G + 1.7f, 205f), new Vector3(-250f, G + 8f, 300f));
@@ -649,6 +681,7 @@ namespace Stralau.Core
                     ChurchInterior.EntranceDoor.Toggle();
                     yield return new WaitForSeconds(0.8f);
                 }
+                yield return Shot("89h_church_organ_gallery", ChurchInterior.World(-4.9f, CF + 2.25f + 1.65f, 4.1f), ChurchInterior.World(-6.9f, CF + 2.25f + 1.2f, 1.4f));
                 yield return Shot("89_church_nave", ChurchInterior.World(-5.2f, CF + 3.7f, 1.6f), ChurchInterior.World(10.5f, CF + 1.2f, 1.6f));
                 yield return Shot("89b_church_altar", ChurchInterior.World(6.0f, CF + 1.65f, 2.7f), ChurchInterior.World(10.8f, CF + 1.3f, 1.6f));
                 yield return Shot("89c_church_clue", ChurchInterior.World(3.2f, CF + 1.75f, 1.7f), ChurchInterior.World(3.2f, CF + 2.3f, 4.8f));
@@ -1179,6 +1212,9 @@ namespace Stralau.Core
                 pc.TestInput = null;
                 float rode = Vector3.Distance(r0, pc.transform.position);
                 bool again = pc.Riding;
+                if (rode < 6f && Physics.SphereCast(pc.transform.position + Vector3.up * 0.9f, 0.3f, pc.transform.forward, out var bkB, 2f, ~0, QueryTriggerInteraction.Ignore))
+                    log.AppendLine($"  ride on blocked by {bkB.collider.name} (parent {(bkB.collider.transform.parent ? bkB.collider.transform.parent.name : "-")}) {bkB.distance:0.0} m ahead; away walk blocked {(Physics.SphereCast(bikeAt + Vector3.up * 0.9f, 0.3f, -pc.transform.forward, out var bkA, 3f, ~0, QueryTriggerInteraction.Ignore) ? bkA.collider.name : "-")}");
+                else if (rode < 6f) log.AppendLine($"  ride on: nothing ahead, at ({pc.transform.position.x:0.0}, {pc.transform.position.z:0.0}), riding {pc.Riding}");
                 pc.DismountBike();
                 yield return new WaitForSeconds(0.3f);
                 bool bfbOk = wasRiding && off && kicked > 0.5f && Mathf.Abs(bikeAbove) < 0.35f && away > 4f && stayed && again && rode > 6f;
@@ -1319,8 +1355,60 @@ namespace Stralau.Core
                 int downOk = 0;
                 foreach (var bot in Entrances.RampBottoms)
                     if (Physics.Raycast(bot + Vector3.up * 1.5f, Vector3.down, out var hit, 3f) && Mathf.Abs(hit.point.y - bot.y) < 0.15f) downOk++;
-                bool okE = Entrances.Doors > 150 && Entrances.Ramps >= 10 && downOk == Entrances.Ramps && Entrances.FencePieces > 300 && Entrances.Gates > 20;
-                log.AppendLine($"entrances: {Entrances.Doors} doors, {Entrances.Ramps} Tiefgarage ramps ({downOk} with a floor you stand on at the door), {Entrances.FencePieces} fence pieces ({Entrances.FenceMetres:F0} m), {Entrances.Gates} gates, {Entrances.BollardCount} bollards, {Entrances.GarageDoors} garage doors -> {(okE ? "OK" : "FAIL")}");
+                // and actually walk down each ramp from the street to its roller door
+                int walkedOk = 0;
+                var ccR = pc.GetComponent<CharacterController>();
+                var startR = pc.transform.position;
+                for (int ri = 0; ri < Entrances.RampTops.Count; ri++)
+                {
+                    Vector3 top = Entrances.RampTops[ri], bot = Entrances.RampBottoms[ri];
+                    Vector3 dn = bot - top; dn.y = 0; float runL = dn.magnitude; dn /= runL;
+                    Vector3 from = top - dn * 2.5f; from.y = world.GroundAt(from.x, from.z) + 0.3f;
+                    float yawR = Mathf.Atan2(dn.x, dn.z) * Mathf.Rad2Deg;
+                    pc.enabled = false; ccR.enabled = false; pc.transform.position = from; Physics.SyncTransforms();
+                    pc.Face(yawR); ccR.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.15f);
+                    pc.TestInput = Vector3.forward;
+                    bool reached = false;
+                    for (float t = 0; t < runL / 2.2f + 4f && !reached; t += Time.deltaTime)
+                    {
+                        pc.Face(yawR);
+                        var hp = pc.transform.position - bot; float hy = hp.y; hp.y = 0;
+                        reached = Vector3.Dot(pc.transform.position - top, dn) > runL - 1.2f && hp.magnitude < 2.2f && Mathf.Abs(hy) < 0.4f;
+                        yield return null;
+                    }
+                    pc.TestInput = null;
+                    if (reached) { walkedOk++; continue; }
+                    var at = pc.transform.position;
+                    float along = Vector3.Dot(at - top, dn);
+                    string by = "-";
+                    if (Physics.SphereCast(at + Vector3.up * 0.9f, 0.3f, pc.transform.forward, out var blkR, 1.2f, ~0, QueryTriggerInteraction.Ignore))
+                        by = $"{blkR.collider.name} (parent {(blkR.collider.transform.parent ? blkR.collider.transform.parent.name : "-")}) at y {blkR.point.y - at.y:0.00}";
+                    log.AppendLine($"  ramp {ri} at ({top.x:0.0}, {top.z:0.0}): stuck {along:0.0} m past the top of {runL:0.0}, {at.y - bot.y:0.00} m above the door floor, blocked by {by}");
+                }
+                pc.enabled = false; ccR.enabled = false; pc.transform.position = startR; Physics.SyncTransforms(); ccR.enabled = true; pc.enabled = true;
+                yield return null;
+                // every garage door has a driveway to the street with nothing standing in it
+                int driveClear = 0, driveShown = 0;
+                foreach (var (door, ow, path) in Entrances.Driveways)
+                {
+                    bool clearD = true;
+                    for (int k = 0; k + 1 < path.Count && clearD; k++)
+                    {
+                        Vector3 pa = path[k] + (k == 0 ? ow * 0.7f : Vector3.zero), pb = path[k + 1];
+                        Vector3 dd = pb - pa; dd.y = 0; float lenD = dd.magnitude; if (lenD < 0.1f) continue; dd /= lenD;
+                        Vector3 lo = new Vector3(pa.x, world.GroundAt(pa.x, pa.z) + 0.65f, pa.z), hi = lo + Vector3.up * 1.0f;
+                        if (Physics.CapsuleCast(lo, hi, 0.3f, dd, out var hd, lenD, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            clearD = false;
+                            if (driveShown++ < 8) log.AppendLine($"  driveway from ({door.x:0.0}, {door.z:0.0}) blocked by {hd.collider.name} (parent {(hd.collider.transform.parent ? hd.collider.transform.parent.name : "-")}) {hd.distance:0.0} m along leg {k}");
+                        }
+                    }
+                    if (clearD) driveClear++;
+                }
+                log.AppendLine($"garage driveways: {Entrances.Driveways.Count} garage doors and ramps with a way to the street, {driveClear} clear all along, {Entrances.GaragesNoPath} doors left out with no way -> {(Entrances.Driveways.Count >= 20 && driveClear >= Entrances.Driveways.Count * 0.95f ? "OK" : "FAIL")}");
+                bool okE = Entrances.Doors > 150 && Entrances.Ramps >= 10 && downOk == Entrances.Ramps && walkedOk == Entrances.Ramps && Entrances.FencePieces > 300 && Entrances.Gates > 20;
+                log.AppendLine($"entrances: {Entrances.Doors} doors, {Entrances.Ramps} Tiefgarage ramps ({downOk} with a floor you stand on at the door, {walkedOk} walked down from the street), {Entrances.FencePieces} fence pieces ({Entrances.FenceMetres:F0} m), {Entrances.Gates} gates, {Entrances.BollardCount} bollards, {Entrances.GarageDoors} garage doors -> {(okE ? "OK" : "FAIL")}");
             }
             // 3q) Berlin junctions: rounded kerb corners you stand on, lowered kerbs, crossings, lights, signs; the frontage survey
             {
@@ -1548,6 +1636,26 @@ namespace Stralau.Core
                     if (!insideC && Physics.SphereCast(pc.transform.position + Vector3.up * 0.9f, 0.3f, pc.transform.forward, out var blk, 1.5f, ~0, QueryTriggerInteraction.Ignore))
                         log.AppendLine($"  church walk blocked by {blk.collider.name} (parent {(blk.collider.transform.parent ? blk.collider.transform.parent.name : "-")}) at local {ChurchInterior.Local(blk.point)}");
                 }
+                // up the gallery stair to the organ: there must be room to stand under the ceiling
+                bool galleryC = false; string galleryWhy = "";
+                if (builtC)
+                {
+                    float yawUp = ChurchInterior.YawOf(-1f, 0f);
+                    pc.enabled = false; ccC.enabled = false; pc.transform.position = ChurchInterior.World(-0.9f, ChurchInterior.F + 0.05f, 4.3f); Physics.SyncTransforms();
+                    pc.Face(yawUp); ccC.enabled = true; pc.enabled = true;
+                    yield return new WaitForSeconds(0.3f);
+                    pc.TestInput = Vector3.forward;
+                    for (float t = 0; t < 6f && ChurchInterior.Local(pc.transform.position).x > -5.4f; t += Time.deltaTime) { pc.Face(yawUp); yield return null; }
+                    float yawOrgan = ChurchInterior.YawOf(0f, -1f);
+                    for (float t = 0; t < 1.6f; t += Time.deltaTime) { pc.Face(yawOrgan); yield return null; }
+                    pc.TestInput = null;
+                    var lg = ChurchInterior.Local(pc.transform.position);
+                    float upY = pc.transform.position.y - ChurchInterior.F;
+                    bool room = !Physics.Raycast(pc.transform.position + Vector3.up * 0.5f, Vector3.up, 1.6f, ~0, QueryTriggerInteraction.Ignore);
+                    galleryC = upY > 2.1f && lg.x < -4.7f && lg.y < 4.0f && room;
+                    galleryWhy = $"ended at local ({lg.x:0.0}, {lg.y:0.0}), {upY:0.00} m above the nave floor, headroom {(room ? "ok" : "blocked")}, ceiling {ChurchInterior.C - ChurchInterior.F - 2.25f:0.00} m above the gallery";
+                }
+                log.AppendLine($"church gallery: walked up to the organ {galleryC} ({galleryWhy}) -> {(galleryC ? "OK" : "FAIL")}");
                 int pplC = 0; foreach (var n in ChurchCast.People) if (n != null && ChurchInterior.InChurch(n.transform.position)) pplC++;
                 Interactable SpotC(string k) => ChurchCast.Spots.TryGetValue(k, out var it) ? it : null;
                 var punt = ChurchCast.Punt;

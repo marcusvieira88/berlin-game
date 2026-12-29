@@ -54,6 +54,7 @@ namespace Stralau.World
         /// <summary>Packed earth / fine gravel of the paths along the Spree.</summary>
         public static Material Earth => Get("earth", () => { var m = Opaque(new Color(0.55f, 0.45f, 0.33f), 0.03f); m.mainTexture = NoiseTex(128, 0.3f); return m; });
 
+        public static Material Soffit => Get("soffit", () => Opaque(new Color(0.72f, 0.7f, 0.66f), 0.05f));   // the underside of a roof overhang
         public static Material Roof => Get("roof", () => { var m = Opaque(new Color(0.32f, 0.31f, 0.30f), 0.05f); m.mainTexture = NoiseTex(64, 0.25f); return m; });
         public static Material Plaster => Get("plaster", () => { var m = Opaque(new Color(0.94f, 0.94f, 0.92f), 0.1f); m.mainTexture = NoiseTex(128, 0.06f); return m; });
         public static Material PlasterInner => Get("plasterInner", () => { var m = Opaque(new Color(0.88f, 0.87f, 0.84f), 0.05f); m.mainTexture = NoiseTex(128, 0.05f); return m; });

@@ -75,6 +75,19 @@ namespace Stralau.World
             Tri(mb, m, a, c, d, outward);
         }
 
+        // a roof plane seen from both sides: the overhang's underside shows when you look up at the eaves from the street
+        static void TriBoth(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 outward)
+        {
+            Tri(mb, m, a, b, c, outward);
+            Tri(mb, Mats.Soffit, a, b, c, -outward);
+        }
+
+        static void QuadBoth(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward)
+        {
+            TriBoth(mb, m, a, b, c, outward);
+            TriBoth(mb, m, a, c, d, outward);
+        }
+
         /// <summary>Builds the roof on top of walls that end at 'eave'. Returns the ridge height above the eave.</summary>
         public static float Add(MeshBuilder mb, List<Vector2> poly, float eave, string shape, float height, Material roof, Material gable)
         {
@@ -95,8 +108,8 @@ namespace Stralau.World
                 {
                     Vector3 r0 = P(c - u * Lo, eave + h), r1 = P(c + u * Lo, eave + h);
                     Vector3 nv = new Vector3(v.x, 0, v.y);
-                    QuadOut(mb, roof, P(A, y0), P(B, y0), r1, r0, up - nv);
-                    QuadOut(mb, roof, P(D, y0), P(C, y0), r1, r0, up + nv);
+                    QuadBoth(mb, roof, P(A, y0), P(B, y0), r1, r0, up - nv);
+                    QuadBoth(mb, roof, P(D, y0), P(C, y0), r1, r0, up + nv);
                     Vector3 nu = new Vector3(u.x, 0, u.y);
                     Tri(mb, gable, P(c - u * L - v * W, eave), P(c - u * L + v * W, eave), P(c - u * L, eave + h * (W / Wo)), -nu);
                     Tri(mb, gable, P(c + u * L - v * W, eave), P(c + u * L + v * W, eave), P(c + u * L, eave + h * (W / Wo)), nu);
@@ -107,10 +120,10 @@ namespace Stralau.World
                     float rl = Mathf.Max(0, Lo - Wo);
                     Vector3 r0 = P(c - u * rl, eave + h), r1 = P(c + u * rl, eave + h);
                     Vector3 nv = new Vector3(v.x, 0, v.y), nu = new Vector3(u.x, 0, u.y);
-                    QuadOut(mb, roof, P(A, y0), P(B, y0), r1, r0, up - nv);
-                    QuadOut(mb, roof, P(D, y0), P(C, y0), r1, r0, up + nv);
-                    Tri(mb, roof, P(A, y0), P(D, y0), r0, up - nu);
-                    Tri(mb, roof, P(B, y0), P(C, y0), r1, up + nu);
+                    QuadBoth(mb, roof, P(A, y0), P(B, y0), r1, r0, up - nv);
+                    QuadBoth(mb, roof, P(D, y0), P(C, y0), r1, r0, up + nv);
+                    TriBoth(mb, roof, P(A, y0), P(D, y0), r0, up - nu);
+                    TriBoth(mb, roof, P(B, y0), P(C, y0), r1, up + nu);
                     break;
                 }
                 case "pyramidal":
@@ -120,7 +133,7 @@ namespace Stralau.World
                     for (int i = 0; i < 4; i++)
                     {
                         Vector2 m2 = (q[i] + q[(i + 1) % 4]) * 0.5f - c;
-                        Tri(mb, roof, P(q[i], y0), P(q[(i + 1) % 4], y0), apex, up + new Vector3(m2.x, 0, m2.y).normalized);
+                        TriBoth(mb, roof, P(q[i], y0), P(q[(i + 1) % 4], y0), apex, up + new Vector3(m2.x, 0, m2.y).normalized);
                     }
                     break;
                 }
@@ -128,8 +141,12 @@ namespace Stralau.World
                 {
                     float hs = Mathf.Min(h, 2.2f);
                     Vector3 nv = new Vector3(v.x, 0, v.y);
-                    QuadOut(mb, roof, P(A, y0), P(B, y0), P(C, eave + hs), P(D, eave + hs), up - nv);
+                    QuadBoth(mb, roof, P(A, y0), P(B, y0), P(C, eave + hs), P(D, eave + hs), up - nv);
                     QuadOut(mb, gable, P(c + u * L + v * W, eave), P(c + u * L + v * W, eave + hs), P(c - u * L + v * W, eave + hs), P(c - u * L + v * W, eave), nv);
+                    // close both ends under the slope, so you never look into the roof from the side
+                    Vector3 nu = new Vector3(u.x, 0, u.y);
+                    Tri(mb, gable, P(c - u * L - v * W, eave), P(c - u * L + v * W, eave), P(c - u * L + v * W, eave + hs), -nu);
+                    Tri(mb, gable, P(c + u * L - v * W, eave), P(c + u * L + v * W, eave), P(c + u * L + v * W, eave + hs), nu);
                     h = hs;
                     break;
                 }

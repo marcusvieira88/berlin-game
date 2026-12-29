@@ -85,7 +85,7 @@ namespace Stralau.World
         public static void Plan(WorldBuilder w)
         {
             world = w; land = w.Data.terrain.landY;
-            withDoors.Clear(); placed.Clear(); houses.Clear(); roads.Clear(); shorePath = new List<List<Vector2>>();
+            withDoors.Clear(); placed.Clear(); garageDoors.Clear(); houses.Clear(); roads.Clear(); shorePath = new List<List<Vector2>>();
             var ta = Resources.Load<TextAsset>("World/entrances");
             data = ta != null ? JsonUtility.FromJson<EntranceData>(ta.text) : null;
             foreach (var b in w.Data.buildings)
@@ -144,7 +144,31 @@ namespace Stralau.World
                 }
                 withDoors.Add(hit.id);
                 placed.Add((d, hit.id, hit.a, hit.b, hit.o));
+                if (d.kind == "garage")
+                {
+                    if (!garageDoors.TryGetValue(hit.id, out var gl)) garageDoors[hit.id] = gl = new List<Vector2>();
+                    gl.Add(p);
+                }
             }
+        }
+
+        static readonly Dictionary<long, List<Vector2>> garageDoors = new Dictionary<long, List<Vector2>>();
+
+        /// <summary>Where a garage door sits in this wall (fractions along a→b, widened to the door frame): the facade keeps
+        /// its windows out of the ground floor there.</summary>
+        public static bool GarageCuts(long id, Vector2 a, Vector2 b, List<(float o0, float o1)> into)
+        {
+            into.Clear();
+            if (!garageDoors.TryGetValue(id, out var l)) return false;
+            float L = (b - a).magnitude;
+            if (L < 2f) return false;
+            foreach (var p in l)
+            {
+                if (SegDist(p, a, b, out float t) > 0.6f) continue;
+                float c = Mathf.Clamp(t * L, Mathf.Min(1.6f, L * 0.5f), Mathf.Max(L - 1.6f, L * 0.5f));   // as BuildDoors slides it
+                into.Add((Mathf.Clamp01((c - 1.75f) / L), Mathf.Clamp01((c + 1.75f) / L)));
+            }
+            return into.Count > 0;
         }
 
         static FrontageData frontage;
@@ -332,18 +356,19 @@ namespace Stralau.World
             var solid = new MeshBuilder();       // seen and solid: ramp floors, aprons, walls
 
             SurveyFrontage();
+            driveLanes.Clear(); Driveways.Clear(); GaragesNoPath = 0; DrivewayPieces = 0;
             BuildDoors(mb, solid);
             BuildRamps(solid, mb);
+            BuildGarageBlocks(mb, solid);      // before the fences: every garage's driveway leaves a gap in them
             BuildBarriers(mb, cut, block);
             BuildBollards(mb, block);
-            BuildGarageBlocks(mb, solid);
 
             mb.Build("Doors, gates and bollards", parent, false);
             cut.Build("Fence panels", parent, false);
             solid.Build("Ramps and carports", parent, true);
             var bl = block.Build("Fence colliders", parent, true);
             if (bl != null) foreach (var r in bl.GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
-            Debug.Log($"[entrances] {Doors} doors, {Ramps} garage ramps, {FencePieces} fence pieces ({FenceMetres:F0} m), {Gates} gates, {BollardCount} bollards, {GarageDoors} garage doors; survey: {SurveyDoors} doors, {SurveyFronts} front lines ({SurveyPieces} pieces, {surveySkipped} on paths, {surveyShallow} points without room), {surveyBollards.Count} kerb bollards");
+            Debug.Log($"[entrances] {Doors} doors, {Ramps} garage ramps, {FencePieces} fence pieces ({FenceMetres:F0} m), {Gates} gates, {BollardCount} bollards, {GarageDoors} garage doors ({Driveways.Count} driveways, {DrivewayPieces} paved pieces, {GaragesNoPath} doors left out with no way to a street); survey: {SurveyDoors} doors, {SurveyFronts} front lines ({SurveyPieces} pieces, {surveySkipped} on paths, {surveyShallow} points without room), {surveyBollards.Count} kerb bollards");
         }
 
         // ------------------------------------------------------------------ doors
@@ -394,7 +419,9 @@ namespace Stralau.World
                 }
                 if (d.kind == "garage")
                 {
+                    if (!Driveway(mb, c, o, 1.4f)) { GaragesNoPath++; continue; }
                     RollerDoor(mb, c, dir, o, g, 1.35f, 2.15f);
+                    Lintel(mb, c, dir, o, g, 1.35f, 2.15f);
                     GarageDoors++;
                 }
                 else if (d.kind == "service" || d.kind == "emergency" || d.kind == "exit")
@@ -415,7 +442,7 @@ namespace Stralau.World
                     Vector2 lp = c + dir * (hw + 0.45f) + o * 0.08f;
                     mb.Box(Mats.LampOn, V(lp, top - 0.2f) - new Vector3(0.07f, 0, 0.07f), V(lp, top + 0.05f) + new Vector3(0.07f, 0, 0.07f));
                     Vector2 pp = c - dir * (hw + 0.45f) + o * 0.06f;
-                    mb.Wall(plate, pp - dir * 0.15f, pp + dir * 0.15f, top - 0.35f, top - 0.1f, 0.02f);
+                    // (the house-number plate beside it comes from World/HouseNumbers.cs)
                     // the bell panel and letter boxes beside the door
                     Vector2 bp = c - dir * (hw + 0.45f) + o * 0.06f;
                     mb.Wall(steel, bp - dir * 0.12f, bp + dir * 0.12f, g + 1.1f, g + 1.55f, 0.03f);
@@ -446,6 +473,14 @@ namespace Stralau.World
             mb.Wall(leaf, c - dir * halfW + o * 0.06f, c + dir * halfW + o * 0.06f, floor + 0.01f, floor + h, 0.04f);
             for (float y = floor + 0.25f; y < floor + h - 0.1f; y += 0.27f)
                 mb.Wall(rib, c - dir * (halfW - 0.02f) + o * 0.085f, c + dir * (halfW - 0.02f) + o * 0.085f, y, y + 0.025f, 0.012f);
+        }
+
+        // a rendered lintel over a garage door in a house front, up to the first floor: no window ends in the door's head
+        static void Lintel(MeshBuilder mb, Vector2 c, Vector2 dir, Vector2 o, float floor, float halfW, float h)
+        {
+            var render = Mats.Colored(new Color(0.8f, 0.79f, 0.76f), 0.1f);
+            if (floor + h + 0.14f < floor + 3.05f)
+                mb.Wall(render, c - dir * (halfW + 0.45f) + o * 0.03f, c + dir * (halfW + 0.45f) + o * 0.03f, floor + h + 0.13f, floor + 3.05f, 0.05f);
         }
 
         // ------------------------------------------------------------------ underground garage ramps
@@ -507,7 +542,7 @@ namespace Stralau.World
                     foreach (float k in new[] { -halfW - 0.4f, 0f, halfW + 0.4f })
                     {
                         var q = start + up * s + side * k;
-                        if (InHouse(q) || OnCarriageway(q, 0.5f, false) || HasOwnFences(q) || G(q) < land - 0.6f) { ok = false; break; }   // its own driveway is fine
+                        if (InHouse(q) || OnCarriageway(q, 0.5f, false) || HasOwnFences(q) || G(q) < land - 0.6f || Sidewalks.On(q)) { ok = false; break; }   // its own driveway is fine; the trough never runs under a pavement slab
                     }
                     if (!ok) break;
                     L = s;
@@ -515,10 +550,13 @@ namespace Stralau.World
                 if (L < 9f)
                 {
                     // no room for a ramp outside: the garage door is in the facade at street level
-                    if (atWall) { RollerDoor(mb, p, side, wallO, G(p + wallO), 1.6f, Mathf.Clamp(gnode.mh, 2f, 2.6f)); GarageDoors++; done.Add(p); }
+                    if (atWall && Driveway(mb, p, wallO, 1.7f)) { RollerDoor(mb, p, side, wallO, G(p + wallO), 1.6f, Mathf.Clamp(gnode.mh, 2f, 2.6f)); Lintel(mb, p, side, wallO, G(p + wallO), 1.6f, Mathf.Clamp(gnode.mh, 2f, 2.6f)); GarageDoors++; done.Add(p); }
+                    else if (atWall) GaragesNoPath++;
                     continue;
                 }
                 L = Mathf.Min(L, 16f);
+                if (!Driveway(mb, start + up * L, up, halfW, true)) { GaragesNoPath++; continue; }
+                driveLanes.Add((start, start + up * L, halfW + 0.5f));
                 done.Add(p);
                 float gTop = G(start + up * L), gDoor = G(start);
                 float topY = gTop + 0.02f, floorDoor = Mathf.Min(gTop, gDoor) - depth;
@@ -666,7 +704,7 @@ namespace Stralau.World
                         {
                             float s0 = r0 + (r1 - r0) * k / n, s1 = r0 + (r1 - r0) * (k + 1) / n;
                             Vector2 p0 = a + dir * s0, p1 = a + dir * s1, mid = (p0 + p1) * 0.5f;
-                            if (HasOwnFences(mid) || InHouse(mid) || OnCarriageway(mid) || G(mid) < land - 0.5f) continue;
+                            if (HasOwnFences(mid) || InHouse(mid) || OnCarriageway(mid) || G(mid) < land - 0.5f || OnDriveLane(mid, 0.3f)) continue;
                             if (r.survey == 1 && OnPath(mid)) { surveySkipped++; continue; }
                             if (r.survey == 1) SurveyPieces++;
                             float g0 = G(p0), g1 = G(p1), gl = Mathf.Min(g0, g1), gh = Mathf.Max(g0, g1);
@@ -827,7 +865,7 @@ namespace Stralau.World
             var band = Mats.Colored(new Color(0.92f, 0.92f, 0.9f), 0.5f);
             foreach (var p in pts)
             {
-                if (OnCarriageway(p, 0.1f) || InHouse(p, 0.2f) || HasOwnFences(p) || G(p) < land - 0.5f) continue;
+                if (OnCarriageway(p, 0.1f) || InHouse(p, 0.2f) || HasOwnFences(p) || G(p) < land - 0.5f || OnDriveLane(p, 0.3f)) continue;
                 float g = G(p) + Sidewalks.Lift(p);
                 mb.Box(dark, V(p, g - 0.1f) - new Vector3(0.06f, 0, 0.06f), V(p, g + 0.9f) + new Vector3(0.06f, 0, 0.06f));
                 mb.Box(band, V(p, g + 0.72f) - new Vector3(0.063f, 0, 0.063f), V(p, g + 0.8f) + new Vector3(0.063f, 0, 0.063f));
@@ -895,6 +933,7 @@ namespace Stralau.World
                     Vector2 dir = (b - a) / L, o = ccw ? new Vector2(dir.y, -dir.x) : new Vector2(-dir.y, dir.x);
                     Vector2 front = (a + b) * 0.5f + o * 4f;
                     if (!NearAnyRoad(front, 6f) || InHouse(front)) continue;
+                    if (!Driveway(mb, (a + b) * 0.5f + o * 0.02f, o, Mathf.Max(1.4f, L * 0.5f - 0.2f))) { GaragesNoPath++; continue; }
                     int doors = Mathf.Max(1, Mathf.FloorToInt(L / 3f));
                     for (int i = 0; i < doors; i++)
                     {
@@ -905,6 +944,88 @@ namespace Stralau.World
                     }
                 }
             }
+        }
+
+        // ------------------------------------------------------------------ driveways
+        static readonly List<(Vector2 a, Vector2 b, float half)> driveLanes = new List<(Vector2, Vector2, float)>();
+        /// <summary>Every garage door's way out: the door, and the points of the paved lane to the street.</summary>
+        public static readonly List<(Vector3 door, Vector3 outward, List<Vector3> path)> Driveways = new List<(Vector3, Vector3, List<Vector3>)>();
+        public static int GaragesNoPath, DrivewayPieces;
+
+        public static bool OnDriveLane(Vector2 p, float extra = 0f)
+        {
+            foreach (var (a, b, half) in driveLanes)
+                if (SegDist(p, a, b, out _) < half + extra) return true;
+            return false;
+        }
+
+        // where a lane may run: no house, no water, no other fenced site
+        static bool LaneFree(Vector2 q, Vector2 side, float half)
+        {
+            foreach (float k in new[] { -half, 0f, half })
+            {
+                var r = q + side * k;
+                if (InHouse(r) || G(r) < land - 0.5f) return false;
+                var w3 = new Vector3(r.x, 0, r.y);
+                if (Site.InSlab(w3) || Site.HouseAt(w3, 0.3f) >= 0) return false;
+            }
+            return true;
+        }
+        static bool AtStreet(Vector2 q) => OnCarriageway(q, 0.2f, true) || Sidewalks.On(q);
+
+        /// <summary>Finds the way from a garage door (facing outward o) to a street or driveway: straight out, or out 3 m and
+        /// then turning up to 75°, at most 30 m, over no house or water. Paves it (where no street, path or pavement is already
+        /// drawn), keeps fences and bollards off it, and records it. False when there is no such way.</summary>
+        static bool Driveway(MeshBuilder mb, Vector2 door, Vector2 o, float half, bool fromRampTop = false)
+        {
+            List<Vector2> best = null; float bestL = float.MaxValue;
+            foreach (float ang in new[] { 0f, 25f, -25f, 50f, -50f, 75f, -75f })
+            {
+                Vector2 turn = ang == 0f ? door : door + o * 3f;
+                float rad = ang * Mathf.Deg2Rad;
+                Vector2 d = new Vector2(o.x * Mathf.Cos(rad) - o.y * Mathf.Sin(rad), o.x * Mathf.Sin(rad) + o.y * Mathf.Cos(rad));
+                bool ok = true;
+                if (ang != 0f)
+                    for (float t = 0.6f; t <= 3f && ok; t += 0.5f) { var q = door + o * t; if (AtStreet(q)) break; ok = LaneFree(q, new Vector2(-o.y, o.x), half); }
+                if (!ok) continue;
+                float hw = ang == 0f ? half : Mathf.Min(half, 1.6f);     // a turning lane narrows to one car
+                float reach = -1f;
+                for (float t = ang == 0f ? 0.6f : 0f; t <= 30f; t += 0.5f)
+                {
+                    var q = turn + d * t;
+                    if (AtStreet(q)) { reach = t; break; }
+                    if (!LaneFree(q, new Vector2(-d.y, d.x), hw)) break;
+                }
+                if (reach < 0f) continue;
+                float total = (ang == 0f ? 0f : 3f) + reach;
+                if (total < bestL) { bestL = total; best = ang == 0f ? new List<Vector2> { door, turn + d * reach } : new List<Vector2> { door, turn, turn + d * reach }; }
+            }
+            if (best == null) return false;
+            var path3 = new List<Vector3>();
+            foreach (var q in best) path3.Add(V(q, G(q)));
+            Driveways.Add((V(door, G(door)), new Vector3(o.x, 0, o.y), path3));
+            // pave it: concrete pavers on the ground, only where nothing is drawn yet
+            var pav = Mats.Colored(new Color(0.6f, 0.59f, 0.56f), 0.08f);
+            for (int i = 0; i + 1 < best.Count; i++)
+            {
+                Vector2 a = best[i], b = best[i + 1];
+                float L = (b - a).magnitude; if (L < 0.05f) continue;
+                Vector2 dir = (b - a) / L, side = new Vector2(-dir.y, dir.x);
+                float hw = i == 0 ? half : Mathf.Min(half, 1.6f);
+                driveLanes.Add((a, b, hw));
+                if (fromRampTop && i == 0 && L < 0.6f) continue;
+                int n = Mathf.Max(1, Mathf.CeilToInt(L));
+                for (int k = 0; k < n; k++)
+                {
+                    float t0 = L * k / n, t1 = L * (k + 1) / n;
+                    Vector2 c = a + dir * ((t0 + t1) * 0.5f);
+                    if (AtStreet(c) || OnPath(c)) continue;
+                    Vector2 p00 = a + dir * t0 - side * hw, p10 = a + dir * t1 - side * hw, p11 = a + dir * t1 + side * hw, p01 = a + dir * t0 + side * hw;
+                    UpQuad(mb, pav, V(p00, G(p00) + 0.04f), V(p10, G(p10) + 0.04f), V(p11, G(p11) + 0.04f), V(p01, G(p01) + 0.04f), 0.7f);
+                    DrivewayPieces++;
+                }
+            }
+            return true;
         }
 
         static bool NearAnyRoad(Vector2 p, float within)

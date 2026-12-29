@@ -64,7 +64,7 @@ namespace Stralau.World
         public static void Plan(WorldBuilder w)
         {
             world = w; land = w.Data.terrain.landY;
-            segs.Clear(); houses.Clear(); owned.Clear(); covered.Clear();
+            segs.Clear(); houses.Clear(); owned.Clear(); covered.Clear(); SkippedOnRoad = 0;
             var data = w.Data;
             foreach (var r in data.roads)
             {
@@ -158,6 +158,18 @@ namespace Stralau.World
                 }
             return res;
         }
+        // inside a drivable carriageway (other than the way itself) by more than the margin
+        static bool OnRoadway(Vector2 p, long own, float margin)
+        {
+            if (!segs.TryGetValue(Key(p), out var l)) return false;
+            foreach (var s in l)
+            {
+                if (s.id == own || s.foot || !Drivable(s.hw)) continue;
+                if (SegDist(p, s, out _, out _) < s.w * 0.5f - margin) return true;
+            }
+            return false;
+        }
+        public static int SkippedOnRoad;
         internal static bool FreeSpot(Vector2 p) => Free(p, long.MinValue);
         internal static bool InHouseAt(Vector2 p) => InHouse(p);
 
@@ -349,6 +361,8 @@ namespace Stralau.World
                         float t0 = -ext + (L + 2 * ext) * k / n, t1 = -ext + (L + 2 * ext) * (k + 1) / n;
                         Vector2 p0 = a + dir * t0, p1 = a + dir * t1, c = (p0 + p1) * 0.5f;
                         if (G(c) < land - 0.4f) continue;
+                        // never raised where it runs over a carriageway (a cycle track crossing a side street, a lane mapped too close)
+                        if (OnRoadway(c, r.id, 0.2f)) { SkippedOnRoad++; if (SkippedOnRoad <= 6) Debug.Log($"[sidewalks] {r.hw} {r.id} piece at ({c.x:0.0}, {c.y:0.0}) runs over a carriageway: not raised"); continue; }
                         var mb = Chunk(c);
                         Strip(mb, m, p0, p1, left, -r.w * 0.5f, 0f, r.w, r.hw == "cycleway" ? 0.9f : 0.7f, G, 0.004f);
                         BackEdge(mb, p0, p1, left, -r.w * 0.5f, r.w, G);
@@ -363,7 +377,7 @@ namespace Stralau.World
             var parent = new GameObject("Pavements").transform;
             parent.SetParent(root, false);
             foreach (var kv in chunks) kv.Value.Build($"Pavements {kv.Key.x},{kv.Key.y}", parent, true);
-            Debug.Log($"[sidewalks] {Pieces} pieces, {Metres / 1000f:F1} km of street sides, {RaisedWays} OSM pavements raised, {BikeMetres / 1000f:F1} km of cycle track");
+            Debug.Log($"[sidewalks] {Pieces} pieces, {Metres / 1000f:F1} km of street sides, {RaisedWays} OSM pavements raised, {BikeMetres / 1000f:F1} km of cycle track, {SkippedOnRoad} raised pieces left out over a carriageway");
         }
 
         internal static Vector3 At(Vector2 basePt, Vector2 nn, float half, float off, float lift, System.Func<Vector2, float> G)

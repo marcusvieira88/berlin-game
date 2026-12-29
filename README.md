@@ -165,8 +165,18 @@ arrives.
 | ![](Docs/screenshots/16i_fence.jpg) | ![](Docs/screenshots/16k_junction_corner.jpg) |
 | **A zebra crossing with lowered kerbs and its signs** | **Traffic lights at a signal crossing, with the Fußgängerfurt** |
 | ![](Docs/screenshots/16m_crossing.jpg) | ![](Docs/screenshots/16l_traffic_light.jpg) |
-| **Surveyed frontage: front fences, garage doors, doors where they really are** | |
-| ![](Docs/screenshots/16n_survey_frontage.jpg) | |
+| **Surveyed frontage: front fences, garage doors, doors where they really are** | **Blue Berlin house-number plates at every OSM address** |
+| ![](Docs/screenshots/16n_survey_frontage.jpg) | ![](Docs/screenshots/16o_house_number.jpg) |
+| **Every garage door has a paved way to the street** | **Pitched roofs seen from right under the eaves** |
+| ![](Docs/screenshots/16p_garage_driveway.jpg) | ![](Docs/screenshots/16q_roof_from_below.jpg) |
+| **Industriedenkmal Werftkran, the blue shipyard crane on its jetty** | **The crane seen from the Spree** |
+| ![](Docs/screenshots/18e_werftkran.jpg) | ![](Docs/screenshots/18f_werftkran_from_spree.jpg) |
+| **The Ankerplatz quay by the Schiffskontor harbour (no boats)** | **Its old anchor and chain on the gravel** |
+| ![](Docs/screenshots/18h_ankerplatz_quay_se.jpg) | ![](Docs/screenshots/18k_ankerplatz_anchor.jpg) |
+| **Tunnelstraße 28 on the shore: stone-clad base, framed windows, French railings** | **Shore blocks: red roof edge, cantilevered balconies on columns, clinker stair towers** |
+| ![](Docs/screenshots/18i_shore_houses_east_tip.jpg) | ![](Docs/screenshots/18j_shore_balconies.jpg) |
+| **The organ gallery in the Dorfkirche, with room to stand** | |
+| ![](Docs/screenshots/89h_church_organ_gallery.jpg) | |
 | **Shoes shaped like feet: heel, instep, rounded sole** | **The river around the rescue ship from above** |
 | ![](Docs/screenshots/16b_feet_closeup.jpg) | ![](Docs/screenshots/19g_riverside_aerial.jpg) |
 
@@ -310,7 +320,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
 * **Map data: © OpenStreetMap contributors (ODbL).** Raw extracts are in `Tools/osm/`:
   buildings, streets, water, parks and piers for the area marked on the map, and (`entrances.json`) the
   entrances, parking entrances, fences, walls, hedges, gates, bollards and garages, and (`crossings.json`) the
-  pedestrian crossings, traffic signals, give-way and stop points and kerb nodes (`Tools/osm_crossings.py`).
+  pedestrian crossings, traffic signals, give-way and stop points and kerb nodes (`Tools/osm_crossings.py`), and
+  (`addresses.json`) the house numbers (`Tools/osm_addresses.py`).
   `Tools/osm_to_unity.py` converts them into `Assets/Resources/World/`:
   * a 1025² heightmap with the river bed and the banks (the breach at Markgrafendamm is opened in game, at minute 13–15),
   * a ground colour map,
@@ -340,7 +351,8 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   Stralau, Palmkernzeile), Karl-Marx-Erinnerungsstätte, FluxAhoi Segelschule, the Tempo 90 pitches
   and more. Cafés get a sign, awning, tables and a chalkboard; kitas a fence and sandpit;
   playgrounds swings, slides, climbing frames and seesaws; memorials a plaque.
-* **Courtyard blocks** (`Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
+* **Courtyard blocks** (`Tools/osm_addresses.py       OSM house numbers (and the crane) → addresses.json
+Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
   (blocks with an inner courtyard, such as Glasbläserallee 21–25 with the Radladen., the blocks on the
   north shore of the Rummelsburger Bucht, The Fizz and the Archenhold-Sternwarte) were missing from the
   first import. The script reads `Tools/osm/building_relations.json`, cuts each ring with a courtyard
@@ -506,6 +518,35 @@ to the bank and keep pressing W: you pull yourself up onto the path and play on.
   box. OSM give-way and stop points get the white teeth (Haifischzähne) and the sign. Where a side street meets a
   main road there is a Wartelinie and the red-and-white triangle. Main-road corners have bollards, and each
   crossroads has a white Berlin street-name sign on a pole.
+* **House numbers** (`World/HouseNumbers.cs`, data from `Tools/osm_addresses.py`): every OSM address
+  (`addr:housenumber`) gets the blue enamel Berlin number plate with a white rim, on the wall it belongs to,
+  beside the front door where there is one: 1,367 plates from 1,620 addresses.
+* **Garages and driveways**: a garage door is only built where a paved way leads from it to a street or driveway:
+  straight out, or out and turning, over no house or water. Fences, hedges and bollards leave a gap for it, and no
+  car parks across its mouth. Doors with no way out are left out. Where a garage door sits in a house front, the
+  wall above it is plain render up to the first floor, so no window ends in the door. The Tiefgarage ramps never run
+  under a pavement slab, and a walk-down test walks the player from the street to every roller door.
+* **Sitting**: people on benches and chairs feel for the seat under them (a downward probe behind them), so their
+  hips rest on the real seat height and their back against the backrest, instead of hovering in front of it.
+* **The Dorfkirche gallery** has the headroom of the real church: you can walk up the stair to the organ and stand.
+* **Roofs** are solid from both sides, so the underside of the overhang shows when you look up at the eaves, and
+  skillion roofs are closed at their ends.
+* **Bus stops** never stand on a carriageway: a stop slides along the kerb until its shelter and pole are clear of
+  every road, house and the water. OSM pavements and cycle tracks are not raised where they cross a carriageway.
+* **Industriedenkmal Werftkran** (`World/Werftkran.cs`): the blue shipyard crane at Alt-Stralau 31 (OSM "Blauer Kran"),
+  built from photos: a concrete jetty in the Spree with bar railings, a blue pedestal with graffiti, the round
+  gallery, the machine house, the A-frame tower with floodlights, a 17 m lattice jib over the river and the info board.
+* **Ankerplatz** (`World/Ankerplatz.cs`, OSM way 32697450): the fine-gravel square by the Berliner Schiffskontor
+  harbour at the east tip, built from the user's photos without the marina's boats: a light-grey gravel quay, a
+  concrete quay wall, a white kerb strip and a brown timber capping beam, railings of flat dark-grey steel posts
+  with a timber handrail and two steel tubes, an old rusty anchor and chain on a patch of bare earth, a white
+  painted cross and benches facing the water.
+* **The shore blocks at the east tip** (Tunnelstraße 28–36A, compared with the user's Street View photos from the
+  shore path): Tunnelstraße 28 has its beige stone-clad base two storeys high, tall windows in deep dark frames and
+  French railings. Tunnelstraße 32 has its projecting flat roof with the red edge, deep cantilevered balconies with
+  dark-grey glass parapets and red round columns. The other 1990s blocks have white cantilevered balcony slabs on
+  thin white columns, grey metal-and-glass railings and sand-yellow clinker stair towers between the balconies.
+  Which photo shows which OSM building is my best reading of the photos.
 * **Frontage survey, building by building** (`Assets/Resources/World/frontage.json`, read by `World/Entrances.cs`):
   the 97 peninsula buildings along Alt-Stralau, Tunnelstraße, Fischzug, Krachtstraße, Bahrfeldtstraße,
   Glasbläserallee, Friedrich-Junge-Straße, Bootsbauerstraße, Palmkernzeile, Jollenseglerstraße and Am Speicher were
@@ -655,6 +696,9 @@ Assets/Scripts/
   World/Entrances.cs         doors at the OSM entrances, Tiefgarage ramps, fences, walls, hedges, gates, bollards, garages
   World/Sidewalks.cs         pavements along every street: kerbs, setts, slabs, red cycle tracks, lowered kerbs
   World/Junctions.cs         Berlin crossroads: rounded kerb corners, crossings, traffic lights, give-way and street-name signs
+  World/HouseNumbers.cs      blue house-number plates at the OSM addresses
+  World/Werftkran.cs         the Industriedenkmal Werftkran on its jetty
+  World/Ankerplatz.cs        the gravel quay square with its anchor by the Schiffskontor harbour
   World/Landmarks.cs         the Fernsehturm, the Molecule Man and the river barrier below the Elsenbrücke
   Gameplay/FootballMatch.cs  the first-to-3 match against the kids
   Gameplay/Barista.cs        Nele's coffee routine at Kap Frida
@@ -677,7 +721,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements and walking down a Tiefgarage ramp, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements, walking down every Tiefgarage ramp from the street, a clear driveway in front of every garage door, walking up to the organ gallery in the church, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

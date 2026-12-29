@@ -392,6 +392,47 @@ namespace Stralau.Characters
             foreach (var mr in GetComponentsInChildren<MeshRenderer>()) mr.enabled = v;
         }
 
+        // ---- sitting down onto whatever is under the hips: a bench, chair, stool, pew or boat thwart
+        float seatLocalY = 0.5f, seatLocalZ = 0f, seatCheckTime = -10f;
+        Vector3 seatCheckPos = new Vector3(1e9f, 0, 0);
+        static readonly RaycastHit[] seatHits = new RaycastHit[16];
+
+        /// <summary>Looks for a seat surface 28-72 cm above the feet, from just in front of the body to 60 cm behind it, and
+        /// puts the hips on it (about 8 cm above the surface, a little in from the front edge). Without one, the default pose.</summary>
+        void FindSeat()
+        {
+            Vector3 pos = transform.position;
+            if ((pos - seatCheckPos).sqrMagnitude < 0.04f || Time.time - seatCheckTime < 1f) return;
+            seatCheckPos = pos; seatCheckTime = Time.time;
+            float sc = Mathf.Max(0.3f, Look != null ? Look.Height / 1.75f : 1f);
+            Vector3 f = transform.forward; f.y = 0f;
+            if (f.sqrMagnitude < 1e-4f) return;
+            f.Normalize();
+            float front = float.NaN, rear = float.NaN, yFront = 0f;
+            for (float back = -0.1f; back <= 0.61f; back += 0.05f)
+            {
+                Vector3 o = pos + Vector3.up * 1.3f - f * back;
+                int n = Physics.RaycastNonAlloc(o, Vector3.down, seatHits, 1.6f, ~0, QueryTriggerInteraction.Ignore);
+                float top = float.NegativeInfinity;
+                for (int i = 0; i < n; i++)
+                {
+                    var c = seatHits[i].collider;
+                    if (c == null || c.transform.IsChildOf(transform) || c is CharacterController) continue;
+                    if (seatHits[i].point.y > top) top = seatHits[i].point.y;
+                }
+                float h = top - pos.y;
+                bool seat = h > 0.28f && h < 0.72f;
+                if (seat && float.IsNaN(front)) { front = back; yFront = h; }
+                if (!seat && !float.IsNaN(front)) { rear = back; break; }
+                if (seat) rear = back + 0.05f;
+            }
+            if (float.IsNaN(front)) { seatLocalY = 0.5f; seatLocalZ = 0f; return; }
+            float depth = rear - front;
+            float into = front + Mathf.Min(0.18f, depth * 0.5f);
+            seatLocalY = yFront / sc + 0.08f;
+            seatLocalZ = -into / sc;
+        }
+
         void LateUpdate()
         {
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
@@ -430,7 +471,8 @@ namespace Stralau.Characters
             else if (Sitting)
             {
                 Body.localRotation = Quaternion.identity;
-                Body.localPosition = new Vector3(0, 0.5f, 0);
+                FindSeat();
+                Body.localPosition = new Vector3(0, seatLocalY, seatLocalZ);
                 LegL.localRotation = LegR.localRotation = Quaternion.Euler(-85f, 0, 0);
                 SetKnees(85f, 85f);
                 if (Reading)

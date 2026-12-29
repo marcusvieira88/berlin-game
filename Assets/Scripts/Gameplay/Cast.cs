@@ -401,7 +401,7 @@ namespace Stralau.Gameplay
         {
             var mb = new MeshBuilder();
             mb.Box(Mats.Wood, new Vector3(-0.9f, 0.42f, -0.22f), new Vector3(0.9f, 0.47f, 0.22f));
-            mb.Box(Mats.Wood, new Vector3(-0.9f, 0.47f, 0.2f), new Vector3(0.9f, 0.9f, 0.25f));
+            mb.Box(Mats.Wood, new Vector3(-0.9f, 0.47f, -0.25f), new Vector3(0.9f, 0.9f, -0.2f));   // the backrest behind the sitter
             foreach (var x in new[] { -0.8f, 0.8f }) mb.Box(Mats.Anthracite, new Vector3(x - 0.04f, 0, -0.2f), new Vector3(x + 0.04f, 0.42f, 0.2f));
             var go = mb.Build("Bench", people, true);
             go.isStatic = false;

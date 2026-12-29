@@ -140,8 +140,26 @@ namespace Stralau.World
                 }
             }
             int added = sites.Count - found.Count;
-            foreach (var s in sites)
+            int slid = 0, dropped = 0;
+            foreach (var s0 in sites)
             {
+                // the platform must stand on the pavement: not on this or any other carriageway, not in a house or the
+                // water. Slide it along the kerb until it is clear (junctions, a side street's mouth), else leave it out.
+                var s = s0;
+                bool clear = false;
+                foreach (float off in new[] { 0f, 4f, -4f, 8f, -8f, 12f, -12f, 16f, -16f, 22f, -22f })
+                {
+                    Vector2 onT = s0.onRoad, dT = s0.dir; float wT = s0.roadW;
+                    if (off != 0f && !NearestRoad(s0.onRoad + s0.dir * off, 6f, out onT, out dT, out wT)) continue;
+                    Vector2 pT = new Vector2(-dT.y, dT.x), nT = pT * Mathf.Sign(Vector2.Dot(pT, s0.n) + 1e-4f);
+                    if (StopClear(onT, dT, wT, nT, s0.shelter))
+                    {
+                        s = (s0.name, s0.shelter, onT, dT, wT, nT);
+                        clear = true; if (off != 0f) slid++;
+                        break;
+                    }
+                }
+                if (!clear) { dropped++; continue; }
                 var onRoad = s.onRoad; var dir = s.dir; var roadW = s.roadW;
                 Vector2 n = s.n;                                     // from the road towards the pavement
                 Vector2 kerb = onRoad + n * (roadW / 2 + 0.4f);
@@ -203,7 +221,8 @@ namespace Stralau.World
                     Bus(bp, Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg, Ground(bp.x, bp.y), "347", "Tunnelstraße");
                 }
             }
-            Debug.Log($"[street] {sites.Count} bus stops ({added} added so every stop has a platform on both sides of the street)");
+            Debug.Log($"[street] {sites.Count - dropped} bus stops ({added} added so every stop has a platform on both sides of the street; {slid} slid along the kerb off a carriageway, {dropped} without room left out)");
+            StopsDropped = dropped;
         }
 
         /// <summary>An M43 parked in the turning loop at the end of Tunnelstraße, where the buses wait between runs.</summary>
@@ -313,6 +332,38 @@ namespace Stralau.World
 
         static Vector2 Rot2(float yaw) { float r = yaw * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(r), -Mathf.Sin(r)); }
 
+        public static int StopsDropped { get; private set; }
+
+        // a stop's shelter (or just its pole) clear of every carriageway, house and the water
+        bool StopClear(Vector2 onRoad, Vector2 dir, float roadW, Vector2 n, bool shelter)
+        {
+            Vector2 kerb = onRoad + n * (roadW / 2 + 0.4f);
+            Vector2 c = kerb + n * 2.2f;
+            if (InBuilding(c, 0.5f)) c = kerb + n * 1.4f;
+            var pts = new List<Vector2> { kerb + n * 0.4f + dir * (shelter ? -3.0f : 0f) };
+            if (shelter)
+                foreach (float u in new[] { -2.1f, 0f, 2.1f })
+                    foreach (float v in new[] { -0.9f, 0.9f }) pts.Add(c + dir * u + n * v);
+            foreach (var p in pts)
+            {
+                if (InBuilding(p, 0f) || world.GroundAt(p.x, p.y) < world.Data.terrain.landY - 0.4f) return false;
+                foreach (var r in world.Data.roads)
+                {
+                    if (r.area != 0 || r.p == null || !(Drivable(r.hw) || r.hw == "service")) continue;
+                    var q = r.p;
+                    for (int i = 0; i + 3 < q.Length; i += 2)
+                    {
+                        Vector2 a = new Vector2(q[i], q[i + 1]), b = new Vector2(q[i + 2], q[i + 3]);
+                        if ((a.x < p.x - 40f && b.x < p.x - 40f) || (a.x > p.x + 40f && b.x > p.x + 40f)) continue;
+                        Vector2 ab = b - a;
+                        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+                        if ((p - (a + ab * t)).magnitude < r.w * 0.5f + 0.25f) return false;
+                    }
+                }
+            }
+            return true;
+        }
+
         bool NearestRoad(Vector2 p, float maxD, out Vector2 at, out Vector2 dir, out float width)
         {
             at = p; dir = Vector2.right; width = 6f;
@@ -410,6 +461,7 @@ namespace Stralau.World
                             Vector2 c = a + d * s + n * (off * side);
                             if (!Free(c, junctions, placed)) continue;
                             if (!LaneClear(c, d, r, placedDir)) continue;
+                            if (Entrances.OnDriveLane(c, 3.4f) || Entrances.OnDriveLane(c + d * 2f, 3.0f) || Entrances.OnDriveLane(c - d * 2f, 3.0f)) continue;   // a garage driveway comes out here
                             var model = Pick(out var make);
                             float yaw = Mathf.Atan2(d.x * side, d.y * side) * Mathf.Rad2Deg;     // parked in the driving direction of its lane
                             Car(V(c, Ground(c.x, c.y)), yaw, model, Paints[rng.Next(Paints.Length)], make);

@@ -19,6 +19,12 @@ namespace Stralau.World
         public bool stilts;        // open ground floor on columns (carports)
         public bool canopy;        // a big steel louvre canopy on posts over the roof (the 1990s Stralau blocks)
         public bool stairglass;    // a glazed stair tower strip in the middle of the street facade
+        public string columns;     // round columns (this colour) under the outer corners of the balcony stacks, down to the garden
+        public string eave;        // a projecting flat roof edge with a fascia in this colour (the red roof edges on the shore)
+        public string piers;       // clinker-brick stair towers (this colour) standing out between the balcony bays
+        public int cladStoreys;    // the plinth colour runs up this many storeys (the stone-clad base of Tunnelstraße 28)
+        public bool framed;        // every upper window in a deep dark frame standing out of the render
+        public bool french;        // French balconies: a bar railing across each upper window
     }
 
     [Serializable]
@@ -102,8 +108,12 @@ namespace Stralau.World
             }
             else if (storeys > 1 || hasPlinth)
             {
+                int clad = hasPlinth ? Mathf.Clamp(f.cladStoreys, 1, storeys) : 1;
+                float cladTop = ground + sh * clad;
                 Walls(mb, poly, ground, ground + sh, i => hasPlinth ? plinthMat : Upper(i), bay, sh, ground, box, colours.Count);
-                if (storeys > 1) Walls(mb, poly, ground + sh, top, Upper, bay, sh, ground, box, colours.Count);
+                if (clad > 1) Walls(mb, poly, ground + sh, cladTop, _ => Facade(plinthC, frameC, win, brick, false, false), bay, sh, ground, box, colours.Count);
+                if (storeys > clad) Walls(mb, poly, cladTop, top, Upper, bay, sh, ground, box, colours.Count);
+                else if (storeys > 1 && clad <= 1) Walls(mb, poly, ground + sh, top, Upper, bay, sh, ground, box, colours.Count);
             }
             else Walls(mb, poly, ground, top, Upper, bay, sh, ground, box, colours.Count);
 
@@ -118,6 +128,7 @@ namespace Stralau.World
             if (f.style == "altbau" && hasPlinth) Band(mb, poly, ground + sh - 0.12f, ground + sh + 0.05f, Mats.Colored(Color.Lerp(wallC, Color.white, 0.6f), 0.1f), 0.08f);
 
             Balconies(mb, poly, ground, sh, storeys, bay, f);
+            ShoreDetails(mb, poly, ground, sh, storeys, top, bay, f, frameC);
             if (!plainHut && !f.stilts && f.style != "chapel" && f.style != "clubhouse") Entrances(mb, poly, ground, sh, f, frameC);
             if (f.stairglass) StairGlass(mb, poly, ground, top, frameC);
 
@@ -284,6 +295,7 @@ namespace Stralau.World
         }
 
         static long wallId;
+        static readonly List<(float o0, float o1)> garageCuts = new List<(float, float)>();
 
         // walls of an outline, with facade UVs: one texture tile = one window bay x one storey
         static void Walls(MeshBuilder mb, List<Vector2> poly, float y0, float y1, Func<int, Material> mat, float bay, float sh, float ground,
@@ -316,6 +328,16 @@ namespace Stralau.World
                 bool shopEdge = (Shops.Opening(wallId, a, b, out o0, out o1, out openTop) || SecretParties.Opening(wallId, a, b, out o0, out o1, out openTop) || ChurchInterior.Opening(a, b, out o0, out o1, out openTop) || Hideouts.Opening(wallId, a, b, out o0, out o1, out openTop)) && y0 < openTop - 0.01f;
                 if (shopEdge) { cuts.Add(o0); cuts.Add(o1); cuts.Sort(); }
                 int bays = Mathf.Max(1, Mathf.RoundToInt(len / bay));
+                // garage doors: the ground floor around them is plain wall (whole bays, so no window is cut in half)
+                bool garageEdge = y0 < ground + sh - 0.01f && World.Entrances.GarageCuts(wallId, a, b, garageCuts);
+                if (garageEdge)
+                    for (int g = 0; g < garageCuts.Count; g++)
+                    {
+                        float g0 = Mathf.Floor(garageCuts[g].o0 * bays + 0.02f) / bays, g1 = Mathf.Ceil(garageCuts[g].o1 * bays - 0.02f) / bays;
+                        garageCuts[g] = (g0, g1);
+                        cuts.Add(g0); cuts.Add(g1);
+                    }
+                if (garageEdge) cuts.Sort();
                 for (int s = 0; s + 1 < cuts.Count; s++)
                 {
                     Vector2 p = Vector2.Lerp(a, b, cuts[s]), q = Vector2.Lerp(a, b, cuts[s + 1]);
@@ -334,6 +356,20 @@ namespace Stralau.World
                     }
                     float v0 = (yy0 - ground) / sh, v1 = (y1 - ground) / sh;
                     if (len < 1.2f) { u0 = 0.02f; u1 = 0.08f; }           // tiny edges: plain wall, no half windows
+                    if (garageEdge && (q - p).sqrMagnitude > 1e-4f)
+                    {
+                        float cm = (cuts[s] + cuts[s + 1]) * 0.5f;
+                        bool inGarage = false;
+                        foreach (var gc in garageCuts) if (cm > gc.o0 && cm < gc.o1) inGarage = true;
+                        if (inGarage)
+                        {
+                            float gTop = Mathf.Min(y1, ground + sh);
+                            mb.Quad(mat(part), new Vector3(p.x, yy0, p.y), new Vector3(p.x, gTop, p.y), new Vector3(q.x, gTop, q.y), new Vector3(q.x, yy0, q.y),
+                                    new Vector2(0.02f, v0), new Vector2(0.02f, (gTop - ground) / sh), new Vector2(0.08f, (gTop - ground) / sh), new Vector2(0.08f, v0));
+                            if (y1 <= gTop + 0.01f) continue;
+                            yy0 = gTop; v0 = (yy0 - ground) / sh;
+                        }
+                    }
                     mb.Quad(mat(part), new Vector3(p.x, yy0, p.y), new Vector3(p.x, y1, p.y), new Vector3(q.x, y1, q.y), new Vector3(q.x, yy0, q.y),
                             new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0));
                 }
@@ -434,7 +470,7 @@ namespace Stralau.World
                 {
                     bool every = kind == "loggia" && f.style == "tower";
                     if (!every && (i % 2 == 1 || i == 0 && bays > 2 || i == bays - 1 && bays > 2)) continue;
-                    float w = Mathf.Min(bl * (every ? 0.9f : 1.6f), 3.6f);
+                    float w = kind == "cantilever" ? Mathf.Min(bl * 1.7f, 4.8f) : Mathf.Min(bl * (every ? 0.9f : 1.6f), 3.6f);
                     Vector2 c = a + d * (bl * (i + 0.5f));
                     Vector2 p = c - d * (w / 2), q = c + d * (w / 2);
                     for (int s = 1; s < storeys; s++)
@@ -466,6 +502,35 @@ namespace Stralau.World
                             mb.Wall(Mats.BalconyGlass, lp + o * 0.08f, lq + o * 0.08f, y, y + 1.0f, 0.03f);
                             continue;
                         }
+                        if (kind == "cantilever")
+                        {
+                            // deep white slab with a thick edge, a grey glass parapet between steel posts, a handrail
+                            float cd = 2.0f;
+                            Vector2 cp2 = p + o * cd, cq2 = q + o * cd;
+                            Slab(mb, slabM, p, q, cp2, cq2, y - 0.32f, y);
+                            var glassP = Mats.Colored(C(string.IsNullOrEmpty(f.frame) ? "#4a4e54" : "#4a4e54", Color.gray), 0.5f);
+                            var steelP = Mats.Colored(new Color(0.62f, 0.64f, 0.66f), 0.5f);
+                            foreach (var (e0, e1) in new[] { (cp2, cq2), (p + o * 0.05f, cp2), (cq2, q + o * 0.05f) })
+                            {
+                                mb.Wall(glassP, e0, e1, y + 0.1f, y + 0.92f, 0.025f);
+                                mb.Wall(steelP, e0, e1, y + 0.95f, y + 1.02f, 0.05f);
+                                float el = (e1 - e0).magnitude;
+                                for (float t = 0f; t <= el + 0.01f; t += 1.3f)
+                                {
+                                    var rp = e0 + (e1 - e0).normalized * Mathf.Min(t, el);
+                                    mb.Box(steelP, V(rp, y) - new Vector3(0.025f, 0, 0.025f), V(rp, y + 1.0f) + new Vector3(0.025f, 0, 0.025f));
+                                }
+                            }
+                            if (s == storeys - 1 && !string.IsNullOrEmpty(f.columns))
+                            {
+                                // one round column under the outer corner, from the garden to the top slab
+                                var colM = Mats.Colored(C(f.columns, Color.white), 0.2f);
+                                Vector2 cc = cq2 - d * 0.35f - o * 0.35f;
+                                float rr = colM.color.r > 0.8f && colM.color.g > 0.8f ? 0.11f : 0.16f;
+                                Cylinder(mb, colM, cc, rr, ground - 0.4f, y - 0.32f, 10);
+                            }
+                            continue;
+                        }
                         float dep = kind == "timber" ? 1.8f : 1.4f;
                         Vector2 p2 = p + o * dep, q2 = q + o * dep;
                         Slab(mb, kind == "timber" ? wood : slabM, p, q, p2, q2, y - 0.2f, y);
@@ -494,6 +559,101 @@ namespace Stralau.World
                                 mb.Wall(rail, q, q2, y + 0.95f, y + 1.0f, 0.04f);
                                 for (int r = 0; r <= 4; r++) { var rp = Vector2.Lerp(p2, q2, r / 4f); mb.Wall(rail, rp - d * 0.02f, rp + d * 0.02f, y, y + 1.0f, 0.04f); }
                                 break;
+                        }
+                    }
+                }
+            }
+        }
+
+        static void Cylinder(MeshBuilder mb, Material m, Vector2 c, float r, float y0, float y1, int sides)
+        {
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                Vector2 p0 = c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * r, p1 = c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * r;
+                Vector3 A = V(p0, y0), B = V(p0, y1), Cc = V(p1, y1), D = V(p1, y0);
+                Vector2 mid = (p0 + p1) * 0.5f - c;
+                if (Vector3.Dot(Vector3.Cross(B - A, Cc - A), new Vector3(mid.x, 0, mid.y)) < 0) { var t = B; B = D; D = t; }
+                mb.Quad(m, A, B, Cc, D, 0.5f);
+            }
+        }
+
+        /// <summary>The waterfront blocks at the east tip: a projecting roof edge with a coloured fascia, clinker-brick stair
+        /// towers between the balcony bays, deep dark frames round the upper windows, French balcony railings.</summary>
+        static void ShoreDetails(MeshBuilder mb, List<Vector2> poly, float ground, float sh, int storeys, float top, float bay, FacadeData f, Color frameC)
+        {
+            bool any = !string.IsNullOrEmpty(f.eave) || !string.IsNullOrEmpty(f.piers) || f.framed || f.french;
+            if (!any) return;
+            bool ccw = Triangulator.SignedArea(poly) > 0;
+            int n = poly.Count;
+            var (wx0, wx1, wy0, wy1) = Opening(string.IsNullOrEmpty(f.window) ? "square" : f.window, false);
+            var frameM = Mats.Colored(frameC, 0.25f);
+            var bars = Mats.Colored(new Color(0.1f, 0.1f, 0.11f), 0.4f);
+            for (int k = 0; k < n; k++)
+            {
+                Vector2 a = ccw ? poly[k] : poly[n - 1 - k];
+                Vector2 b = ccw ? poly[(k + 1) % n] : poly[(n - 2 - k + n) % n];
+                float len = (b - a).magnitude;
+                if (len < 1.5f) continue;
+                Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x);
+                if (!string.IsNullOrEmpty(f.eave))
+                {
+                    // the flat roof reaches out 0.75 m: a white soffit and a slim fascia in the given colour
+                    const float ov = 0.75f;
+                    var soffitM = Mats.Colored(new Color(0.93f, 0.93f, 0.91f), 0.1f);
+                    var fasciaM = Mats.Colored(C(f.eave, Color.white), 0.25f);
+                    Vector2 ea = a - d * ov, eb = b + d * ov;
+                    Slab(mb, soffitM, ea, eb, ea + o * ov, eb + o * ov, top + 0.05f, top + 0.2f);
+                    mb.Wall(fasciaM, ea + o * ov, eb + o * ov, top + 0.02f, top + 0.32f, 0.06f);
+                }
+                if (len < 4f) continue;
+                int bays = Mathf.Max(1, Mathf.RoundToInt(len / bay));
+                float bl = len / bays;
+                bool hasBalc = !string.IsNullOrEmpty(f.balconies) && f.balconies != "none" && len >= 5f;
+                for (int i = 0; i < bays; i++)
+                {
+                    Vector2 c = a + d * (bl * (i + 0.5f));
+                    bool balcBay = hasBalc && !(i % 2 == 1 || i == 0 && bays > 2 || i == bays - 1 && bays > 2);
+                    if (!string.IsNullOrEmpty(f.piers) && hasBalc && i % 2 == 1 && i > 0 && i < bays - 1)
+                    {
+                        // a clinker stair tower standing out of the render, with a slim stair window on each landing
+                        var brickM = Facade(C(f.piers, new Color(0.85f, 0.75f, 0.5f)), C(f.piers, Color.white), "none", true, false, false);   // sand-yellow clinker
+                        float pw = bl * 0.45f;
+                        mb.Wall(brickM, c - d * pw + o * 0.15f, c + d * pw + o * 0.15f, ground - 0.3f, top + 0.4f, 0.3f);
+                        var slit = Mats.Colored(new Color(0.16f, 0.2f, 0.24f), 0.6f);
+                        for (int st = 0; st < storeys; st++)
+                        {
+                            float y = ground + st * sh + sh * 0.5f;
+                            mb.Wall(slit, c - d * 0.3f + o * 0.31f, c + d * 0.3f + o * 0.31f, y - 0.2f, y + 1.1f, 0.02f);
+                        }
+                        continue;
+                    }
+                    if (balcBay && f.balconies == "cantilever") continue;
+                    for (int st = 1; st < storeys; st++)
+                    {
+                        float y = ground + st * sh;
+                        Vector2 w0 = a + d * (bl * (i + wx0)), w1 = a + d * (bl * (i + wx1));
+                        float sill = y + sh * wy0, head = y + sh * wy1;
+                        if (f.framed)
+                        {
+                            // a deep frame box round the window, standing 0.18 m out
+                            mb.Wall(frameM, w0 - d * 0.12f + o * 0.09f, w1 + d * 0.12f + o * 0.09f, head, head + 0.12f, 0.18f);
+                            mb.Wall(frameM, w0 - d * 0.12f + o * 0.09f, w1 + d * 0.12f + o * 0.09f, sill - 0.12f, sill, 0.18f);
+                            mb.Wall(frameM, w0 - d * 0.12f + o * 0.09f, w0 + o * 0.09f, sill - 0.12f, head + 0.12f, 0.18f);
+                            mb.Wall(frameM, w1 + o * 0.09f, w1 + d * 0.12f + o * 0.09f, sill - 0.12f, head + 0.12f, 0.18f);
+                        }
+                        if (f.french)
+                        {
+                            // a black bar railing across the lower part of the window
+                            float ry0 = sill + 0.05f, ry1 = sill + 0.95f, off = f.framed ? 0.2f : 0.07f;
+                            mb.Wall(bars, w0 + o * off, w1 + o * off, ry1 - 0.04f, ry1, 0.03f);
+                            mb.Wall(bars, w0 + o * off, w1 + o * off, ry0, ry0 + 0.03f, 0.03f);
+                            float wl = (w1 - w0).magnitude;
+                            for (float t = 0.05f; t < wl; t += 0.11f)
+                            {
+                                var rp = w0 + d * t + o * off;
+                                mb.Wall(bars, rp - d * 0.008f, rp + d * 0.008f, ry0, ry1, 0.016f);
+                            }
                         }
                     }
                 }
@@ -954,7 +1114,7 @@ namespace Stralau.World
             // the nave is the footprint east of the tower
             var navePoly = ClipHalfPlane(poly, b.c + west * (b.L - ts + 0.05f), -west);
             if (navePoly.Count < 3) navePoly = poly;
-            float eaves = ground + 4.8f;
+            float eaves = ground + 5.65f;   // high enough for the organ gallery inside (ChurchInterior.C)
             var stone = FieldstoneFacade();
             Walls(mb, navePoly, baseY, eaves, _ => stone, 4.4f, 4.4f, ground, b, 1);
             mb.Polygon(Mats.Roof, navePoly, eaves, true);
@@ -1240,6 +1400,7 @@ namespace Stralau.World
         {
             switch (w)
             {
+                case "none": return (2f, 2f, 2f, 2f);      // blank: only the wall texture
                 case "tall": return groundFloor ? (0.3f, 0.7f, 0.3f, 0.86f) : (0.3f, 0.7f, 0.2f, 0.86f);
                 case "band": return (0.03f, 0.97f, 0.3f, 0.8f);
                 case "floor": return (0.12f, 0.88f, 0.03f, 0.88f);
