@@ -351,6 +351,7 @@ namespace Stralau.Gameplay
             if (Spreetunnel.DoorOutside != Vector3.zero && (new Vector2(Spreetunnel.DoorOutside.x, Spreetunnel.DoorOutside.z) - p).sqrMagnitude < 30f * 30f) return false;
             if (InBuilding(p, margin)) return false;
             if (OnCarriageway(p, 0.5f)) return false;
+            if (Ankerplatz.Built && (new Vector2(Ankerplatz.Anchor.x, Ankerplatz.Anchor.z) - p).sqrMagnitude < 5f * 5f) return false;   // nobody stands on the old anchor
             return true;
         }
 

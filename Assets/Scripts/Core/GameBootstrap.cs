@@ -252,11 +252,12 @@ namespace Stralau.Core
             var h13 = houses[0]; var h14 = houses[1];
 
             string only = Arg("-captureOnly");      // e.g. -captureOnly 76 renders only the care home shots, then quits
-            IEnumerator Shot(string name, Vector3 pos, Vector3 lookAt, float elapsed = 5f)
+            IEnumerator Shot(string name, Vector3 pos, Vector3 lookAt, float elapsed = 5f) => ShotBody(name, pos, lookAt, elapsed, null);
+            IEnumerator ShotBody(string name, Vector3 pos, Vector3 lookAt, float elapsed, Vector3? body)
             {
                 if (only != null && !System.Array.Exists(only.Split(','), o => name.StartsWith(o))) yield break;
                 SetElapsed(gm, elapsed);
-                player.transform.position = pos;
+                player.transform.position = body ?? pos;      // (a close-up can park the player, and whoever follows them, out of the picture)
                 cam.position = pos;
                 cam.rotation = Quaternion.LookRotation(lookAt - pos);
                 yield return new WaitForSeconds(0.7f);
@@ -375,8 +376,65 @@ namespace Stralau.Core
                 yield return Shot("18g_ankerplatz_quay_nw", GV(876.5f, -350.5f, 1.7f), GV(850f, -318f, 1.2f));
                 yield return Shot("18h_ankerplatz_quay_se", GV(866f, -337f, 1.7f), GV(893f, -372f, 2.0f));
                 yield return Shot("18i_shore_houses_east_tip", GV(908.6f, -478f, 1.8f), GV(908.6f - 0.208f * 30f, -478f - 0.978f * 30f, 5f));
-                yield return Shot("18j_shore_balconies", GV(902f, -430f, 3.2f), GV(878f, -448f, 7f));
-                yield return Shot("18k_ankerplatz_anchor", Ankerplatz.Anchor + new Vector3(4f, 2.2f, 3f), Ankerplatz.Anchor);
+                // the shore blocks: from level ground on the shore side, with the first thing in view the building itself
+                {
+                    float landS = world.Data.terrain.landY;
+                    var bc = new Vector2(878f, -448f);
+                    Vector3 tgt = new Vector3(bc.x, landS + 7f, bc.y);
+                    Vector3 eyeS = GV(902f, -430f, 3.2f); float bestS = -1e9f;
+                    for (int ai = 0; ai < 24; ai++)
+                        for (float rad = 20f; rad <= 32f; rad += 4f)
+                        {
+                            float an = ai * 15f * Mathf.Deg2Rad;
+                            var dirS = new Vector2(Mathf.Cos(an), Mathf.Sin(an));
+                            var q = bc + dirS * rad;
+                            float gq = world.GroundAt(q.x, q.y);
+                            if (gq < landS - 0.3f) continue;                       // no dips, no water
+                            var e = new Vector3(q.x, gq + 1.8f, q.y);
+                            if (Physics.CheckSphere(e, 0.5f, ~0, QueryTriggerInteraction.Ignore) || Physics.Raycast(e, Vector3.up, 20f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            // the first thing the view meets must be the building (within its own footprint radius)
+                            if (!Physics.Linecast(e, tgt, out var hs, ~0, QueryTriggerInteraction.Ignore)) continue;
+                            var hp = new Vector2(hs.point.x, hs.point.z);
+                            if ((hp - bc).magnitude > 13f) continue;
+                            float score = dirS.x * 10f - Mathf.Abs(rad - 24f) + (gq - landS) * 2f;   // the shore (east) side, a middle distance, high ground
+                            if (score > bestS) { bestS = score; eyeS = e; }
+                        }
+                    yield return Shot("18j_shore_balconies", eyeS, tgt);
+                }
+                // the anchor: from a side where nobody stands between the camera and the anchor
+                {
+                    var anc = Ankerplatz.Anchor; Vector3 eyeA = anc + new Vector3(4f, 2.2f, 3f);
+                    var people = new List<Transform>();
+                    foreach (var h in FindObjectsByType<Humanoid>(FindObjectsSortMode.None)) people.Add(h.transform);
+                    foreach (var h in FindObjectsByType<Npc>(FindObjectsSortMode.None)) people.Add(h.transform);
+                    foreach (var h in FindObjectsByType<Passerby>(FindObjectsSortMode.None)) people.Add(h.transform);
+                    foreach (var h in FindObjectsByType<StreetWalker>(FindObjectsSortMode.None)) people.Add(h.transform);
+                    foreach (var h in FindObjectsByType<Dog>(FindObjectsSortMode.None)) people.Add(h.transform);
+                    foreach (var r in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)) people.Add(r.transform);
+                    bool foundA = false;
+                    for (int ai = 0; ai < 48 && !foundA; ai++)
+                    {
+                        float an = (ai % 24) * 15f * Mathf.Deg2Rad, rA = ai < 24 ? 4.5f : 3.2f;
+                        var e = anc + new Vector3(Mathf.Cos(an) * rA, 2.3f, Mathf.Sin(an) * rA);
+                        if (!Ankerplatz.Contains(new Vector2(e.x, e.z))) continue;
+                        bool blocked = false;
+                        foreach (var h in people)
+                        {
+                            if (h == null || !h.gameObject.activeInHierarchy) continue;
+                            Vector3 hp = h.position; hp.y = 0;
+                            Vector3 a0 = e; a0.y = 0; Vector3 a1 = anc; a1.y = 0;
+                            Vector3 ab = a1 - a0; float tt = Mathf.Clamp01(Vector3.Dot(hp - a0, ab) / ab.sqrMagnitude);
+                            if ((hp - (a0 + ab * tt)).magnitude < 1.6f || (hp - a0).magnitude < 1.5f) { blocked = true; break; }
+                            // nobody anywhere in the picture near the anchor: inside the view cone within 10 m
+                            Vector3 tp = hp - a0; float dist = tp.magnitude;
+                            float angP = Vector3.Angle(tp, ab); if ((dist < 12f && angP < 58f) || (dist < 6f && angP < 85f)) { blocked = true; break; }   // the frame is ~90° wide
+                        }
+                        if (blocked || Physics.CheckSphere(e, 0.4f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        eyeA = e; foundA = true;
+                    }
+                    Vector3 away = eyeA + (eyeA - anc).normalized * 25f; away.y = world.GroundAt(away.x, away.z) + 0.1f;
+                    yield return ShotBody("18k_ankerplatz_anchor", eyeA, anc + Vector3.up * 0.1f, 5f, away);
+                }
             }
             // garages: a driveway from the street to the door; a pitched roof seen from right below its eaves
             {
