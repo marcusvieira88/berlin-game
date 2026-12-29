@@ -314,7 +314,7 @@ namespace Stralau.Gameplay
             return pts[0];
         }
 
-        static float Ground(Vector2 p) => Site.InSlab(new Vector3(p.x, 0, p.y)) ? Site.GroundY : world.GroundAt(p.x, p.y);
+        static float Ground(Vector2 p) => Site.InSlab(new Vector3(p.x, 0, p.y)) ? Site.GroundY : world.GroundAt(p.x, p.y) + Sidewalks.Lift(p);
         static Vector3 V(Vector2 p) => new Vector3(p.x, Ground(p), p.y);
 
         static bool InBuilding(Vector2 p, float margin)

@@ -76,6 +76,12 @@ namespace Stralau.World
         public static Material Fabric(Color c) => Get("fabric" + c, () => Opaque(c, 0.05f));
         public static Material Asphalt => Get("asphalt", () => { var m = Opaque(new Color(0.27f, 0.27f, 0.28f), 0.02f); m.mainTexture = NoiseTex(128, 0.18f); return m; });
         public static Material Sidewalk => Get("sidewalk", () => { var m = Opaque(Color.white, 0.05f); m.mainTexture = TileTex(new Color(0.62f, 0.60f, 0.57f), new Color(0.48f, 0.47f, 0.45f), 4); return m; });
+        /// <summary>Berlin "Mosaikpflaster": small grey granite setts, the strip along the kerb and round tree pits.</summary>
+        public static Material Mosaic => Get("mosaic", () => { var m = Opaque(Color.white, 0.08f); m.mainTexture = TileTex(new Color(0.50f, 0.49f, 0.48f), new Color(0.33f, 0.32f, 0.31f), 16); return m; });
+        /// <summary>The red concrete pavers of a Berlin cycle track on the pavement (Hochbordradweg).</summary>
+        public static Material BikeRed => Get("bikeRed", () => { var m = Opaque(Color.white, 0.06f); m.mainTexture = TileTex(new Color(0.62f, 0.27f, 0.22f), new Color(0.45f, 0.2f, 0.17f), 8); return m; });
+        /// <summary>Granite kerb stones (Bordsteine).</summary>
+        public static Material Kerb => Get("kerb", () => { var m = Opaque(new Color(0.70f, 0.70f, 0.69f), 0.12f); m.mainTexture = NoiseTex(128, 0.22f); return m; });
         public static Material Gravel => Get("gravel", () => { var m = Opaque(new Color(0.66f, 0.60f, 0.50f), 0.05f); m.mainTexture = NoiseTex(128, 0.3f); return m; });
         public static Material PierWood => Get("pierWood", () => { var m = Opaque(new Color(0.45f, 0.33f, 0.22f), 0.2f); m.mainTexture = WoodTex(); return m; });
         public static Material Trunk => Get("trunk", () => Opaque(new Color(0.30f, 0.24f, 0.18f), 0.05f));

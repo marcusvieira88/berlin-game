@@ -51,6 +51,9 @@ namespace Stralau.World
         public string hw, name, surf;
         public float w;
         public int bridge, layer, area;
+        // pavement and bike path per side (OSM left/right of the way's direction): yes/no/separate, track/lane/separate/no
+        public string swl, swr, cwl, cwr, fw;
+        public float cwlw, cwrw;
         public float[] p;
     }
 

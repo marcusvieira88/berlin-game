@@ -14,6 +14,8 @@ namespace Stralau.World
     {
         // the fenced property (local frame of house 13)
         public static readonly Rect Property = Rect.MinMaxRect(-25.2f, -19.6f, 98.6f, 35.6f);
+        /// <summary>On the 13-15 property (world position), with a small margin.</summary>
+        public static bool InPropertyWorld(Vector3 world) => Site.InRect(world, Property, 1.5f);
         const float FenceH = 1.03f;
 
         // paved paths (centre lines, from the OSM footways inside the property, adjusted to the doors and ramps)

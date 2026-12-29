@@ -181,7 +181,7 @@ namespace Stralau.Gameplay
             Bench(n.transform.position + back, n.transform.eulerAngles.y);
         }
 
-        float GroundW(float x, float z) => Site.InSlab(new Vector3(x, 0, z)) ? Site.GroundY : world.GroundAt(x, z);
+        float GroundW(float x, float z) => Site.InSlab(new Vector3(x, 0, z)) ? Site.GroundY : world.GroundAt(x, z) + Sidewalks.Lift(new Vector2(x, z));
 
         // ------------------------------------------------------------------ the kids' match on the Sportplatz
         void Footballers()
@@ -971,7 +971,7 @@ namespace Stralau.Gameplay
         Npc Person(string name, string title, Look look, House h, float x, int level, float z, float localYaw)
         {
             Vector3 pos = h != null ? h.World(x, Y(level), z) : L(x, 0, z);
-            if (h == null) pos.y = Mathf.Max(world.GroundAt(pos.x, pos.z), Site.InSlab(pos) ? Site.GroundY : -99f);
+            if (h == null) pos.y = Mathf.Max(world.GroundAt(pos.x, pos.z) + Sidewalks.Lift(new Vector2(pos.x, pos.z)), Site.InSlab(pos) ? Site.GroundY : -99f);
             var n = Npc.Create(name, title, look, pos, Yaw(localYaw), people);
             TotalRescuable++;
             return n;

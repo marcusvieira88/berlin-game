@@ -68,6 +68,9 @@ namespace Stralau.World
             }
         }
 
+        /// <summary>Inside the colony's outline (it has its own fences and gates).</summary>
+        public static bool Inside(Vector2 p) => outline != null && Triangulator.PointInPolygon(p, outline);
+
         /// <summary>Would a tree here stand in (or right against) a Laube?</summary>
         public static bool NearLaube(Vector2 p) { foreach (var h in huts) if ((h.c - p).sqrMagnitude < 16f) return true; return false; }
 

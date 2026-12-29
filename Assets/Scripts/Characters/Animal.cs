@@ -248,7 +248,7 @@ namespace Stralau.Characters
                     timer -= dt;
                     float spd = fleeing ? 7.5f : 1.2f;
                     Vector3 next = Vector3.MoveTowards(new Vector3(p.x, 0, p.z), new Vector3(target.x, 0, target.z), spd * dt);
-                    float g = World != null ? World.GroundAt(next.x, next.z) : p.y;
+                    float g = World != null ? World.GroundAt(next.x, next.z) + Stralau.World.Sidewalks.Lift(new Vector2(next.x, next.z)) : p.y;
                     if (g < Site.GroundY - 0.6f || g < water) { target = Home; next = new Vector3(p.x, 0, p.z); g = p.y; }
                     transform.position = new Vector3(next.x, g, next.z);
                     Vector3 dir = target - p; dir.y = 0;

@@ -584,6 +584,7 @@ namespace Stralau.World
         /// </summary>
         static void Entrances(MeshBuilder mb, List<Vector2> poly, float ground, float sh, FacadeData f, Color frameC)
         {
+            if (World.Entrances.HasDoors(f.id)) return;   // OSM has this building's doors: World.Entrances draws them where they are
             bool ccw = Triangulator.SignedArea(poly) > 0;
             int n = poly.Count, made = 0;
             var cand = new List<(Vector2 a, Vector2 b, float len, float dist)>();

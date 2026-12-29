@@ -287,6 +287,52 @@ namespace Stralau.Core
             yield return Shot("22_street_altbau_10_12", new Vector3(2f, G + 1.7f, 77f), new Vector3(-22f, G + 8f, 52f));
             yield return Shot("23_street_tower_52_53", new Vector3(30f, G + 1.7f, 26f), new Vector3(68f, G + 16f, 56f));
             yield return Shot("24_street_townhouses_58_59", new Vector3(-24f, G + 1.7f, 84f), new Vector3(-44f, G + 7f, 110f));
+            // pavements: stand on the pavement of a street and look along it (by OSM way id)
+            IEnumerator Pavement(string name, long id, int seg, int side, float back)
+            {
+                var rd = System.Array.Find(world.Data.roads, x => x.id == id);
+                if (rd == null) yield break;
+                var pp = WorldBuilder.Poly(rd.p);
+                Vector2 a0 = pp[seg], b0 = pp[seg + 1], dd = (b0 - a0).normalized, nl = new Vector2(-dd.y, dd.x) * side;
+                Vector2 eye = a0 + dd * back + nl * (rd.w * 0.5f + 1.3f), look = eye + dd * 14f - nl * 1.2f;
+                float ge = world.GroundAt(eye.x, eye.y), gl = world.GroundAt(look.x, look.y);
+                yield return Shot(name, new Vector3(eye.x, ge + 1.75f, eye.y), new Vector3(look.x, gl + 0.6f, look.y));
+            }
+            yield return Pavement("16e_pavement_cycle_track", 665689267, 0, 1, 2f);
+            var asRoad = System.Array.Find(world.Data.roads, x => x.name == "Alt-Stralau" && x.hw != "footway" && WorldBuilder.Poly(x.p).Count > 1 && (WorldBuilder.Poly(x.p)[0] - new Vector2(30f, 60f)).magnitude < 140f);
+            if (asRoad != null) yield return Pavement("16f_pavement_alt_stralau", asRoad.id, 0, -1, 3f);
+            // entrances: a Tiefgarage ramp, front doors, fences, garage doors (the ones nearest the middle of the peninsula)
+            {
+                Vector3 mid = new Vector3(250f, 0, -60f);
+                int Near<T>(List<T> l, System.Func<T, Vector3> at) { int bi = -1; float bd = 1e9f; for (int i = 0; i < l.Count; i++) { var q = at(l[i]); q.y = 0; float dd = (q - mid).sqrMagnitude; if (dd < bd) { bd = dd; bi = i; } } return bi; }
+                int ri = Near(Entrances.RampTops, x => x);
+                if (ri >= 0)
+                {
+                    Vector3 top = Entrances.RampTops[ri], bot = Entrances.RampBottoms[ri], dirR = (top - bot); dirR.y = 0; dirR.Normalize();
+                    yield return Shot("16g_tiefgarage_ramp", top + dirR * 5f + Vector3.up * 2.6f + Vector3.Cross(dirR, Vector3.up) * 1.5f, bot + Vector3.up * 1.2f);
+                }
+                int di = Near(Entrances.DoorSpots, x => x.at);
+                if (di >= 0) { var (at, ow) = Entrances.DoorSpots[di]; yield return Shot("16h_front_door", at + ow * 6f + Vector3.up * 1.7f + Vector3.Cross(ow, Vector3.up) * 2f, at + Vector3.up * 1.3f); }
+                // a fence seen from the open: the camera not under a roof, the view to the fence clear
+                var fs = new List<(Vector3 at, Vector3 n, string kind)>(Entrances.FenceSpots);
+                fs.Sort((x, y) => (x.at - mid).sqrMagnitude.CompareTo((y.at - mid).sqrMagnitude));
+                foreach (var (at, nf, kind) in fs)
+                {
+                    if (!kind.StartsWith("fence")) continue;
+                    bool shotOk = false;
+                    foreach (float sd in new[] { 1f, -1f })
+                    {
+                        Vector3 eye = at + nf * sd * 5f + Vector3.up * 1.8f + Vector3.Cross(nf, Vector3.up) * 3f;
+                        if (Physics.Raycast(eye, Vector3.up, 30f) || Physics.CheckSphere(eye, 0.6f)) continue;
+                        if (Physics.Linecast(eye, at + nf * sd * 0.4f + Vector3.up * 0.8f)) continue;
+                        yield return Shot("16i_fence", eye, at + Vector3.up * 0.6f);
+                        shotOk = true; break;
+                    }
+                    if (shotOk) break;
+                }
+                int gi = Near(Entrances.GarageSpots, x => x.at);
+                if (gi >= 0) { var (at, og) = Entrances.GarageSpots[gi]; yield return Shot("16j_garage_doors", at + og * 9f + Vector3.up * 2.2f + Vector3.Cross(og, Vector3.up) * 3f, at + Vector3.up * 1.2f); }
+            }
             yield return Shot("25_street_brick_25_27", new Vector3(318f, G + 1.7f, -126f), new Vector3(330f, G + 7f, -160f));
             yield return Shot("26_street_west_end", new Vector3(-150f, G + 1.7f, 205f), new Vector3(-250f, G + 8f, 300f));
             yield return Shot("27_street_aerial", new Vector3(120f, G + 70f, 140f), new Vector3(120f, G, -60f));
@@ -1218,6 +1264,36 @@ namespace Stralau.Core
                     whyL = $"{Landmarks.BarrierSegments} floats, a boat at the barrier hits it {blocks}, Molecule Man in the river {mm}";
                 }
                 log.AppendLine($"river barrier: {whyL} -> {(okL ? "OK" : "FAIL")}");
+            }
+            // 3o) pavements along the streets: kerb, setts and slabs, solid underfoot
+            {
+                int solidHits = 0, probes = 0;
+                foreach (var r in world.Data.roads)
+                {
+                    if (r.area == 1 || r.bridge == 1 || !Sidewalks.Gets(r.hw) || probes >= 40) continue;
+                    var pts = WorldBuilder.Poly(r.p);
+                    if (pts.Count < 2) continue;
+                    Vector2 a0 = pts[0], b0 = pts[1]; if ((b0 - a0).magnitude < 4f) continue;
+                    Vector2 d0 = (b0 - a0).normalized, n0 = new Vector2(-d0.y, d0.x), m0 = (a0 + b0) * 0.5f;
+                    foreach (int sd in new[] { -1, 1 })
+                    {
+                        var q = m0 + n0 * sd * (r.w * 0.5f + 1.2f);
+                        if (!Sidewalks.On(q)) continue;
+                        probes++;
+                        float g = world.GroundAt(q.x, q.y);
+                        if (Physics.Raycast(new Vector3(q.x, g + 2f, q.y), Vector3.down, out var hit, 3f) && Mathf.Abs(hit.point.y - (g + Sidewalks.Height)) < 0.06f) solidHits++;
+                    }
+                }
+                bool okW = Sidewalks.Pieces > 500 && Sidewalks.Metres > 5000f && probes >= 20 && solidHits >= probes * 0.8f;
+                log.AppendLine($"pavements: {Sidewalks.Pieces} pieces, {Sidewalks.Metres / 1000f:F1} km of street sides, {solidHits}/{probes} probes stand on the pavement top -> {(okW ? "OK" : "FAIL")}");
+            }
+            // 3p) entrances: real doors, Tiefgarage ramps you can walk down, fences, gates, bollards
+            {
+                int downOk = 0;
+                foreach (var bot in Entrances.RampBottoms)
+                    if (Physics.Raycast(bot + Vector3.up * 1.5f, Vector3.down, out var hit, 3f) && Mathf.Abs(hit.point.y - bot.y) < 0.15f) downOk++;
+                bool okE = Entrances.Doors > 150 && Entrances.Ramps >= 10 && downOk == Entrances.Ramps && Entrances.FencePieces > 300 && Entrances.Gates > 20;
+                log.AppendLine($"entrances: {Entrances.Doors} doors, {Entrances.Ramps} Tiefgarage ramps ({downOk} with a floor you stand on at the door), {Entrances.FencePieces} fence pieces ({Entrances.FenceMetres:F0} m), {Entrances.Gates} gates, {Entrances.BollardCount} bollards, {Entrances.GarageDoors} garage doors -> {(okE ? "OK" : "FAIL")}");
             }
             // 3j) the rain stops under any roof: in flat 407, in the loft factory, not out on the street
             {

@@ -25,8 +25,11 @@ namespace Stralau.World
             Shops.Plan(Data, GroundAt);
             Allotments.Plan(Data, GroundAt);
             SecretParties.Plan(Data, GroundAt);      // the party street doors, before the facades are cut
+            Entrances.Plan(this);                    // the real OSM doors, pinned to their walls before the facades are drawn
             BuildBuildings();
+            Sidewalks.Plan(this);                  // which OSM footways and cycle tracks are pavements beside a street
             BuildRoads();
+            Sidewalks.Build(this, root);           // kerbs, Mosaikpflaster and slabs along every street
             new Places(this, root).Build();
             Allotments.Build(root);
             BuildPiers();
@@ -34,6 +37,7 @@ namespace Stralau.World
             Spreetunnel.Build(root, GroundAt);
             BuildTrees();
             new StreetLife(this, root).Build();
+            Entrances.Build(this, root);           // doors, Tiefgarage ramps, fences, walls, hedges, gates, bollards, garages
             Shops.Build(root);
             BuildSurroundings();
             SecretParties.Build(this, root);
@@ -113,6 +117,7 @@ namespace Stralau.World
             {
                 var poly = Poly(bd.p);
                 if (poly.Count < 3) continue;
+                if (bd.type == "carport" && Entrances.IsCarport(bd.id)) continue;   // a roof on posts, drawn in Entrances
                 Vector2 c = Vector2.zero;
                 foreach (var p in poly) c += p;
                 c /= poly.Count;
@@ -219,7 +224,7 @@ namespace Stralau.World
                 var pts = Poly(r.p);
                 bool foot = r.hw == "footway" || r.hw == "path" || r.hw == "cycleway" || r.hw == "pedestrian" || r.hw == "track" || r.hw == "bridleway";
                 Material m = foot ? FootSurface(r) : Mats.Asphalt;
-                float lift = foot ? 0.05f : 0.08f;
+                float lift = foot ? 0.05f : Sidewalks.RoadLift;   // asphalt low, so the kerb stands ~11 cm above it
                 if (r.id == IronBridge.ParkwegId) { IronBridge.Build(this, parent, r); continue; }   // the old iron footbridge over the tracks
                 if (r.bridge == 1 && RiverBridge(pts, out float total))
                 {
@@ -232,6 +237,7 @@ namespace Stralau.World
                     Vector2 mid = (a + b) * 0.5f;
                     var midW = new Vector3(mid.x, 0, mid.y);
                     if (Site.InRampOpening(midW)) continue;
+                    if (foot && Sidewalks.Owns(r.id, i)) continue;   // a pavement or cycle track beside a street: raised, in Sidewalks
                     if (r.bridge == 1)
                     {
                         float deck = land + 0.6f + Mathf.Max(0, r.layer - 1) * 0.5f;

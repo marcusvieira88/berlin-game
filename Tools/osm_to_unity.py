@@ -169,6 +169,36 @@ GREEN = {"park", "grass", "garden", "meadow", "recreation_ground", "village_gree
          "allotments", "forest", "wood", "cemetery", "playground"}
 
 
+
+def street_sides(t):
+    """Pavement and bike path per side of a street (OSM left/right = left/right of the way's direction)."""
+    out = {}
+    sw = {"left": "", "right": ""}
+    v = t.get("sidewalk", "")
+    if v in ("both", "yes"): sw = {"left": "yes", "right": "yes"}
+    elif v in ("left", "right"): sw = {"left": "yes" if v == "left" else "no", "right": "yes" if v == "right" else "no"}
+    elif v in ("no", "none", "separate"): sw = {"left": v.replace("none", "no"), "right": v.replace("none", "no")}
+    for side in ("left", "right"):
+        for k in ("sidewalk:both", "sidewalk:" + side):
+            if t.get(k): sw[side] = t[k]
+    cw = {"left": "", "right": ""}; cww = {"left": 0.0, "right": 0.0}
+    v = t.get("cycleway", "")
+    if v in ("track", "lane", "separate", "no", "opposite_track"):
+        cw = {"left": v, "right": v}
+    for side in ("left", "right"):
+        for k in ("cycleway:both", "cycleway:" + side):
+            if t.get(k): cw[side] = t[k]
+        for k in ("cycleway:width", "cycleway:both:width", "cycleway:" + side + ":width"):
+            if t.get(k): cww[side] = num(t[k], 0.0) or 0.0
+    if sw["left"]: out["swl"] = sw["left"]
+    if sw["right"]: out["swr"] = sw["right"]
+    if cw["left"] in ("track", "lane", "separate", "no"): out["cwl"] = cw["left"]
+    if cw["right"] in ("track", "lane", "separate", "no"): out["cwr"] = cw["right"]
+    if cww["left"]: out["cwlw"] = round(cww["left"], 2)
+    if cww["right"]: out["cwrw"] = round(cww["right"], 2)
+    if t.get("footway"): out["fw"] = t["footway"]
+    return out
+
 def poly_area(pts):
     a = 0.0
     for i in range(len(pts) - 1):
@@ -246,6 +276,7 @@ for e in region:
             "layer": int(num(t.get("layer"), 0) or 0),
             "area": 1 if t.get("area") == "yes" else 0,
             "surf": t.get("surface", ""),
+            **street_sides(t),
             "p": [round(c, 2) for xy in pts for c in xy],
         })
     elif t.get("man_made") == "pier":
