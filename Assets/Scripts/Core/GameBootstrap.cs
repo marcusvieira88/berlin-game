@@ -482,7 +482,9 @@ namespace Stralau.Core
                 Vector3 S(float a, float b, float h) => Sportplatz.ToWorld(a, b) + Vector3.up * h;
                 yield return Shot("50_sportplatz_aerial", S(-Sportplatz.HalfLength - 25f, -Sportplatz.HalfWidth - 30f, 38f), S(0, 0, 0), 200f);
                 yield return Shot("51_football_kids", S(-14f, -Sportplatz.HalfWidth - 3.5f, 1.7f), S(-2f, 0, 0.6f), 200f);
-                yield return Shot("51b_football_parents", S(-6f, -Sportplatz.HalfWidth - 10f, 1.6f), S(-2.5f, -Sportplatz.HalfWidth - 6.2f, 0.8f), 200f);
+                yield return Shot("51b_football_parents", S(-1.5f, -Sportplatz.HalfWidth + 2.5f, 1.6f), S(-6.5f, -Sportplatz.HalfWidth - 1.9f, 0.8f), 200f);
+                // the gate from the path outside: an open way in, the club banner on the fence beside it
+                yield return Shot("51c_sportplatz_gate", S(2.5f, -Sportplatz.HalfWidth - 11f, 1.7f), S(-2f, -Sportplatz.HalfWidth, 1.6f), 200f);
             }
             if (Allotments.Built)
             {
@@ -511,6 +513,9 @@ namespace Stralau.Core
             {
                 var q = Quaternion.Euler(0, cyaw, 0);
                 yield return Shot("33b_car_wheel", cpos + q * new Vector3(-3.2f, 0.9f, 3.4f), cpos + q * new Vector3(-0.9f, 0.35f, 1.45f));
+                // the car bodies: front three-quarter and rear three-quarter from the pavement side
+                yield return Shot("33c_car_front", cpos + q * new Vector3(-4.6f, 1.55f, 6.4f), cpos + q * new Vector3(0f, 0.7f, 0.6f));
+                yield return Shot("33d_car_rear", cpos + q * new Vector3(-4.2f, 1.6f, -7.0f), cpos + q * new Vector3(0f, 0.75f, -1.2f));
             }
             {
                 // portraits of the two protagonists on the lawn in front of number 13
@@ -582,6 +587,14 @@ namespace Stralau.Core
             yield return new WaitForSecondsRealtime(0.6f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "73c_map_stralau_names.png"));
             yield return new WaitForSecondsRealtime(0.5f);
+            // zooming: three scroll notches in, a button press in, then back out
+            {
+                UI.MapView.SetView(Vector2.zero, 1f);
+                float z0 = UI.MapView.Zoom, zIn = UI.MapView.TestZoom(3f, 1f), zOut = UI.MapView.TestZoom(-3f, -1f);
+                bool okZoom = zIn > z0 * 2.5f && Mathf.Abs(zOut - z0) < 0.05f;
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "map_test.txt"),
+                    $"map zoom: {z0:0.00}x -> scroll in + button {zIn:0.00}x -> back out {zOut:0.00}x -> {(okZoom ? "OK" : "FAIL")}\n");
+            }
             UI.MapView.Open = false; gm.Paused = false;
             UI.MapView.SetView(Vector2.zero, 1f);
             yield return Shot("72_glasblaeserallee_block_aerial", new Vector3(30f, G + 45f, 400f), new Vector3(-38f, G + 5f, 450f));
@@ -806,6 +819,7 @@ namespace Stralau.Core
                 var bm = Landmarks.BarrierMid;
                 yield return Shot("18b_elsen_barrier", bm - Landmarks.BarrierNormal * 32f - Landmarks.BarrierDir * 28f + Vector3.up * 9f, bm + Landmarks.BarrierDir * 8f);
                 yield return Shot("18c_molecule_man", Landmarks.MoleculeManPos + new Vector3(55f, 6f, -40f), Landmarks.MoleculeManPos + new Vector3(0, 14f, 0));
+                yield return Shot("18cc_molecule_man_close", new Vector3(Landmarks.MoleculeManPos.x, 7f, Landmarks.MoleculeManPos.z) + Quaternion.Euler(0, 32f, 0) * new Vector3(-33f, 0, -24f), new Vector3(Landmarks.MoleculeManPos.x, 14f, Landmarks.MoleculeManPos.z));
                 yield return Shot("18d_fernsehturm_from_stralau", bm + Landmarks.BarrierNormal * 92f - Landmarks.BarrierDir * 70f + Vector3.up * 24f, new Vector3(-4069f, 200f, 2958f));
             }
             yield return Shot("19_rescue_ship", RescueShipPos + new Vector3(-120, 25, 60), RescueShipPos, 1500f);
@@ -1381,8 +1395,9 @@ namespace Stralau.Core
                     var b = Boat.Sups[0];
                     bool blocks = b.WouldHit(Landmarks.BarrierMid, 0.3f);
                     bool mm = Landmarks.MoleculeManPos != Vector3.zero && world.GroundAt(Landmarks.MoleculeManPos.x, Landmarks.MoleculeManPos.z) < Site.GroundY - 1f;
-                    okL = blocks && mm && Landmarks.BarrierSegments > 20;
-                    whyL = $"{Landmarks.BarrierSegments} floats, a boat at the barrier hits it {blocks}, Molecule Man in the river {mm}";
+                    // the wind blows through the figures: a ray through the middle of a hole passes the figure untouched
+                    okL = blocks && mm && Landmarks.BarrierSegments > 20 && Landmarks.MoleculeHoles >= 150;
+                    whyL = $"{Landmarks.BarrierSegments} floats, a boat at the barrier hits it {blocks}, Molecule Man in the river {mm} with {Landmarks.MoleculeHoles} holes through its 3 figures";
                 }
                 log.AppendLine($"river barrier: {whyL} -> {(okL ? "OK" : "FAIL")}");
             }

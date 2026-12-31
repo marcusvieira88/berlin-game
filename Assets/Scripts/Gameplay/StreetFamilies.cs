@@ -1081,19 +1081,15 @@ namespace Stralau.Gameplay
             if (placed)
             {
                 var mb = new MeshBuilder();
-                var paint = Mats.Colored(colour, 0.6f);
-                var glass = Mats.Colored(new Color(0.12f, 0.15f, 0.18f), 0.85f);
-                mb.Box(paint, new Vector3(-0.9f, 0.3f, -2.15f), new Vector3(0.9f, 0.95f, 2.15f));
-                mb.Box(glass, new Vector3(-0.84f, 0.95f, -1.35f), new Vector3(0.84f, 1.4f, 0.65f));
-                mb.Box(paint, new Vector3(-0.85f, 1.4f, -1.4f), new Vector3(0.85f, 1.47f, 0.65f));
-                mb.Box(paint, new Vector3(-0.8f, 1.55f, -2.35f), new Vector3(0.8f, 1.6f, -1.45f));   // the open tailgate
-                mb.Box(Mats.Colored(new Color(0.9f, 0.85f, 0.7f), 0.3f), new Vector3(-0.7f, 0.75f, 2.12f), new Vector3(-0.4f, 0.88f, 2.17f));
-                mb.Box(Mats.Colored(new Color(0.9f, 0.85f, 0.7f), 0.3f), new Vector3(0.4f, 0.75f, 2.12f), new Vector3(0.7f, 0.88f, 2.17f));
+                var paint = Mats.Metallic(colour, 0.75f, 0.35f);
+                var spec = World.CarBody.For("estate");
+                spec.L = 4.7f; spec.W = 1.8f;
+                World.CarBody.Build(mb, mb, spec, paint);
+                // the tailgate stands open above the boot
+                mb.Box(paint, new Vector3(-0.78f, 1.5f, -2.75f), new Vector3(0.78f, 1.56f, -1.95f));
+                mb.Box(Mats.Metallic(new Color(0.09f, 0.12f, 0.15f), 0.95f, 0.25f), new Vector3(-0.7f, 1.465f, -2.65f), new Vector3(0.7f, 1.5f, -2.05f));
                 mb.Box(Mats.Colored(new Color(0.15f, 0.15f, 0.17f), 0.2f), new Vector3(-0.55f, 0.95f, -2.05f), new Vector3(0.05f, 1.3f, -1.5f));   // suitcase in the boot
                 mb.Box(Mats.Colored(new Color(0.65f, 0.48f, 0.3f), 0.05f), new Vector3(0.1f, 0.95f, -2.0f), new Vector3(0.6f, 1.25f, -1.55f));      // a moving box
-                foreach (var x in new[] { -0.95f, 0.8f })
-                    foreach (var z in new[] { -1.4f, 1.3f })
-                        mb.Box(Mats.Black, new Vector3(x, 0f, z - 0.32f), new Vector3(x + 0.15f, 0.62f, z + 0.32f));
                 var car = mb.Build("Packing car", root, true);
                 car.isStatic = false;
                 car.transform.SetPositionAndRotation(new Vector3(carC.x, Ground(carC), carC.y), Quaternion.Euler(0, YawOf(s.dir), 0));

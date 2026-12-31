@@ -181,7 +181,8 @@ namespace Stralau.UI
         }
 
         static int keyFrame = -1;
-        /// <summary>Keyboard: arrows / WASD move, +/- or Q/E zoom, C centres on you. Once per frame, in real time (the game is paused).</summary>
+        static bool sawScrollEvent;     // once the GUI has delivered a scroll event, scrolling is taken from the events only
+        /// <summary>Keyboard: arrows / WASD move, +/- or Q/E or Page Up/Down zoom, C centres on you. Once per frame, in real time (the game is paused).</summary>
         static void Keys(GameManager gm)
         {
             if (keyFrame == Time.frameCount) return;
@@ -193,13 +194,41 @@ namespace Stralau.UI
             if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W)) mv.y += 1;
             if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S)) mv.y -= 1;
             pan += mv * (520f / zoom) * dt;
-            if (Input.GetKey(KeyCode.Equals) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.E)) ZoomBy(Mathf.Pow(2.2f, dt));
-            if (Input.GetKey(KeyCode.Minus) || Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Q)) ZoomBy(Mathf.Pow(2.2f, -dt));
+            // held keys zoom smoothly: = and + (US), ] and + on a German keyboard, keypad +, E, Page Up; the opposites zoom out
+            if (Input.GetKey(KeyCode.Equals) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.KeypadPlus) || Input.GetKey(KeyCode.RightBracket) ||
+                Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.PageUp) || Input.GetKey(KeyCode.Z)) ZoomBy(Mathf.Pow(2.6f, dt));
+            if (Input.GetKey(KeyCode.Minus) || Input.GetKey(KeyCode.KeypadMinus) || Input.GetKey(KeyCode.Slash) ||
+                Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.PageDown) || Input.GetKey(KeyCode.X)) ZoomBy(Mathf.Pow(2.6f, -dt));
             if (Input.GetKeyDown(KeyCode.C)) CentreOnPlayer(gm);
-            float sy = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(sy) > 0.01f) ZoomBy(Mathf.Pow(1.15f, sy));
+            if (!sawScrollEvent)
+            {
+                float sy = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(sy) > 0.01f) ZoomBy(Mathf.Pow(1.2f, Mathf.Clamp(sy, -4f, 4f)));
+            }
             ClampPan();
         }
+
+        /// <summary>Zoom by `f` keeping the world point under the screen point `at` where it is.</summary>
+        static void ZoomAt(Rect panel, Vector2 at, float f)
+        {
+            float sc0 = Scale(panel);
+            Vector2 centre = new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2) + pan;
+            Vector2 world = centre + new Vector2(at.x - panel.center.x, -(at.y - panel.center.y)) / sc0;
+            ZoomBy(f);
+            float sc1 = Scale(panel);
+            Vector2 c1 = world - new Vector2(at.x - panel.center.x, -(at.y - panel.center.y)) / sc1;
+            pan = c1 - new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2);
+            ClampPan();
+        }
+
+        /// <summary>For the automated check: zoom the way a scroll, a key and the buttons do, and report the zoom.</summary>
+        public static float TestZoom(float scrollNotches, float buttonPresses)
+        {
+            ZoomAt(new Rect(60, 70, 1480, 760), new Vector2(800, 450), Mathf.Pow(1.2f, scrollNotches));
+            ZoomBy(Mathf.Pow(1.5f, buttonPresses));
+            return zoom;
+        }
+        public static float Zoom => zoom;
 
         public static float MaxZoom = 10f;
         static void ZoomBy(float f) { zoom = Mathf.Clamp(zoom * f, 1f, MaxZoom); }
@@ -287,18 +316,33 @@ namespace Stralau.UI
             var panel = new Rect(60, 70, W - 120, H - 140);
             GUI.color = new Color(0, 0, 0, 0.85f); GUI.DrawTexture(new Rect(0, 0, W, H), Texture2D.whiteTexture); GUI.color = Color.white;
             GUI.Label(new Rect(60, 22, 900, 40), "STRALAU · MAP", titleStyle);
-            GUI.Label(new Rect(W - 760, 30, 700, 30), "Arrows/WASD: move · +/− or Q/E or scroll: zoom · C: me · drag · M/Esc: close", keyStyle);
+            GUI.Label(new Rect(W - 900, 30, 840, 30), "Arrows/WASD: move · scroll, +/−, Q/E or the buttons: zoom · double-click: zoom in · drag: move · C: me · M/Esc: close", keyStyle);
             Keys(gm);
+            // the mouse wheel or a two-finger swipe on the trackpad zooms at the pointer, anywhere on the screen
+            if (e.type == EventType.ScrollWheel)
+            {
+                sawScrollEvent = true;
+                float dy = Mathf.Abs(e.delta.y) > Mathf.Abs(e.delta.x) ? e.delta.y : 0f;
+                if (Mathf.Abs(dy) > 0.001f) ZoomAt(panel, panel.Contains(e.mousePosition) ? e.mousePosition : panel.center, Mathf.Pow(1.12f, -Mathf.Clamp(dy, -6f, 6f)));
+                e.Use();
+            }
+            // typed + and − work whatever the keyboard layout
+            if (e.type == EventType.KeyDown && (e.character == '+' || e.character == '=')) { ZoomBy(1.3f); e.Use(); }
+            if (e.type == EventType.KeyDown && (e.character == '-' || e.character == '_')) { ZoomBy(1f / 1.3f); e.Use(); }
+            // double-click zooms in there, drag pans
             if (panel.Contains(e.mousePosition))
             {
-                if (e.type == EventType.ScrollWheel) e.Use();   // handled in Keys() via Input.mouseScrollDelta
-                if (e.type == EventType.MouseDrag) { pan -= new Vector2(e.delta.x, -e.delta.y) / Scale(panel); ClampPan(); e.Use(); }
+                if (e.type == EventType.MouseDown && e.clickCount == 2) { ZoomAt(panel, e.mousePosition, 2f); e.Use(); }
+                else if (e.type == EventType.MouseDrag) { pan -= new Vector2(e.delta.x, -e.delta.y) / Scale(panel); ClampPan(); e.Use(); }
             }
-            // zoom buttons
-            if (GUI.Button(new Rect(W - 110, 80, 40, 40), "+")) ZoomBy(1.5f);
-            if (GUI.Button(new Rect(W - 110, 124, 40, 40), "−")) ZoomBy(1f / 1.5f);
-            if (GUI.Button(new Rect(W - 110, 168, 40, 40), "◎")) CentreOnPlayer(gm);
-            GUI.Label(new Rect(W - 190, 212, 130, 22), $"zoom {zoom:0.0}×", keyStyle);
+            // zoom buttons and a slider
+            var big = new GUIStyle(GUI.skin.button) { fontSize = 26, fontStyle = FontStyle.Bold };
+            if (GUI.Button(new Rect(W - 120, 80, 52, 52), "+", big)) ZoomBy(1.5f);
+            if (GUI.Button(new Rect(W - 120, 136, 52, 52), "−", big)) ZoomBy(1f / 1.5f);
+            if (GUI.Button(new Rect(W - 120, 192, 52, 52), "◎", big)) CentreOnPlayer(gm);
+            float lz = GUI.VerticalSlider(new Rect(W - 102, 256, 20, 220), Mathf.Log(zoom), Mathf.Log(MaxZoom), 0f);
+            if (Mathf.Abs(lz - Mathf.Log(zoom)) > 0.001f) { zoom = Mathf.Clamp(Mathf.Exp(lz), 1f, MaxZoom); ClampPan(); }
+            GUI.Label(new Rect(W - 200, 482, 140, 22), $"zoom {zoom:0.0}×", keyStyle);
             float sc = Scale(panel);
             Vector2 centre = new Vector2((X0 + X1) / 2, (Z0 + Z1) / 2) + pan;
             Vector2 S(Vector2 w) => new Vector2(panel.center.x + (w.x - centre.x) * sc, panel.center.y - (w.y - centre.y) * sc);

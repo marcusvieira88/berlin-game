@@ -202,22 +202,13 @@ namespace Stralau.World
 
         protected void AddCar(MeshBuilder solid, Vector3 p, Color c, bool estate, float yaw = 0f)
         {
-            var body = Mats.Colored(c, 0.75f);
-            float L = estate ? 4.7f : 4.3f, W = 1.8f;
+            var body = Mats.Metallic(c, 0.75f, 0.35f);
             var saved = solid.Transform;
             var savedDeco = deco.Transform;
             var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
             solid.Transform = saved * m;
             deco.Transform = savedDeco * m;
-            solid.Box(body, new Vector3(-W / 2, 0.3f, -L / 2), new Vector3(W / 2, 1.0f, L / 2));
-            float cabinBack = estate ? -L / 2 + 0.2f : -L / 2 + 0.9f;
-            solid.Box(Mats.Glass, new Vector3(-W / 2 + 0.1f, 1.0f, cabinBack), new Vector3(W / 2 - 0.1f, 1.45f, 0.9f));
-            solid.Box(body, new Vector3(-W / 2 + 0.08f, 1.45f, cabinBack), new Vector3(W / 2 - 0.08f, 1.52f, 0.9f));
-            foreach (var sx in new[] { -1f, 1f })
-                foreach (var sz in new[] { -1f, 1f })
-                    deco.Wheel(Mats.Black, Mats.Metallic(new Color(0.7f, 0.71f, 0.72f), 0.8f, 0.9f), sx, sx * (W / 2 - 0.12f), sx * (W / 2 + 0.1f), 0.31f, sz * (L / 2 - 0.8f), 0.31f);
-            deco.Box(Mats.LampOn, new Vector3(-W / 2 + 0.15f, 0.65f, L / 2), new Vector3(-W / 2 + 0.45f, 0.8f, L / 2 + 0.02f));
-            deco.Box(Mats.LampOn, new Vector3(W / 2 - 0.45f, 0.65f, L / 2), new Vector3(W / 2 - 0.15f, 0.8f, L / 2 + 0.02f));
+            CarBody.Build(solid, deco, CarBody.For(estate ? "estate" : "hatch"), body);
             solid.Transform = saved;
             deco.Transform = savedDeco;
         }

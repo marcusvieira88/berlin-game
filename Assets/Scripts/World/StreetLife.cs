@@ -651,95 +651,22 @@ namespace Stralau.World
             return !InBuilding(c, 1.2f);
         }
 
-        // two-sided quad, for the sloping panels of the car bodies
-        void Q(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { mb.Quad(m, a, b, c, d); mb.Quad(m, d, c, b, a); }
-
-        /// <summary>A parked car: body, glasshouse with sloped screens, wheels, lights and a Berlin number plate.</summary>
+        /// <summary>A parked car (World/CarBody.cs): shaped body, glasshouse, wheels in arches, lights and a Berlin number plate.</summary>
         void Car(Vector3 p, float yaw, Model model, Color paint, string make)
         {
             if (FirstCar == null && model == Model.Sedan) FirstCar = (p, yaw);
-            float L, W, sill = 0.32f, belt, roof, hood, tail, rakeF, rakeR;
-            switch (model)
-            {
-                case Model.Sedan: L = 4.9f; W = 1.86f; belt = 0.95f; roof = 1.46f; hood = 1.35f; tail = 1.05f; rakeF = 0.75f; rakeR = 0.6f; break;
-                case Model.Estate: L = 4.85f; W = 1.85f; belt = 0.95f; roof = 1.48f; hood = 1.3f; tail = 0.15f; rakeF = 0.75f; rakeR = 0.15f; break;
-                case Model.Suv: L = 4.9f; W = 1.98f; belt = 1.12f; roof = 1.72f; hood = 1.2f; tail = 0.25f; rakeF = 0.6f; rakeR = 0.25f; break;
-                case Model.Coupe: L = 4.55f; W = 1.85f; belt = 0.82f; roof = 1.3f; hood = 1.3f; tail = 0.55f; rakeF = 0.8f; rakeR = 1.25f; break;
-                case Model.Taycan: L = 4.96f; W = 1.97f; belt = 0.85f; roof = 1.38f; hood = 1.3f; tail = 0.7f; rakeF = 0.85f; rakeR = 1.0f; break;
-                case Model.Van: L = 5.0f; W = 1.92f; belt = 1.1f; roof = 1.95f; hood = 0.75f; tail = 0.05f; rakeF = 0.45f; rakeR = 0.05f; break;
-                case Model.Small: L = make == "smart fortwo" ? 2.7f : 3.7f; W = 1.68f; belt = 0.95f; roof = 1.5f; hood = 0.7f; tail = 0.15f; rakeF = 0.5f; rakeR = 0.15f; break;
-                default: L = 4.28f; W = 1.79f; belt = 0.95f; roof = 1.47f; hood = 1.05f; tail = 0.2f; rakeF = 0.7f; rakeR = 0.35f; break;
-            }
+            var spec = CarBody.For(model.ToString().ToLowerInvariant(), make);
             float gloss = paint.r + paint.g + paint.b < 0.4f ? 0.85f : 0.75f;
             var body = Mats.Metallic(paint, gloss, 0.35f);
             var savedS = solid.Transform; var savedD = deco.Transform;
             var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
             solid.Transform = savedS * m; deco.Transform = savedD * m;
-            float hl = L / 2, hw = W / 2;
-            // lower body
-            solid.Box(body, new Vector3(-hw, sill, -hl), new Vector3(hw, belt, hl));
-            // glasshouse: from the base of the windscreen back to the top of the rear screen
-            float zf = hl - hood, zr = -hl + tail;
-            float zfT = zf - rakeF, zrT = zr + rakeR, inset = 0.12f;
-            Vector3 fl = new Vector3(-hw + 0.04f, belt, zf), fr = new Vector3(hw - 0.04f, belt, zf);
-            Vector3 rl = new Vector3(-hw + 0.04f, belt, zr), rr = new Vector3(hw - 0.04f, belt, zr);
-            Vector3 tfl = new Vector3(-hw + inset, roof, zfT), tfr = new Vector3(hw - inset, roof, zfT);
-            Vector3 trl = new Vector3(-hw + inset, roof, zrT), trr = new Vector3(hw - inset, roof, zrT);
-            var glass = Mats.Colored(new Color(0.12f, 0.15f, 0.18f), 0.95f);
-            Q(solid, glass, fl, tfl, tfr, fr);           // windscreen
-            Q(solid, glass, rr, trr, trl, rl);           // rear screen
-            Q(solid, glass, rl, trl, tfl, fl);           // left side windows
-            Q(solid, glass, fr, tfr, trr, rr);           // right side windows
-            Q(solid, body, tfl, trl, trr, tfr);          // roof
-            // pillars between the windows, in body colour
-            float bz = (zf + zr) * 0.5f, bzT = (zfT + zrT) * 0.5f;
-            foreach (var sx in new[] { -1f, 1f })
-                Q(deco, body, new Vector3(sx * (hw - 0.03f), belt, bz - 0.06f), new Vector3(sx * (hw - inset + 0.01f), roof, bzT - 0.06f),
-                              new Vector3(sx * (hw - inset + 0.01f), roof, bzT + 0.06f), new Vector3(sx * (hw - 0.03f), belt, bz + 0.06f));
-            // wheels with silver rims
-            float wr = model == Model.Suv || model == Model.Van ? 0.38f : 0.34f;
-            float axle = Mathf.Min(1.45f, hl - 0.75f);
-            var tyre = Mats.Black;
-            var rim = Mats.Metallic(new Color(0.7f, 0.71f, 0.72f), 0.8f, 0.9f);
-            foreach (var sx in new[] { -1f, 1f })
-                foreach (var sz in new[] { -axle, axle })
-                {
-                    deco.Wheel(tyre, rim, sx, sx * (hw - 0.13f), sx * (hw + 0.11f), wr, sz, wr);
-                }
-            // lights: LED strips in front, red at the back (911 and Taycan: one red bar across)
-            var lampF = Mats.Colored(new Color(0.9f, 0.92f, 0.95f), 0.9f);
-            var lampR = Mats.Metallic(new Color(0.6f, 0.04f, 0.04f), 0.9f, 0f);
-            deco.Box(lampF, new Vector3(-hw + 0.1f, belt - 0.22f, hl), new Vector3(-hw + 0.48f, belt - 0.1f, hl + 0.02f));
-            deco.Box(lampF, new Vector3(hw - 0.48f, belt - 0.22f, hl), new Vector3(hw - 0.1f, belt - 0.1f, hl + 0.02f));
-            if (model == Model.Coupe || model == Model.Taycan) deco.Box(lampR, new Vector3(-hw + 0.08f, belt - 0.16f, -hl - 0.02f), new Vector3(hw - 0.08f, belt - 0.08f, -hl));
-            else
-            {
-                deco.Box(lampR, new Vector3(-hw + 0.08f, belt - 0.26f, -hl - 0.02f), new Vector3(-hw + 0.42f, belt - 0.08f, -hl));
-                deco.Box(lampR, new Vector3(hw - 0.42f, belt - 0.26f, -hl - 0.02f), new Vector3(hw - 0.08f, belt - 0.08f, -hl));
-            }
-            // grille: Mercedes/BMW/Audi/VW all get a dark one, the kidney grille of a BMW is split
-            var grille = Mats.Colored(new Color(0.08f, 0.08f, 0.09f), 0.6f);
-            if (make.StartsWith("BMW"))
-            {
-                deco.Box(grille, new Vector3(-0.32f, belt - 0.3f, hl), new Vector3(-0.04f, belt - 0.05f, hl + 0.025f));
-                deco.Box(grille, new Vector3(0.04f, belt - 0.3f, hl), new Vector3(0.32f, belt - 0.05f, hl + 0.025f));
-            }
-            else if (!make.StartsWith("Porsche") || model == Model.Suv)
-                deco.Box(grille, new Vector3(-0.45f, belt - 0.32f, hl), new Vector3(0.45f, belt - 0.1f, hl + 0.02f));
-            // number plates: white with the blue EU strip
-            var plate = Mats.Colored(new Color(0.95f, 0.95f, 0.93f), 0.3f);
-            var eu = Mats.Colored(new Color(0.0f, 0.2f, 0.6f), 0.3f);
-            foreach (var sz in new[] { 1f, -1f })
-            {
-                float z = sz * (hl + 0.03f);
-                deco.Box(plate, new Vector3(-0.26f, sill + 0.08f, z - 0.01f), new Vector3(0.26f, sill + 0.19f, z + 0.01f));
-                deco.Box(eu, new Vector3(-0.26f, sill + 0.08f, z - 0.012f), new Vector3(-0.22f, sill + 0.19f, z + 0.012f));
-            }
-            // mirrors
-            foreach (var sx in new[] { -1f, 1f })
-                deco.Box(body, new Vector3(sx * hw - 0.09f + sx * 0.09f, belt + 0.03f, zf - 0.25f), new Vector3(sx * hw + 0.09f + sx * 0.09f, belt + 0.15f, zf - 0.1f));
+            CarBody.Build(solid, deco, spec, body);
             solid.Transform = savedS; deco.Transform = savedD;
         }
+
+        // two-sided quad
+        void Q(MeshBuilder mb, Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { mb.Quad(m, a, b, c, d); mb.Quad(m, d, c, b, a); }
 
         // ------------------------------------------------------------------ Ringbahn viaduct
         void Viaduct()

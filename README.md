@@ -21,8 +21,10 @@ arrives.
 | ![](Docs/screenshots/10a_flat_407_living_glass.jpg) | ![](Docs/screenshots/10d_flat_407_from_outside.jpg) |
 | **Marcus and Avgu** | **Faces: eyes, brows, ears, lips; Marcus's big curls** |
 | ![](Docs/screenshots/63_marcus_avgu.jpg) | ![](Docs/screenshots/63b_marcus_face.jpg) |
-| **Parked cars and buses on round wheels** | |
-| ![](Docs/screenshots/33b_car_wheel.jpg) | |
+| **Parked cars: shaped bodies, wheels in arches** | **Wrap-round tail lights, door lines and handles** |
+| ![](Docs/screenshots/33c_car_front.jpg) | ![](Docs/screenshots/33d_car_rear.jpg) |
+| **Parked cars and buses on round wheels** | **The Sportplatz gate: an open way in, the club banner beside it** |
+| ![](Docs/screenshots/33b_car_wheel.jpg) | ![](Docs/screenshots/51c_sportplatz_gate.jpg) |
 | **Third person in flat 407** | **Alt-Stralau 13, 14 and 15 from the street** |
 | ![](Docs/screenshots/01_third_person_flat_407.jpg) | ![](Docs/screenshots/03_houses_street_side.jpg) |
 | **Spree side** | **From above: three houses, shared garage, two ramps** |
@@ -153,6 +155,8 @@ arrives.
 | ![](Docs/screenshots/16d_drinking.jpg) | ![](Docs/screenshots/68b_kap_frida_barista.jpg) |
 | **A police boom across the Spree just below the Elsenbrücke** | **The Molecule Man in the river beyond it** |
 | ![](Docs/screenshots/18b_elsen_barrier.jpg) | ![](Docs/screenshots/18c_molecule_man.jpg) |
+| **Molecule Man: three figures from three directions, holes right through** | |
+| ![](Docs/screenshots/18cc_molecule_man_close.jpg) | |
 | **The Fernsehturm on the horizon, seen from the Spree** | **A new police van at the cordon** |
 | ![](Docs/screenshots/18d_fernsehturm_from_stralau.jpg) | ![](Docs/screenshots/88c_police_cordon.jpg) |
 | **Party boats with smooth hulls: the swan pedalo** | **Pavements on every street: granite kerb, setts, slabs** |
@@ -211,13 +215,13 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | F | phone flashlight |
 | G / X | drink or eat what you bought at the EDEKA or a café: your character lifts the bottle or cup and drinks, and your partner has a beer with you / switch to the next item |
 | Esc | pause: resume, **restart** (R), the **map** or change the graphics (G: Low / Medium / High) |
-| M | map of the peninsula: streets (with names), buildings, shops and places, you, your parked bike and bus. Arrows/WASD move, +/− or Q/E or scroll zoom (to 10×), C centres on you, drag with the mouse |
+| M | map of the peninsula: streets (with names), buildings, shops and places, you, your parked bike and bus. Arrows/WASD move; zoom (to 10×) with the mouse wheel or a two-finger swipe (at the pointer), +/− (any keyboard layout), Q/E, Page Up/Down, the + / − buttons or the slider; double-click zooms in there; C centres on you; drag with the mouse |
 | F9 | debug: fast-forward time ×15 |
 | E on a bike (Fahrradraum, Tiefgarage, Radladen.) | ride it: W pedal, A/D steer, about twice your running speed. The VOLTSTROM X9 e-bike in the Radladen. is twice as fast again |
 | B | get off the bike: it stays where you leave it (and shows on the map). Kicking the ball or using a swing gets you off too; E on the bike to ride on |
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
-| Talk to Finn on the Sportplatz | play a match against all six kids, first to 3: run into the ball to dribble, E next to it to shoot where you look |
+| Ask Frau Brandt or Herr Demir (the parents on the bench inside the Sportplatz gate) | play a match against all six kids, first to 3: run into the ball to dribble, E next to it to shoot where you look |
 | W/S, A/D (in the boat) | throttle, steer |
 | B (in a boat: the SPREEPERLE, the swan, a party boat, the church punt, a paddle board) | get off at a shore or jetty, like off the bike. Slow down first; the boat waits where you left it, E to get back in, and your passengers climb out with you |
 | N (at a secret party) | dance to the music; your partner dances with you. Walk to stop |
@@ -260,8 +264,8 @@ still playing. Their parents, Frau Brandt and Herr Demir, sit on the bench and w
 the ball or press **E** to kick it; the kids chase it, pass and score, and every goal shows up as
 *TOOOR!* with the score.
 
-**The football challenge** (`Gameplay/FootballMatch.cs`): Finn offers a match, you against all six of them,
-first to three goals. Run into the ball to dribble it, press **E** next to it to shoot where you look; Ole keeps
+**The football challenge** (`Gameplay/FootballMatch.cs`): ask the parents watching from the bench inside the gate,
+Frau Brandt or Herr Demir, whether you can play the children: you against all six of them, first to three goals. Run into the ball to dribble it, press **E** next to it to shoot where you look; Ole keeps
 goal. Win, and the children come with you, Frau Brandt and Herr Demir following: "We go where the children go."
 Lose, and they stay, because they don't like you. No rematch.
 
@@ -442,7 +446,8 @@ Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
   driveways and the Uferweg. Fences are solid: go through a gate or jump over them (the allotment
   picket fences too).
 * **Sportplatz Alt-Stralau** (`World/Sportplatz.cs`, `Gameplay/Football.cs`): the pitch from OSM with
-  line markings, goals with nets, floodlights, dugouts and the BSV Victoria 90 banner. As in Street View,
+  line markings, goals with nets, floodlights, dugouts and the BSV Victoria 90 banner on the fence beside the gate.
+  The gate is a clear 3.2 m opening between two steel posts, its double gate standing open, with a paved path out through the hedge. As in Street View,
   ball-stop fences of 7 m (ends) and 6 m (sides) close it in, with a hedge and poplars outside the long sides. The ball
   uses real physics. Next door: the Thalia-Grundschule with its sign, the historic red-brick school and the Turnhalle.
 * **Kleingartenanlage »Alfred Kowalke«** (`World/Allotments.cs`): the colony outline, its 44
@@ -494,7 +499,9 @@ Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
   Parks are filled in around them.
 * **Street life** (`World/StreetLife.cs`): all the bus stops from OSM, on both sides of the street (each stop is paired with its partner across the road; a missing partner is added), 40 in all, in BVG colours (yellow pole with
   the green H, shelter with a lit advert), a yellow BVG bus, and about 300 parked cars (VW, Audi, BMW,
-  Mercedes and a few Porsches) along the kerbs, kept clear of junctions, stops, trees and shop fronts. Cars park on
+  Mercedes and a few Porsches) along the kerbs. Every car body (`World/CarBody.cs`) is shaped through cross-sections from nose to tail: a sloping bonnet, rounded corners,
+  a boot or a hatch, a raked glasshouse with body-coloured A and C pillars and a black B pillar, wheels set in dark arches,
+  black skirts and bumper lips, door lines and handles, wrap-round lights, grille, mirrors and plates. The cars are kept clear of junctions, stops, trees and shop fronts. Cars park on
   both sides only where the street is wide enough for a bus to pass between them; on narrow streets they use one side. About 100 street lamps stand on the pavements (sides alternating, every ~30 m), every third with an orange BSR litter bin, and the wider streets have a dashed centre line. Apartment and office blocks get front doors on their street sides (glazed door, canopy, lamp, house-number plate), and the steel louvre canopies on the 1990s blocks follow L- and U-shaped roofs instead of spanning the courtyard. The **Ringbahn
   viaduct** follows the OSM rails over the Spree and across the root of the peninsula; `Gameplay/SBahn.cs`
   runs the red and ochre trains. Where it crosses a street the viaduct becomes a low steel plate-girder
@@ -610,8 +617,11 @@ Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
   the same detail as the rescue ship.
 * **The Elsenbrücke, the Molecule Man and the Fernsehturm** (`World/Landmarks.cs`): the police have strung a boom of
   orange floats across the Spree just below the Elsenbrücke, bank to bank, with POLIZEI signs; no boat gets past it
-  into the city. Beyond it Jonathan Borofsky's Molecule Man (three 30 m perforated aluminium figures) stands in the
-  river, and the Fernsehturm on Alexanderplatz shows on the horizon through the storm: it is drawn without fog and
+  into the city. Beyond it Jonathan Borofsky's Molecule Man stands in the
+  river: three 30 m aluminium figures coming in from three directions, 120° apart, leaning in so their heads and hands
+  meet over the middle. Each figure is a flat cut-out (round head, broad shoulders, arms reaching out, legs wide apart)
+  with about 64 round holes of all sizes cut right through it, as on the real one, where they let the wind blow through
+  instead of pushing the figures over; you see the sky and the other figures through them, and the Fernsehturm on Alexanderplatz shows on the horizon through the storm: it is drawn without fog and
   tinted with the haze, so it stays visible 5 km away.
 * **Drinks and coffee:** your character lifts what you bought to their mouth and drinks: a bottle, a coffee cup,
   a tea glass, a wine glass or a Pfannkuchen. At Kap Frida, Nele works behind the counter, turning to the machine
@@ -660,6 +670,7 @@ Assets/Scripts/
   World/Facades.cs           street facades from facades.json, Dorfkirche with tower and spire
   World/Roofs.cs             roof shapes for OSM buildings
   World/StreetLife.cs        BVG bus stops, buses (347, M43), parked cars, Ringbahn viaduct and street bridges
+  World/CarBody.cs           the shaped car body every parked car is built from
   World/SiteGrounds.cs       lawn, paths, hedges, trees and the 1 m fence round Alt-Stralau 13–15
   World/Sportplatz.cs        the BSV Victoria 90 pitch: markings, goals, fence, floodlights
   World/Allotments.cs        Kleingartenanlage »Alfred Kowalke«: Lauben, gardens, lanes, gates
@@ -721,7 +732,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements, walking down every Tiefgarage ramp from the street, a clear driveway in front of every garage door, walking up to the organ gallery in the church, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` plays a lost and a won match. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements, walking down every Tiefgarage ramp from the street, a clear driveway in front of every garage door, walking up to the organ gallery in the church, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` asks the parents for a match, plays a lost and a won match and walks in through the Sportplatz gate. `map_test.txt` zooms the map in and out. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

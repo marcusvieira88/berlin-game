@@ -15,6 +15,9 @@ namespace Stralau.World
         public static Vector2 Centre, Along, Across;   // Along: towards the goal at +Along
         public static float HalfLength, HalfWidth, Y;  // half sizes of the playing field (inside the lines), turf height
         public const float GoalHalfWidth = 3.66f, GoalHeight = 2.44f;
+        /// <summary>The gate in the ball-stop fence towards Alt-Stralau: its centre on the fence line and the way in.</summary>
+        public static Vector3 Gate, GateIn;
+        public const float GateHalfWidth = 1.6f;
 
         static Vector3 V(Vector2 p, float y) => new Vector3(p.x, y, p.y);
         static Transform root;
@@ -94,14 +97,38 @@ namespace Stralau.World
                 for (int i = 0; i <= n; i++)
                 {
                     Vector2 q = Vector2.Lerp(a, b, i / (float)n);
+                    if (k == 0 && Mathf.Abs(Vector2.Dot(q - c, u)) < GateHalfWidth + 0.3f) continue;   // the gate opening stays clear
                     solid.Box(post, V(q, ground) - new Vector3(0.04f, 0, 0.04f), V(q, ground + h) + new Vector3(0.04f, 0, 0.04f));
                 }
                 // gate on the long side towards Alt-Stralau (k == 0): a 4 m gap in the middle
                 if (k == 0)
                 {
-                    Vector2 m = (a + b) / 2, d = (b - a).normalized;
-                    FenceRun(solid, deco, post, a, m - d * 2f, ground, h);
-                    FenceRun(solid, deco, post, m + d * 2f, b, ground, h);
+                    Vector2 m = P(0, -W), d = (b - a).normalized;
+                    float gh = GateHalfWidth;
+                    FenceRun(solid, deco, post, a, m - d * gh, ground, h);
+                    FenceRun(solid, deco, post, m + d * gh, b, ground, h);
+                    Gate = V(m, ground); GateIn = new Vector3(v.x, 0, v.y);
+                    // the gate: two square steel posts, a header bar over the opening at fence height, and the two
+                    // leaves of a Doppelstab double gate standing open against the fence on the pitch side
+                    var gpost = Mats.Colored(new Color(0.1f, 0.26f, 0.16f), 0.45f);
+                    foreach (float sd in new[] { -1f, 1f })
+                    {
+                        Vector2 gp = m + d * (sd * (gh + 0.06f));
+                        solid.Box(gpost, V(gp, ground) - new Vector3(0.07f, 0, 0.07f), V(gp, ground + h) + new Vector3(0.07f, 0, 0.07f));
+                        // leaf: 1.6 m wide, 2 m high, swung 90° open, flat against the inside of the fence
+                        Vector2 hinge = gp + v * 0.1f, tip = hinge + d * (sd * 1.55f);
+                        solid.Wall(gpost, hinge, tip, ground + 0.05f, ground + 0.1f, 0.05f);
+                        solid.Wall(gpost, hinge, tip, ground + 1.95f, ground + 2.0f, 0.05f);
+                        solid.Wall(gpost, tip - d * (sd * 0.025f), tip + d * (sd * 0.025f), ground + 0.05f, ground + 2.0f, 0.05f);
+                        deco.Wall(Mats.Mesh, hinge, tip, ground + 0.1f, ground + 1.95f, 0.01f);
+                    }
+                    deco.Wall(gpost, m - d * (gh + 0.1f), m + d * (gh + 0.1f), ground + h - 0.12f, ground + h, 0.08f);
+                    // a paved path from the gate out through the gap in the hedge
+                    var paving = Mats.Colored(new Color(0.6f, 0.58f, 0.55f), 0.08f);
+                    deco.Quad(paving, V(m - d * (gh + 0.4f) + v * 0.4f, ground + 0.03f), V(m - d * (gh + 0.4f) - v * 4.6f, ground + 0.03f),
+                                      V(m + d * (gh + 0.4f) - v * 4.6f, ground + 0.03f), V(m + d * (gh + 0.4f) + v * 0.4f, ground + 0.03f), 0.5f);
+                    deco.Quad(paving, V(m + d * (gh + 0.4f) + v * 0.4f, ground + 0.03f), V(m + d * (gh + 0.4f) - v * 4.6f, ground + 0.03f),
+                                      V(m - d * (gh + 0.4f) - v * 4.6f, ground + 0.03f), V(m - d * (gh + 0.4f) + v * 0.4f, ground + 0.03f), 0.5f);
                 }
                 else FenceRun(solid, deco, post, a, b, ground, h);
             }
@@ -159,8 +186,8 @@ namespace Stralau.World
                 }
             }
 
-            // the club's banner on the gate side
-            Vector2 bn = P(0, -W - 0.06f);
+            // the club's banner on the fence beside the gate (not across it), facing the street
+            Vector2 bn = P(-(GateHalfWidth + 5f), -W - 0.06f);
             deco.Wall(Mats.Colored(new Color(0.1f, 0.22f, 0.55f), 0.2f), bn - u * 4f, bn + u * 4f, ground + 1.0f, ground + 2.0f, 0.02f);
             Label(parent, "BSV VICTORIA 90", V(bn - v * 0.03f, ground + 1.65f), -v, 0.022f, Color.white);
             Label(parent, "Friedrichshain e.V. · Sportplatz Alt-Stralau", V(bn - v * 0.03f, ground + 1.25f), -v, 0.01f, new Color(1f, 0.85f, 0.2f));

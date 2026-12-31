@@ -219,10 +219,9 @@ namespace Stralau.Gameplay
             const string finnLost = "Go away! You lost. We don't like you. We stay here with Mama and Papa.";
             const string leonieLost = "Loser, loser! We don't like you. Go away.";
             const string brandtWon = "You beat all six of them? ...Then they chose. We go where the children go. Lead the way.";
-            all[0].Greeting = () => match.ChallengeDone && !match.PlayerWon ? finnLost : "Hey! You want to play? Come on Blau, we need somebody, we are losing!";
-            all[0].Options.Add(new DialogueOption("A match: me against all of you, first to 3. If I win, you all come with me to the boat.", () =>
-                "You against ALL of us? Haha, okay! Ole goes in goal. But if you lose, we stay here and you go away! Kick-off!",
-                () => match.StartChallenge(), () => !match.Challenge && !match.ChallengeDone, false, true));
+            all[0].Greeting = () => match.ChallengeDone && !match.PlayerWon ? finnLost
+                : match.Challenge ? "Haha, you're slow! Come on, get the ball!"
+                : "Hey! You want to play with us? Ask my Mama on the bench, she decides.";
             all[0].Options.Add(new DialogueOption("Shouldn't you get away from the water?", () =>
                 "Mama says the water won't come up to the Sportplatz. And the game isn't finished! Next goal wins.", null, null, true));
             all[0].Options.Add(new DialogueOption("What's the score?", () => "It's " + score() + ". But Leonie cheats.", null, null, false));
@@ -236,8 +235,8 @@ namespace Stralau.Gameplay
                 n.Greeting = i < 3 ? (System.Func<string>)(() => "Pass! Pass! I'm free!") : () => "Hier! Hier! To me!";
             }
 
-            // the parents on the bench by the gate: they have decided to stay with the children
-            Vector3 bench = Sportplatz.ToWorld(-3f, -Sportplatz.HalfWidth - 6.2f);
+            // the parents on a bench inside the fence, beside the gate, watching: they have decided to stay with the children
+            Vector3 bench = Sportplatz.ToWorld(-(Sportplatz.GateHalfWidth + 4.5f), -Sportplatz.HalfWidth - 1.9f);
             bench.y = GroundW(bench.x, bench.z);
             float faceYaw = Mathf.Atan2(Sportplatz.Across.x, Sportplatz.Across.y) * Mathf.Rad2Deg;
             var brandt = PersonW("Frau Brandt", "Katrin Brandt · Leonie's and Ole's mother · staying", new Look
@@ -255,7 +254,16 @@ namespace Stralau.Gameplay
             SitOnBench(brandt); SitOnBench(demir);
             match.AfterMatchLines.Add((all[0], finnLost)); match.AfterMatchLines.Add((all[3], leonieLost)); match.AfterMatchLines.Add((brandt, brandtWon));
             brandt.Greeting = () => match.ChallengeDone && match.PlayerWon ? brandtWon
-                : "Look at them. They haven't been this happy in weeks. Let them play.";
+                : match.ChallengeDone ? "You lost. A deal is a deal: we stay. Go, please, and good luck."
+                : match.Challenge ? "Go on, then! Show them!"
+                : "Look at them. They haven't been this happy in weeks. You want to play with them?";
+            // the match is the parents' call: ask them on the bench, and if you beat all six, the families come with you
+            const string ask = "Can I play a match against the children? If I win, you all come with me to the boat.";
+            const string kickOff = "Against all six of them? ...Alright. If you beat them, we come with you, all of us. If you lose, you let us stay. Kinder! A match against all of you, first to three! Ole, in goal!";
+            System.Func<bool> canAsk = () => !match.Challenge && !match.ChallengeDone;
+            brandt.Options.Insert(0, new DialogueOption(ask, () => kickOff, () => match.StartChallenge(), canAsk, false, true));
+            demir.Options.Insert(0, new DialogueOption(ask, () => "Haha! You against our champions? Okay, deal. You win, we follow you. You lose, you leave us here. Emir! Finn! A match, first to three!",
+                () => match.StartChallenge(), canAsk, false, true));
             brandt.Options.Add(new DialogueOption("There's a boat. The children could come with us.", () =>
                 "No. We talked about it this morning, all the parents. We stay together. I won't have them terrified in a little boat in that storm. Let them finish their game.", null, null, true));
             brandt.Options.Add(new DialogueOption("The wave will reach the Sportplatz too.", () =>
