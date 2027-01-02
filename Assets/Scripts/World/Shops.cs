@@ -39,6 +39,9 @@ namespace Stralau.World
             ("URBAyN Berlin", "bar", new Vector2(-23.0f, 503.6f), 14f, 9f, "Flaschenkai"),
             // the care home Senioren- und Therapiezentrum Haus an der Spree, Bootsbauerstraße 17: living room + 20 rooms
             ("Haus an der Spree", "nursing", new Vector2(202.1f, 279.7f), 44f, 14f, "(garden path)"),   // the long garden front on the west side
+            // Kita Seemöwe in the kindergarten block Glasbläserallee 7 (OSM way 1051870198): the group room on the ground floor,
+            // its glass door on the short front towards Glasbläserallee
+            ("Kita Seemöwe", "kita", new Vector2(-96.5f, 296.6f), 12f, 14f, "Glasbläserallee"),
         };
 
         public static Shop Find(string name) => All.Find(s => s.name == name);
@@ -171,6 +174,7 @@ namespace Stralau.World
                     case "bikes": BikeShop(s, solid, deco, go.transform); break;
                     case "bar": Urbayn(s, solid, deco, go.transform); break;
                     case "nursing": NursingHome(s, solid, deco, go.transform); break;
+                    case "kita": Kita(s, solid, deco, go.transform); break;
                 }
                 solid.Build(s.name + " (solid)", go.transform, true);
                 deco.Build(s.name + " (deco)", go.transform, false);
@@ -183,8 +187,8 @@ namespace Stralau.World
         static void Room(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
         {
             float w = s.width / 2, D = s.depth, H = s.height;
-            Material floor = s.kind == "cafe" || s.kind == "nursing" ? Mats.Parquet : Mats.Tiles;
-            var wall = Mats.Colored(s.kind == "cafe" ? new Color(0.93f, 0.9f, 0.84f) : s.kind == "nursing" ? new Color(0.96f, 0.93f, 0.86f) : new Color(0.95f, 0.95f, 0.93f), 0.1f);
+            Material floor = s.kind == "cafe" || s.kind == "nursing" || s.kind == "kita" ? Mats.Parquet : Mats.Tiles;
+            var wall = Mats.Colored(s.kind == "cafe" ? new Color(0.93f, 0.9f, 0.84f) : s.kind == "nursing" ? new Color(0.96f, 0.93f, 0.86f) : s.kind == "kita" ? new Color(0.99f, 0.95f, 0.82f) : new Color(0.95f, 0.95f, 0.93f), 0.1f);
             // floor slab (from below street level so there is no gap) and ceiling
             FixBox(solid, floor, s, -w, w, Mathf.Min(-0.45f, s.buildingGround - s.floorY - 0.5f), 0f, -0.6f, D);
             FixBox(solid, wall, s, -w, w, H, H + 0.1f, 0f, D);
@@ -1233,6 +1237,176 @@ namespace Stralau.World
             EdekaFridges = drinks.Length;
         }
         public static int EdekaFridges;
+
+        // ------------------------------------------------------------------ Kita Seemöwe
+        /// <summary>Where the people of the Kita stand (world position and yaw), for Gameplay/KitaCast.cs.</summary>
+        public static readonly Dictionary<string, (Vector3 pos, float yaw)> KitaSpots = new Dictionary<string, (Vector3, float)>();
+        public static Vector3 KitaSeagull, KitaDoorOutside, KitaView, KitaViewLook;
+
+        static float KitaYaw(Shop s, float dx, float dz)
+        {
+            Vector2 v = s.u * dx - s.n * dz;
+            return Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// The Kita's group room as Berlin kitas have it: a cloakroom by the door with a low bench, coat hooks, little jackets
+        /// and rows of tiny shoes; two low tables with small chairs and crayons; a round rug with a block tower; a play kitchen;
+        /// a wooden loft (Hochebene) with a ladder and a slide, cushions and picture books under it; the children's drawings
+        /// and a paper seagull garland; and on the shelf on the back wall the big wooden seagull the Kita is named after.
+        /// </summary>
+        static void Kita(Shop s, MeshBuilder solid, MeshBuilder deco, Transform parent)
+        {
+            KitaSpots.Clear();
+            float w = s.width / 2, D = s.depth, H = s.height;
+            var wood = Mats.Colored(new Color(0.82f, 0.66f, 0.45f), 0.25f);
+            var birch = Mats.Colored(new Color(0.9f, 0.8f, 0.62f), 0.25f);
+            Color[] fun = { new Color(0.95f, 0.3f, 0.25f), new Color(0.2f, 0.55f, 0.9f), new Color(0.98f, 0.8f, 0.15f), new Color(0.3f, 0.75f, 0.35f), new Color(0.95f, 0.55f, 0.15f), new Color(0.65f, 0.35f, 0.8f) };
+            Material F(int i) => Mats.Colored(fun[((i % fun.Length) + fun.Length) % fun.Length], 0.3f);
+            var r = new System.Random(7);
+
+            // cloakroom along the right wall by the door: bench, hook rail, jackets, shoe rows
+            FixBox(solid, birch, s, w - 0.45f, w - 0.02f, 0.28f, 0.33f, 0.8f, 5.6f);
+            FixBox(solid, birch, s, w - 0.42f, w - 0.38f, 0f, 0.28f, 0.9f, 5.5f);
+            FixBox(deco, birch, s, w - 0.08f, w - 0.02f, 1.05f, 1.2f, 0.8f, 5.6f);
+            for (int i = 0; i < 9; i++)
+            {
+                float z = 1.05f + i * 0.52f;
+                FixBox(deco, Mats.Metal, s, w - 0.16f, w - 0.02f, 1.12f, 1.15f, z - 0.02f, z + 0.02f);
+                FixBox(deco, F(i), s, w - 0.2f, w - 0.06f, 0.62f, 1.12f, z - 0.17f, z + 0.17f);            // little jacket
+                FixBox(deco, Mats.Colored(fun[(i + 2) % fun.Length] * 0.7f, 0.3f), s, w - 0.4f, w - 0.28f, 0f, 0.07f, z - 0.12f, z - 0.02f);   // a pair of shoes
+                FixBox(deco, Mats.Colored(fun[(i + 2) % fun.Length] * 0.7f, 0.3f), s, w - 0.4f, w - 0.28f, 0f, 0.07f, z + 0.02f, z + 0.12f);
+                Label(s, parent, ((char)('A' + i)).ToString(), w - 0.03f, 1.32f, z, 0.012f, fun[i % fun.Length]);
+            }
+
+            // two low tables with little chairs, crayons and paper
+            foreach (var (tx, tz) in new[] { (-3.6f, 2.4f), (-3.6f, 5.0f) })
+            {
+                FixBox(solid, birch, s, tx - 0.9f, tx + 0.9f, 0.5f, 0.54f, tz - 0.5f, tz + 0.5f);
+                foreach (var (lx, lz) in new[] { (-0.8f, -0.42f), (0.8f, -0.42f), (-0.8f, 0.42f), (0.8f, 0.42f) })
+                    FixBox(solid, birch, s, tx + lx - 0.03f, tx + lx + 0.03f, 0f, 0.5f, tz + lz - 0.03f, tz + lz + 0.03f);
+                for (int c = 0; c < 4; c++)
+                {
+                    float cx = tx + (c % 2 == 0 ? -0.45f : 0.45f), cz = tz + (c < 2 ? -0.78f : 0.78f), back = c < 2 ? -0.16f : 0.16f;
+                    FixBox(solid, F(c + (int)tz), s, cx - 0.16f, cx + 0.16f, 0.29f, 0.32f, cz - 0.16f, cz + 0.16f);
+                    FixBox(solid, F(c + (int)tz), s, cx - 0.16f, cx + 0.16f, 0.32f, 0.58f, cz + back - 0.015f, cz + back + 0.015f);
+                    foreach (var (ox, oz) in new[] { (-0.13f, -0.13f), (0.13f, -0.13f), (-0.13f, 0.13f), (0.13f, 0.13f) })
+                        FixBox(solid, birch, s, cx + ox - 0.015f, cx + ox + 0.015f, 0f, 0.29f, cz + oz - 0.015f, cz + oz + 0.015f);
+                    FixBox(deco, Mats.Colored(Color.white, 0.1f), s, cx - 0.15f, cx + 0.15f, 0.545f, 0.548f, tz + (c < 2 ? -0.32f : 0.1f), tz + (c < 2 ? -0.1f : 0.32f));
+                }
+                for (int k = 0; k < 6; k++) { float kx = tx - 0.2f + k * 0.07f; FixBox(deco, F(k), s, kx - 0.01f, kx + 0.01f, 0.54f, 0.555f, tz - 0.06f, tz + 0.06f); }
+            }
+
+            // the round rug with a block tower and blocks scattered about
+            float rx = 0.6f, rz = 8.2f;
+            for (int i = 0; i < 24; i++)
+            {
+                float a0 = i * Mathf.PI / 12f, a1 = (i + 1) * Mathf.PI / 12f;
+                Vector3 c = s.P(rx, 0.012f, rz), p0 = s.P(rx + Mathf.Cos(a0) * 1.9f, 0.012f, rz + Mathf.Sin(a0) * 1.9f), p1 = s.P(rx + Mathf.Cos(a1) * 1.9f, 0.012f, rz + Mathf.Sin(a1) * 1.9f);
+                Vector3 nrm = Vector3.Cross(p0 - c, p1 - c);
+                if (nrm.y > 0) deco.Triangle(F(i / 4), c, p0, p1, Vector2.zero, Vector2.up, Vector2.right);
+                else deco.Triangle(F(i / 4), c, p1, p0, Vector2.zero, Vector2.up, Vector2.right);
+            }
+            for (int i = 0; i < 7; i++) FixBox(solid, F(i), s, rx + 0.5f - 0.13f, rx + 0.5f + 0.13f, i * 0.13f, i * 0.13f + 0.12f, rz - 0.4f - 0.13f, rz - 0.4f + 0.13f);
+            for (int i = 0; i < 14; i++)
+            {
+                float bx = rx + (float)(r.NextDouble() * 2.6 - 1.3), bz = rz + (float)(r.NextDouble() * 2.6 - 1.3);
+                FixBox(deco, F(i), s, bx - 0.06f, bx + 0.06f, 0.012f, 0.1f, bz - 0.06f, bz + 0.06f);
+            }
+
+            // the play kitchen on the left wall: cupboards, a hob with four rings, a little sink, pots
+            float kz0 = 8.4f, kz1 = 10.6f;
+            FixBox(solid, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.2f), s, -w, -w + 0.5f, 0f, 0.62f, kz0, kz1);
+            FixBox(solid, birch, s, -w, -w + 0.52f, 0.62f, 0.66f, kz0, kz1);
+            FixBox(deco, F(0), s, -w + 0.5f, -w + 0.52f, 0.08f, 0.56f, kz0 + 0.08f, kz0 + 1.05f);
+            FixBox(deco, F(3), s, -w + 0.5f, -w + 0.52f, 0.08f, 0.56f, kz0 + 1.15f, kz1 - 0.08f);
+            for (int i = 0; i < 4; i++) FixBox(deco, Mats.Black, s, -w + 0.12f + (i % 2) * 0.22f - 0.08f, -w + 0.12f + (i % 2) * 0.22f + 0.08f, 0.66f, 0.675f, kz0 + 0.3f + (i / 2) * 0.3f - 0.08f, kz0 + 0.3f + (i / 2) * 0.3f + 0.08f);
+            FixBox(deco, Mats.Metal, s, -w + 0.1f, -w + 0.4f, 0.6f, 0.665f, kz1 - 0.7f, kz1 - 0.3f);
+            FixBox(deco, F(1), s, -w + 0.15f, -w + 0.35f, 0.675f, 0.8f, kz0 + 0.22f, kz0 + 0.42f);       // a pot on the hob
+            FixBox(deco, birch, s, -w, -w + 0.3f, 1.35f, 1.39f, kz0, kz1);                                 // shelf above, cups
+            for (int i = 0; i < 5; i++) FixBox(deco, F(i + 2), s, -w + 0.08f, -w + 0.2f, 1.39f, 1.5f, kz0 + 0.2f + i * 0.42f, kz0 + 0.32f + i * 0.42f);
+
+            // the wooden loft in the back right corner: posts, deck at 1.3 m with a rail, a ladder, a slide; cushions and books below
+            float lx0 = w - 3.2f, lx1 = w - 0.05f, lz0 = D - 3.4f, lz1 = D - 0.05f, ly = 1.3f;
+            FixBox(solid, wood, s, lx0, lx1, ly - 0.08f, ly, lz0, lz1);
+            foreach (var (px, pz) in new[] { (lx0, lz0), (lx1 - 0.1f, lz0), (lx0, lz1 - 0.1f) })
+                FixBox(solid, wood, s, px, px + 0.1f, 0f, ly + 0.9f, pz, pz + 0.1f);
+            FixBox(solid, wood, s, lx0, lx1, ly + 0.82f, ly + 0.9f, lz0, lz0 + 0.06f);
+            FixBox(solid, wood, s, lx0, lx0 + 0.06f, ly + 0.82f, ly + 0.9f, lz0, lz1);
+            for (float x = lx0 + 0.9f; x < lx1 - 0.1f; x += 0.14f) FixBox(deco, wood, s, x, x + 0.03f, ly, ly + 0.82f, lz0, lz0 + 0.03f);
+            for (int i = 0; i < 5; i++) FixBox(solid, wood, s, lx0 + 0.15f, lx0 + 0.75f, 0.25f + i * 0.26f, 0.29f + i * 0.26f, lz0 - 0.08f, lz0 - 0.02f);   // ladder rungs
+            FixBox(solid, wood, s, lx0 + 0.1f, lx0 + 0.15f, 0f, ly + 0.5f, lz0 - 0.08f, lz0 - 0.02f);
+            FixBox(solid, wood, s, lx0 + 0.75f, lx0 + 0.8f, 0f, ly + 0.5f, lz0 - 0.08f, lz0 - 0.02f);
+            {
+                // the slide: from the deck down towards the rug
+                var slide = Mats.Colored(new Color(0.95f, 0.35f, 0.2f), 0.55f);
+                Vector3 top0 = s.P(lx0 + 1.4f, ly, lz0), top1 = s.P(lx0 + 2.0f, ly, lz0), bot0 = s.P(lx0 + 1.4f, 0.15f, lz0 - 2.1f), bot1 = s.P(lx0 + 2.0f, 0.15f, lz0 - 2.1f);
+                if (Vector3.Cross(top1 - top0, bot0 - top0).y > 0) deco.Quad(slide, top0, top1, bot1, bot0, 0.5f); else deco.Quad(slide, top0, bot0, bot1, top1, 0.5f);
+                if (Vector3.Cross(top1 - top0, bot0 - top0).y > 0) deco.Quad(slide, top0, bot0, bot1, top1, 0.5f); else deco.Quad(slide, top0, top1, bot1, bot0, 0.5f);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                float cx = lx0 + 0.6f + (i % 3) * 0.8f, cz = lz0 + 0.8f + (i / 3) * 1.1f;
+                FixBox(deco, F(i + 1), s, cx - 0.32f, cx + 0.32f, 0f, 0.18f, cz - 0.32f, cz + 0.32f);                  // cushions
+            }
+            FixBox(solid, birch, s, lx0 - 0.02f, lx0 + 0.32f, 0f, 0.9f, lz0 + 0.5f, lz1 - 0.3f);                     // book shelf
+            for (int i = 0; i < 18; i++) { float bz = lz0 + 0.6f + i * 0.12f; FixBox(deco, F(i), s, lx0 - 0.02f, lx0 + 0.2f, 0.5f, 0.5f + 0.16f + (i % 3) * 0.03f, bz, bz + 0.08f); }
+
+            // the children's drawings on the back wall and the left wall, a paper seagull garland across the room
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -w + 0.8f + i * 0.75f;
+                if (x > lx0 - 0.4f) break;
+                float y = 1.35f + (i % 2) * 0.35f;
+                FixBox(deco, Mats.Colored(Color.white, 0.1f), s, x - 0.3f, x + 0.3f, y - 0.21f, y + 0.21f, D - 0.03f, D - 0.01f);
+                FixBox(deco, F(i), s, x - 0.18f, x + 0.12f, y - 0.1f, y + 0.08f, D - 0.035f, D - 0.03f);
+                FixBox(deco, F(i + 3), s, x + 0.02f, x + 0.22f, y - 0.16f, y - 0.02f, D - 0.04f, D - 0.035f);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float z = 3f + i * 1.2f;
+                FixBox(deco, Mats.Colored(Color.white, 0.1f), s, -w + 0.9f, -w + 1.5f, 1.3f, 1.72f, z, z + 0.02f);
+                FixBox(deco, F(i + 1), s, -w + 1.0f, -w + 1.35f, 1.4f, 1.62f, z - 0.005f, z);
+                if (i > 2) break;
+            }
+            for (int i = 0; i < 14; i++)
+            {
+                float z = 1.2f + i * (D - 2.4f) / 13f, x = -1.5f + Mathf.Sin(i * 0.7f) * 0.3f, y = H - 0.55f - Mathf.Sin(i / 13f * Mathf.PI) * 0.35f;
+                FixBox(deco, Mats.Colored(Color.white, 0.2f), s, x - 0.16f, x + 0.16f, y - 0.01f, y + 0.01f, z - 0.05f, z + 0.05f);     // wings
+                FixBox(deco, Mats.Colored(new Color(0.96f, 0.6f, 0.1f), 0.3f), s, x - 0.02f, x + 0.02f, y - 0.03f, y + 0.02f, z + 0.05f, z + 0.1f);  // beak
+            }
+            FixBox(deco, Mats.Colored(new Color(0.85f, 0.85f, 0.85f), 0.2f), s, -1.52f, -1.48f, H - 0.9f, H - 0.88f, 1f, D - 1f);   // the string
+
+            // the shelf on the back wall with the big wooden seagull (the key hangs from its beak)
+            float gx = lx0 - 1.6f, gy = 1.55f;
+            FixBox(solid, birch, s, gx - 0.8f, gx + 0.8f, gy - 0.05f, gy, D - 0.35f, D - 0.01f);
+            FixBox(solid, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.25f), s, gx - 0.25f, gx + 0.25f, gy, gy + 0.32f, D - 0.28f, D - 0.1f);   // body
+            FixBox(solid, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.25f), s, gx - 0.6f, gx + 0.6f, gy + 0.22f, gy + 0.27f, D - 0.24f, D - 0.14f); // wings
+            FixBox(solid, Mats.Colored(new Color(0.55f, 0.58f, 0.62f), 0.25f), s, gx - 0.6f, gx - 0.35f, gy + 0.22f, gy + 0.28f, D - 0.24f, D - 0.14f);
+            FixBox(solid, Mats.Colored(new Color(0.55f, 0.58f, 0.62f), 0.25f), s, gx + 0.35f, gx + 0.6f, gy + 0.22f, gy + 0.28f, D - 0.24f, D - 0.14f);
+            FixBox(solid, Mats.Colored(new Color(0.97f, 0.97f, 0.95f), 0.25f), s, gx + 0.15f, gx + 0.38f, gy + 0.3f, gy + 0.5f, D - 0.25f, D - 0.12f);  // head
+            FixBox(solid, Mats.Colored(new Color(0.98f, 0.75f, 0.1f), 0.3f), s, gx + 0.38f, gx + 0.52f, gy + 0.36f, gy + 0.42f, D - 0.21f, D - 0.16f); // beak
+            FixBox(deco, Mats.Black, s, gx + 0.3f, gx + 0.33f, gy + 0.43f, gy + 0.46f, D - 0.27f, D - 0.25f);                                          // eye
+            KitaSeagull = s.P(gx + 0.45f, gy + 0.3f, D - 0.2f);
+            Label(s, parent, "SEEMÖWE", gx, gy + 0.9f, D - 0.03f, 0.025f, new Color(0.15f, 0.35f, 0.7f));
+
+            // outside: the sign over the glass door
+            var signBoard = Mats.Colored(new Color(0.15f, 0.38f, 0.72f), 0.3f);
+            FixBox(solid, signBoard, s, -2.2f, 2.2f, H + 0.25f, H + 0.95f, -0.12f, -0.02f);
+            Label(s, parent, "KITA SEEMÖWE", 0f, H + 0.6f, -0.14f, 0.045f, Color.white, true);
+
+            KitaDoorOutside = s.P(0, 0.05f, -2.5f);
+            KitaView = s.P(w - 0.6f, 1.55f, 0.6f);
+            KitaViewLook = s.P(-1.2f, 0.7f, D * 0.7f);
+            void Spot(string key, float x, float z, float fx, float fz) => KitaSpots[key] = (s.P(x, 0.02f, z), KitaYaw(s, fx - x, fz - z));
+            Spot("educator", -2.0f, 3.6f, -3.6f, 3.6f);
+            Spot("lotta", lx0 + 1.4f, lz0 + 1.6f, 0f, 4f);      // hiding under the loft
+            Spot("ben", rx + 0.9f, rz - 0.1f, rx + 0.5f, rz - 0.4f);
+            Spot("aylin", -w + 0.9f, kz0 + 0.9f, -w, kz0 + 0.9f);
+            Spot("noah", rx - 0.6f, rz + 0.6f, 0f, 2f);
+            Spot("mila", lx0 + 0.6f, lz0 + 0.8f, 0f, 3f);
+            Spot("jonas", -3.15f, 1.62f, -3.15f, 2.4f);
+        }
 
         /// <summary>An invisible [E] spot in the shop's frame (a trigger, so it never blocks you).</summary>
         static Gameplay.Interactable ShopSpot(Shop s, Transform parent, string name, float x, float y, float z, float sx, float sy, float sz, System.Func<string> prompt, System.Action use)

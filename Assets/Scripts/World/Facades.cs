@@ -129,7 +129,8 @@ namespace Stralau.World
 
             Balconies(mb, poly, ground, sh, storeys, bay, f);
             ShoreDetails(mb, poly, ground, sh, storeys, top, bay, f, frameC);
-            if (!plainHut && !f.stilts && f.style != "chapel" && f.style != "clubhouse") Entrances(mb, poly, ground, sh, f, frameC);
+            if (DbSystel.Is(f.id)) DbSystel.Details(mb, poly, ground, sh, storeys, top);   // bands, fins, the lobby and the DB sign
+            else if (!plainHut && !f.stilts && f.style != "chapel" && f.style != "clubhouse") Entrances(mb, poly, ground, sh, f, frameC);
             if (f.stairglass) StairGlass(mb, poly, ground, top, frameC);
 
             // roof

@@ -164,27 +164,40 @@ namespace Stralau.World
                 }
             }
 
-            // benches along the path, on the water side, facing the Spree
+            // benches along the path, on the water side, facing the Spree: one every 42 m of path, each on its own.
+            // The path comes from OSM in separate pieces: each piece is walked from its start (the spacing used to run
+            // on across pieces and start them at a negative distance, stacking two to four benches within a few metres).
             var benchWood = Mats.Wood;
-            float acc = 0f;
-            foreach (var (a, e) in segs)
+            // benches that stand there anyway: Herr Wolff's and Hanna's (Gameplay/Cast.cs) and the one at the Karl-Marx square
+            var taken = new List<Vector2> { SiteW(76f, -27.3f), SiteW(27f, -26.25f), new Vector2(127.5f, -69.3f) };
+            foreach (var pl in path)
             {
-                float len = (e - a).magnitude;
-                Vector2 u = (e - a) / len, n = new Vector2(-u.y, u.x);
-                for (float t = 20f - acc; t < len; t += 42f)
+                float walked = 0f, next = 20f;
+                for (int i = 0; i + 1 < pl.Count; i++)
                 {
-                    Vector2 p = a + u * t;
-                    float gl = ground(p.x + n.x * 5f, p.y + n.y * 5f), gr = ground(p.x - n.x * 5f, p.y - n.y * 5f);
-                    Vector2 water = gl < gr ? n : -n;
-                    Vector2 bp = p + water * 2.0f;
-                    if (Crossing(bp)) continue;
-                    float g = ground(bp.x, bp.y);
-                    if (g < Site.GroundY - 0.8f || p.magnitude < 70f) continue;
-                    Bench(solid, benchWood, post, bp, water, u, g);
-                    BenchSpots.Add(new Vector3(bp.x, g, bp.y));
-                    Benches++;
+                    Vector2 a = pl[i], e = pl[i + 1];
+                    float len = (e - a).magnitude;
+                    if (len < 1f) { walked += len; continue; }
+                    Vector2 u = (e - a) / len, n = new Vector2(-u.y, u.x);
+                    for (; next <= walked + len; next += 42f)
+                    {
+                        Vector2 p = a + u * (next - walked);
+                        float gl = ground(p.x + n.x * 5f, p.y + n.y * 5f), gr = ground(p.x - n.x * 5f, p.y - n.y * 5f);
+                        Vector2 water = gl < gr ? n : -n;
+                        Vector2 bp = p + water * 2.0f;
+                        if (Crossing(bp)) continue;
+                        float g = ground(bp.x, bp.y);
+                        if (g < Site.GroundY - 0.8f || p.magnitude < 70f) continue;
+                        bool near = false;
+                        foreach (var q in BenchSpots) if ((new Vector2(q.x, q.z) - bp).magnitude < 20f) near = true;
+                        foreach (var q in taken) if ((q - bp).magnitude < 20f) near = true;
+                        if (near) continue;
+                        Bench(solid, benchWood, post, bp, water, u, g);
+                        BenchSpots.Add(new Vector3(bp.x, g, bp.y));
+                        Benches++;
+                    }
+                    walked += len;
                 }
-                acc = (acc + len) % 42f;
             }
 
             solid.Build("Shore gardens", root, true);
@@ -207,6 +220,8 @@ namespace Stralau.World
                 Houseboats++;
             }
         }
+
+        static Vector2 SiteW(float x, float z) { var w = Site.ToWorld(x, 0f, z); return new Vector2(w.x, w.z); }
 
         static void Bench(MeshBuilder mb, Material wood, Material steel, Vector2 p, Vector2 facing, Vector2 along, float g)
         {

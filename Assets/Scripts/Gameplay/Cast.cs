@@ -1331,6 +1331,7 @@ namespace Stralau.Gameplay
             foreach (var t in Passerby.RunnerLinesM) Audio.Voice.Want("runner_m", t);
             foreach (var t in Passerby.RunnerLinesF) Audio.Voice.Want("runner_f", t);
             StreetFamilies.WantVoiceLines();
+            KitaCast.WantVoiceLines();
             if (Football.I != null) foreach (var (fn, ft) in Football.I.AfterMatchLines) Audio.Voice.Want(fn.Voice, ft);
 
             void Everyone()

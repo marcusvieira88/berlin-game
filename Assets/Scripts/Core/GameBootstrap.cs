@@ -79,6 +79,7 @@ namespace Stralau.Core
 
             cast.Build();
             HideoutCast.Build(world, worldRoot);       // five secret places with a way off the peninsula
+            KitaCast.Build(world, worldRoot);          // Kita Seemöwe: play with the six children and they show you their canoe
             gm.TotalNeighbours = cast.TotalRescuable;
 
             gm.Player = PlayerController.Spawn(cast.SpawnPos + Vector3.up * 0.05f, cast.SpawnYaw, world);
@@ -836,15 +837,48 @@ namespace Stralau.Core
             }
             yield return Shot("20_wave_over_the_roofs", h13.World(-10f, YR + 30f, 25f), new Vector3(-260, 10, -40), GameManager.Duration - 9f);
             yield return Shot("21_flooded_street", L(20, G + 1.7f, 50), L(40, G + 5, 0), GameManager.Duration - 60f);
+            // Kita Seemöwe (94…) and DB Systel (95…)
+            {
+                var kita = Shops.Find("Kita Seemöwe");
+                if (kita != null && !float.IsNaN(kita.floorY))
+                {
+                    yield return Shot("94a_kita_room", Shops.KitaView, Shops.KitaViewLook, 200f);
+                    yield return Shot("94b_kita_front", kita.P(-4f, 1.7f, -13f), kita.P(0f, 2.2f, 0f), 200f);
+                    if (KitaCast.Canoe != null)
+                    {
+                        var ct = KitaCast.Canoe.transform;
+                        yield return Shot("94c_kita_canoe", ct.position + ct.right * 6f - ct.forward * 4f + Vector3.up * 3f, ct.position + Vector3.up * 0.3f, 200f);
+                    }
+                }
+                if (DbSystel.Built)
+                {
+                    yield return Shot("95a_db_systel_entrance", DbSystel.EntranceOutside, DbSystel.EntranceLook, 200f);
+                    float gd = world.GroundAt(-190f, 345f);
+                    yield return Shot("95b_db_systel_kynaststrasse", new Vector3(-196f, gd + 1.7f, 322f), new Vector3(-150f, gd + 14f, 372f), 200f);
+                    float ge = world.GroundAt(-136f, 296f);
+                    yield return Shot("95c_db_systel_east_side", new Vector3(-136f, ge + 1.7f, 294f), new Vector3(-142f, ge + 16f, 352f), 200f);
+                    yield return Shot("95d_db_systel_aerial", new Vector3(-30f, gd + 95f, 250f), new Vector3(-125f, gd + 5f, 410f), 200f);
+                }
+                // the shore path: one bench at a time (it used to stack two to four within a few metres)
+                if (ShoreGardens.BenchSpots.Count > 1)
+                {
+                    // near the Elsenbrücke, where three stood within 4 m
+                    Vector3 b0 = ShoreGardens.BenchSpots[0];
+                    foreach (var bs in ShoreGardens.BenchSpots) if (Vector2.Distance(new Vector2(bs.x, bs.z), new Vector2(-281f, 128f)) < Vector2.Distance(new Vector2(b0.x, b0.z), new Vector2(-281f, 128f))) b0 = bs;
+                    Vector3 dirB = new Vector3(-0.885f, 0f, 0.466f);
+                    yield return Shot("96_shore_benches", b0 - dirB * 12f + Vector3.up * 3.5f, b0 + dirB * 6f + Vector3.up * 0.5f, 200f);
+                }
+            }
             yield return HideoutCast.Shots(Shot);      // the five secret hideouts (93a…)
             if (only == null || only.StartsWith("92")) yield return FootballMatch.Shots(Shot);   // the football challenge (92a…)
-            if (only != null) { if (only == "move") yield return MoveTest(dir, gm); if (only == "hideout") yield return HideoutCast.Test(dir, gm); if (only == "football") yield return FootballMatch.Test(dir, gm); Application.Quit(); yield break; }
+            if (only != null) { if (only == "move") yield return MoveTest(dir, gm); if (only == "hideout") yield return HideoutCast.Test(dir, gm); if (only == "football") yield return FootballMatch.Test(dir, gm); if (only == "kita") yield return KitaCast.Test(dir, gm); Application.Quit(); yield break; }
             yield return LiftTest(dir, gm);
             yield return MoveTest(dir, gm);
             yield return PartyTest(dir, gm);
             yield return StoryTest(dir, gm);
             yield return HideoutCast.Test(dir, gm);
             yield return FootballMatch.Test(dir, gm);   // you against the kids, first to 3
+            yield return KitaCast.Test(dir, gm);        // play with the six Kita children, the secret, the key, the canoe
             // the end: stand on Alt-Stralau as the wave comes, let it hit (the view turns to it), then the flood screen
             {
                 var pc = gm.Player;
@@ -1559,8 +1593,12 @@ namespace Stralau.Core
             {
                 int floating = 0;
                 foreach (var b in Boat.Sups) if (world.GroundAt(b.transform.position.x, b.transform.position.z) < gm.Flood.LevelAt(b.transform.position) - 0.2f) floating++;
-                bool okS = Boat.Sups.Count == 3 && floating == 3 && ShoreGardens.Fences > 40 && ShoreGardens.Hedges > 20 && ShoreGardens.Benches > 4 && ShoreGardens.Houseboats == 3;
-                log.AppendLine($"shore: {Boat.Sups.Count} paddle boards ({floating} afloat), {ShoreGardens.Fences} fence panels, {ShoreGardens.Hedges} hedge pieces, {ShoreGardens.Benches} benches, {ShoreGardens.Houseboats} houseboats -> {(okS ? "OK" : "FAIL")}");
+                float benchGap = float.MaxValue;
+                for (int bi = 0; bi < ShoreGardens.BenchSpots.Count; bi++)
+                    for (int bj = bi + 1; bj < ShoreGardens.BenchSpots.Count; bj++)
+                        benchGap = Mathf.Min(benchGap, Vector3.Distance(ShoreGardens.BenchSpots[bi], ShoreGardens.BenchSpots[bj]));
+                bool okS = Boat.Sups.Count == 3 && floating == 3 && ShoreGardens.Fences > 40 && ShoreGardens.Hedges > 20 && ShoreGardens.Benches > 4 && ShoreGardens.Houseboats == 3 && benchGap >= 15f;
+                log.AppendLine($"shore: {Boat.Sups.Count} paddle boards ({floating} afloat), {ShoreGardens.Fences} fence panels, {ShoreGardens.Hedges} hedge pieces, {ShoreGardens.Benches} benches (closest two {benchGap:0} m apart), {ShoreGardens.Houseboats} houseboats -> {(okS ? "OK" : "FAIL")}");
             }
             // 3k) the secret parties: five venues with 10-15 people and a keeper each, five boats afloat, the cellars dry
             //     while the street is, and none of it on the map

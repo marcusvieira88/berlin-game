@@ -162,11 +162,31 @@ namespace Stralau.World
             if (poly == null) return;
             // a low fence around the grounds with a gate, and some toys in the yard
             var fence = Mats.Colored(new Color(0.2f, 0.45f, 0.25f), 0.2f);
+            // a walk-in Kita (World/Shops.cs) gets a gate in the fence straight in front of its glass door
+            var walkIn = Shops.All.Find(k => k.kind == "kita" && Triangulator.PointInPolygon(k.c, poly));
             for (int i = 0; i < poly.Count; i++)
             {
                 Vector2 p0 = poly[i], p1 = poly[(i + 1) % poly.Count];
                 if (i == 0) p1 = Vector2.Lerp(p0, p1, Mathf.Max(0, 1 - 1.4f / Mathf.Max(0.1f, (p1 - p0).magnitude)));
                 float g0 = Ground(p0.x, p0.y);
+                if (walkIn != null)
+                {
+                    float len = (p1 - p0).magnitude;
+                    Vector2 d = (p1 - p0) / Mathf.Max(0.01f, len);
+                    float t = Vector2.Dot(walkIn.c - p0, d);
+                    float off = Mathf.Abs(Vector2.Dot(walkIn.c - p0, new Vector2(-d.y, d.x)));
+                    if (t > 2f && t < len - 2f && off < 12f && Vector2.Dot(walkIn.n, p0 + d * t - walkIn.c) > 0f)
+                    {
+                        solid.Wall(fence, p0, p0 + d * (t - 1.6f), g0, g0 + 1.0f, 0.05f);
+                        solid.Wall(fence, p0 + d * (t + 1.6f), p1, g0, g0 + 1.0f, 0.05f);
+                        foreach (float e in new[] { t - 1.6f, t + 1.6f })
+                        {
+                            Vector2 gp = p0 + d * e;
+                            solid.Box(fence, V(gp, g0) - new Vector3(0.05f, 0, 0.05f), V(gp, g0 + 1.2f) + new Vector3(0.05f, 0, 0.05f));
+                        }
+                        continue;
+                    }
+                }
                 solid.Wall(fence, p0, p1, g0, g0 + 1.0f, 0.05f);
             }
             for (int i = 0; i < 2; i++)
@@ -456,7 +476,7 @@ namespace Stralau.World
         /// <summary>
         /// Karl-Marx-Erinnerungsstätte (1964): a block wall of red sandstone ashlars, about 3.2 m wide, 2.5 m high and
         /// 0.9 m deep, with the relief of Marx' head on the side facing the square. In front a small grey stone cube;
-        /// grey slab paving, a lawn edged by a low rail, and benches looking out over the Spree.
+        /// grey slab paving, a lawn edged by a low rail, and a bench looking out over the Spree.
         /// </summary>
         void KarlMarx(Vector2 pos)
         {
@@ -540,8 +560,8 @@ namespace Stralau.World
                 Vector2 cube = pos + side * -2.5f + (-toWater) * 1.9f;
                 solid.Wall(Mats.Colored(new Color(0.58f, 0.58f, 0.56f), 0.05f), cube - side * 0.45f, cube + side * 0.45f, g, g + 0.55f, 0.65f);
             }
-            // benches along the edge of the square, looking at the water
-            foreach (float s2 in new[] { -4.8f, 4.5f, 13.8f })
+            // one bench at the edge of the square, looking at the water (there is only the one)
+            foreach (float s2 in new[] { 4.5f })
             {
                 Vector2 bp = pos + side * s2 + toWater * 2.5f;
                 float bg = Ground(bp.x, bp.y);

@@ -155,8 +155,14 @@ arrives.
 | ![](Docs/screenshots/16d_drinking.jpg) | ![](Docs/screenshots/68b_kap_frida_barista.jpg) |
 | **A police boom across the Spree just below the Elsenbrücke** | **The Molecule Man in the river beyond it** |
 | ![](Docs/screenshots/18b_elsen_barrier.jpg) | ![](Docs/screenshots/18c_molecule_man.jpg) |
-| **Molecule Man: three figures from three directions, holes right through** | |
-| ![](Docs/screenshots/18cc_molecule_man_close.jpg) | |
+| **Molecule Man: three figures from three directions, holes right through** | **Kita Seemöwe: play with all six children** |
+| ![](Docs/screenshots/18cc_molecule_man_close.jpg) | ![](Docs/screenshots/94a_kita_room.jpg) |
+| **The Kita's glass door on Glasbläserallee** | **Their secret: the Kita canoe SEEMÖWE at Flaschenkai** |
+| ![](Docs/screenshots/94b_kita_front.jpg) | ![](Docs/screenshots/94c_kita_canoe.jpg) |
+| **DB Systel's main entrance on Kynaststraße** | **DB Systel along Kynaststraße: white bands and fins** |
+| ![](Docs/screenshots/95a_db_systel_entrance.jpg) | ![](Docs/screenshots/95b_db_systel_kynaststrasse.jpg) |
+| **DB Systel from the Kita side** | **One bench at a time on the Spree path** |
+| ![](Docs/screenshots/95c_db_systel_east_side.jpg) | ![](Docs/screenshots/96_shore_benches.jpg) |
 | **The Fernsehturm on the horizon, seen from the Spree** | **A new police van at the cordon** |
 | ![](Docs/screenshots/18d_fernsehturm_from_stralau.jpg) | ![](Docs/screenshots/88c_police_cordon.jpg) |
 | **Party boats with smooth hulls: the swan pedalo** | **Pavements on every street: granite kerb, setts, slabs** |
@@ -222,6 +228,7 @@ Unity -batchmode -quit -projectPath . -executeMethod Stralau.EditorTools.Project
 | E on a swing, slide, seesaw, spring rocker or climbing frame | play on it (hold W on the swing to swing higher); E, Space or B to get off |
 | E at the ball (Sportplatz) / run into it | kick it / dribble it |
 | Ask Frau Brandt or Herr Demir (the parents on the bench inside the Sportplatz gate) | play a match against all six kids, first to 3: run into the ball to dribble, E next to it to shoot where you look |
+| Talk to each child in Kita Seemöwe (Glasbläserallee 7) | play with them; when you have played with all six, Lotta tells you the secret |
 | W/S, A/D (in the boat) | throttle, steer |
 | B (in a boat: the SPREEPERLE, the swan, a party boat, the church punt, a paddle board) | get off at a shore or jetty, like off the bike. Slow down first; the boat waits where you left it, E to get back in, and your passengers climb out with you |
 | N (at a secret party) | dance to the music; your partner dances with you. Walk to stop |
@@ -269,6 +276,15 @@ Frau Brandt or Herr Demir, whether you can play the children: you against all si
 goal. Win, and the children come with you, Frau Brandt and Herr Demir following: "We go where the children go."
 Lose, and they stay, because they don't like you. No rematch.
 
+**Kita Seemöwe** (`Gameplay/KitaCast.cs`, the room in `World/Shops.cs`): in the kindergarten on Glasbläserallee 7 the
+last six children wait with their Erzieherin, Frau Jansen; their parents are stuck behind the closed Markgrafendamm.
+She won't walk six little ones into a flood, but she asks you to play with them. Walk in through the gate and the
+glass door, and play: hide-and-seek with Lotta under the Hochebene, Ben's block tower, Aylin's soup from the play
+kitchen, a horsey ride for Noah, Mila's seagull book, the water for Jonas' drawing. When you have played with all
+six, Lotta whispers the secret: the Kita has a real boat, the big red canoe SEEMÖWE they paddle on the lake in
+summer, tied up at Flaschenkai behind the DB house, and its key hangs from the beak of the wooden seagull on the
+shelf. Take the key, tell Frau Jansen, and the children lead the way; all of you paddle out to the rescue ship.
+
 **Kleingartenanlage »Alfred Kowalke«:** next to the pitch, 44 small Lauben, each in its own garden behind a
 picket fence or a hedge. Two narrow lanes lead in from Alt-Stralau and out again to the Uferweg by the bay.
 Herr Kowalski is watering his beans and tells you who Alfred Kowalke was.
@@ -287,7 +303,7 @@ and its loudspeakers tell everyone to leave the peninsula.
 **History to find:** the Dorfkirche Stralau (1459–1464), one of the oldest village churches in Berlin,
 with its churchyard behind a wrought-iron fence; and the Karl-Marx-Erinnerungsstätte by the Spree,
 where the student Marx recovered from an illness in 1837. The memorial has two red sandstone
-blocks, one with Marx's head in relief, on a paved square with a lawn, benches and hedges. Press **E** at the church door or the
+blocks, one with Marx's head in relief, on a paved square with a lawn, a bench and hedges. Press **E** at the church door or the
 stele to read about them.
 
 **Animals:** dogs, foxes in the green areas (they run away), beavers near the bank (they dive),
@@ -398,8 +414,17 @@ Tools/osm_relations.py`): buildings mapped in OSM as multipolygon relations
   end; Ruth (the architect who converted it) and Kofi (filming everything from the top floor) are at home.
 * **Gardens on the Spree path** (`World/ShoreGardens.cs`): after the photos of Caroline-Tübbecke-Ufer opposite
   Hafen Treptow, each block's garden is fenced off from the earth path with green wire mesh, mostly with a dense
-  hedge behind and shrubs in the lawn; gates where paths come down. Benches face the water, three houseboats are
-  moored at the bank (they float up with the flood).
+  hedge behind and shrubs in the lawn; gates where paths come down. Single benches face the water, one every 42 m
+  of path and never two side by side (the path comes from OSM in pieces, and the spacing used to stack two to four
+  benches within a few metres near the Elsenbrücke and further east). Three houseboats are moored at the bank (they
+  float up with the flood).
+* **DB Systel** (`World/DbSystel.cs`, Kynaststraße 1-3): the long ten-storey office of the railway's IT company at
+  the start of Stralau, with the EDEKA in its south end. Street View (2022) still shows builders' fences; here it is
+  finished: white walls with storey-high glazing, a white floor band standing out at every storey and slim white fins
+  between the window bays on both long sides, a glazed ground floor behind white columns, a glass balustrade round the
+  roof with the plant rooms set back and the red DB sign on the roof edge. The main entrance is on Kynaststraße by the
+  Google Maps pin: a two-storey glass front with a revolving door under a flat canopy, the DB logo and "DB Systel"
+  on its fascia, a paved forecourt with black bollards and bike stands.
 * **The old Spreetunnel** (`World/Spreetunnel.cs`): the tram tunnel under the Spree to Treptow, opened in 1899,
   closed in 1932, used as an air-raid shelter, flooded after the war and filled in at the ends. A little brick hut
   with a rusty door stands in the Tunnelstraße median; behind it an old lift cage goes down 12 m into the tube:
@@ -677,7 +702,8 @@ Assets/Scripts/
   Gameplay/Football.cs       the ball, the kids' match, goals and score
   Gameplay/PlayThing.cs      swings, slides, seesaws, spring rockers, climbing frames you can use
   UI/WaveEnd.cs              the underwater end screen
-  World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA, the Radladen., URBAyN and the care home
+  World/Shops.cs             walk-in Kap Frida, Insel Cafe, EDEKA, the Radladen., URBAyN, the care home and Kita Seemöwe
+  World/DbSystel.cs          DB Systel's floor bands, fins, roof, main entrance and DB signs
   World/TvNews.cs            the care home's TV: breaking news, map, ticker, the anchor's voice
   World/Factories.cs         the loft factory and the Palmkernölspeicher: facades, floors, stairs, flats
   World/ShoreGardens.cs      fenced gardens, hedges, benches and houseboats on the Spree path
@@ -712,6 +738,7 @@ Assets/Scripts/
   World/Ankerplatz.cs        the gravel quay square with its anchor by the Schiffskontor harbour
   World/Landmarks.cs         the Fernsehturm, the Molecule Man and the river barrier below the Elsenbrücke
   Gameplay/FootballMatch.cs  the first-to-3 match against the kids
+  Gameplay/KitaCast.cs       Kita Seemöwe: Frau Jansen, the six children, the seagull key and the canoe SEEMÖWE
   Gameplay/Barista.cs        Nele's coffee routine at Kap Frida
   World/Riverside.cs         Kraftwerk Klingenberg, the cement works and the Spreepark Ferris wheel by the rescue ship
   Gameplay/Atmosphere.cs     afternoon storm, rain, lightning, underwater fog
@@ -732,7 +759,7 @@ A player build started with `-capture <dir>` renders the views above. It then pl
 clue chain, including the conversations, using the real interactables and writes `story_test.txt`
 (see [Docs/story_test_output.txt](Docs/story_test_output.txt)). It also rides the lifts
 (`lift_test.txt`) and walks the player Keller → Schleuse → Tiefgarage and back, down the street ramp,
-runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens, the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements, walking down every Tiefgarage ramp from the street, a clear driveway in front of every garage door, walking up to the organ gallery in the church, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` asks the parents for a match, plays a lost and a won match and walks in through the Sportplatz gate. `map_test.txt` zooms the map in and out. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
+runs, rides a bike, swings, slides, kicks the football, swims out of the Spree back onto the shore path, and checks the breach, boat collisions, factories, shore gardens (no two benches closer than 15 m), the secret parties, the Spreetunnel, EDEKA shopping, the police cordon, URBAyN, the Parkwegbrücke, the church puzzle, the street families, the care-home TV, getting off a boat at the shore, the rain stopping under every roof, dancing at a party, parked cars leaving a bus lane, drinking a flat white, the river barrier, standing on the pavements, walking down every Tiefgarage ramp from the street, a clear driveway in front of every garage door, walking up to the organ gallery in the church, standing on the rounded kerb corners of the junctions (`move_test.txt`). `hideout_test.txt` solves the five secret ways out and `football_test.txt` asks the parents for a match, plays a lost and a won match and walks in through the Sportplatz gate. `kita_test.txt` walks into Kita Seemöwe through the gate and the door, plays with all six children, hears the secret, takes the key from the seagull and checks that all seven follow you to an unlocked canoe afloat at Flaschenkai. `map_test.txt` zooms the map in and out. `party_test.txt` walks into every party and solves each escape puzzle through the real props and conversations:
 
 ```bash
 "Builds/macOS/Stralau30.app/Contents/MacOS/Stralau 30" -capture "$PWD/Captures"

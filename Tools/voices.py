@@ -111,6 +111,8 @@ PROFILES = {
     "paula":    ("Flo (German (Germany))", 190, 1.12, None),
     "nele":     ("Sandy (German (Germany))", 182, 1.04, None),
     "gerd":     ("Reed (German (Germany))", 152, 0.88, None),
+    # Kita Seemöwe (Gameplay/KitaCast.cs)
+    "jansen":   ("Anna", 168, 1.04, None),
 }
 
 KEEP_CAPS = {"THW", "DG", "OK"}

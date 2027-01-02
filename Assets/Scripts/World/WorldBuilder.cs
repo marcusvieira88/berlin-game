@@ -117,6 +117,7 @@ namespace Stralau.World
         {
             var parent = new GameObject("OSM Buildings").transform;
             parent.SetParent(root, false);
+            DbSystel.GroundAt = GroundAt; DbSystel.Root = parent;
             var chunks = new Dictionary<Vector2Int, MeshBuilder>();
             foreach (var bd in Data.buildings)
             {
